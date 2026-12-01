@@ -8,8 +8,11 @@ Cada regra tem teste em `src/nido/conferir.test.ts`. Qualquer mudança aqui prec
 - Os dois relatórios devem ser **exportados direto do NIDO**. PDF gerado por “Imprimir → Microsoft Print to PDF”
   não tem texto e é recusado.
 - Pode enviar vários arquivos de cada lado. O mesmo recibo/extrato repetido (cópia idêntica) conta uma vez só.
-  O mesmo extrato (número e proprietário) em **duas versões diferentes** é divergência: a pessoa usa "Adicionar ou
-  trocar extratos" com a versão certa.
+  O mesmo extrato (número e proprietário) em **duas versões diferentes** é divergência e **nenhuma versão
+  entra na soma** (as duas aparecem em vermelho no topo do relatório): a pessoa usa "Adicionar ou trocar extratos"
+  com a versão certa.
+- **Adicionar ou trocar extratos** (com o resultado na tela): os extratos enviados substituem tudo o que havia do
+  mesmo contrato e vencimento; os outros contratos e os outros vencimentos do mesmo contrato continuam.
 - **Juntar PDF:** página que junta vários Extratos de Repasse num PDF só e baixa o arquivo. O PDF juntado é lido
   como qualquer outro, e o app mostra de qual arquivo original veio cada página.
 - Dois modos de conferência:
@@ -43,15 +46,18 @@ Cada regra tem teste em `src/nido/conferir.test.ts`. Qualquer mudança aqui prec
 | Cond. PG Inquilino | Conferência automática **e** separa para conferência manual |
 | Contas PG Special | Repassa aluguel, multa e IRRF descontando a taxa ADM; **retém** condomínio, encargos, taxa de expediente, seguros e IPTU. Também separa para conferência manual |
 | PRE-CADASTRO | Se houver recibo com mesmo proprietário, endereço e contrato: confere que tudo foi repassado **sem** taxa ADM. Sem isso: conferência manual |
-| Jurídico | Só separa para conferência manual |
-| Qualquer outra | Conferência manual |
+| Jurídico | Separa para conferência manual (confere só as partes dos proprietários e o líquido) |
+| Qualquer outra | Conferência manual (confere só as partes dos proprietários e o líquido) |
+
+Em qualquer situação, contrato partilhado com extrato faltando de algum proprietário é avisado.
 
 ## Regras de valores (em centavos; qualquer centavo de diferença é divergência)
 
 - Tudo o que o inquilino pagou e pertence ao proprietário tem que aparecer no extrato, com o mesmo valor.
 - **Taxa ADM** = (aluguel − abono + multa e juros) × percentual do extrato, arredondada (juros são cobrados só sobre o aluguel e entram na base). Ausente ou diferente: divergência.
   Taxa ADM sem linha que comece com "Aluguel" (ex.: "Acordo ref. aos boletos Alugueis"): conferência manual.
-  **Aluguel Gerador** e **manutenção** (ex.: "Manutenção Elevador") **não entram** na base. **Abono de benfeitoria**
+  **Nada de condomínio entra na base**, mesmo com nome de aluguel ou multa: "Aluguel Gerador", "Aluguel Salão de
+  festas", "Aluguel academia", "Multa check-in academia", **manutenção** (ex.: "Manutenção Elevador"). **Abono de benfeitoria**
   (ex.: "Abono/ Benfeitoria 4/4") **não diminui** a base: a taxa vai sobre o aluguel cheio.
 - **Taxa Adm no recibo**: só é certa por acordo do contrato (ex.: 7840), que não aparece no PDF; conferência manual.
 - **Taxa de intermediação** (primeiro aluguel): o normal é 100% do aluguel, mas varia conforme o acordo (que não aparece no PDF); se for diferente, conferência manual.

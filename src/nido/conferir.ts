@@ -22,6 +22,8 @@ export type Caso = {
   apontamentos: Apontamento[];
   /** O que foi conferido e bateu (para o relatório). */
   conferidos: string[];
+  /** Extrato que veio em duas versões diferentes: cada versão, fora da soma até sobrar só a certa. */
+  versoes?: { id: string; proprietario: string; numero: string; valor: number; onde: string }[];
 };
 
 export const reais = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -47,6 +49,11 @@ const ehIntermediacao = (h: string) => /^taxa (de )?intermedia/i.test(h);
 const ehAluguel = (h: string) => /^aluguel/i.test(h);
 const ehAbono = (h: string) => /^abono/i.test(h);
 const ehMulta = (h: string) => /^(multa|juros)/i.test(h);
+// Base da taxa ADM: item de condomínio nunca entra, mesmo com nome de aluguel ou multa (01/12/2026, 15138:
+// "Aluguel Salão de festas", "Multa check-in academia"; também "Aluguel Gerador", "Aluguel academia").
+const ehDoCondominio = (h: string) => /gerador|sal[aã]o|academia|churrasq|piscina|quadra|brinquedoteca|espa[cç]o|condom/i.test(h);
+const ehAluguelDoContrato = (h: string) => ehAluguel(h) && !ehDoCondominio(h);
+const ehMultaDoAluguel = (h: string) => ehMulta(h) && !ehDoCondominio(h);
 const ehIrrf = (h: string) => /^irrf/i.test(h);
 const ehSeguro = (h: string) => /^seguro/i.test(h);
 const ehDiferenca = (h: string) => /diferen[cç]a/i.test(h);
@@ -71,11 +78,8 @@ const participacao = (p: string) => {
 /** (aluguel − abono + multa) × taxa (exceções na base abaixo), arredondado meio-para-cima. Conferido em 106 de 106 extratos reais. */
 export function taxaAdmEsperada(linhas: LinhaRepasse[], taxa: number): number {
   const soma = (f: (h: string) => boolean) => linhas.filter((l) => f(l.historico)).reduce((n, l) => n + l.bruto, 0);
-  // Definido pelo financeiro: "Aluguel Gerador" e manutenção não entram; abono de benfeitoria não reduz a base.
-  const base =
-    soma((h) => ehAluguel(h) && !/^aluguel gerador/i.test(h)) -
-    soma((h) => ehAbono(h) && !/benfeitoria/i.test(h)) +
-    soma(ehMulta);
+  // Definido pelo financeiro: condomínio (gerador, salão, manutenção…) não entra; abono de benfeitoria não reduz a base.
+  const base = soma(ehAluguelDoContrato) - soma((h) => ehAbono(h) && !/benfeitoria/i.test(h)) + soma(ehMultaDoAluguel);
   return Math.floor((base * taxa + 500_000) / 1_000_000);
 }
 
@@ -102,7 +106,6 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
   const r0 = repasses[0];
   const { modo, manual } = regraSituacao(r0.situacao);
   if (manual) ap.push({ tipo: "manual", texto: manual });
-  if (!modo) return;
 
   // Junta os lançamentos de todos os proprietários (um item pode ir 100% para um só deles) e confere
   // se as partes somam o bruto. O NIDO arredonda cada parte: tolera 1 centavo por proprietário.
@@ -158,6 +161,8 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
       div(`${r.proprietario}: valor pago/a repassar ${reais(r.pago)} diferente do líquido do extrato ${reais(liquido)}.`);
     else ok.push(`${r.proprietario}: valor pago/a repassar ${reais(r.pago)} igual ao líquido do extrato.`);
   }
+  // Partes e líquido acima valem em qualquer situação (Sinistro, Jurídico…: 11403, 01/12/2026); o resto, só nas previstas.
+  if (!modo) return;
 
   if (modo === "pre-cadastro") {
     const igual =
@@ -178,7 +183,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
   // Taxa: intermediação (primeiro aluguel, 100% do aluguel) ou ADM.
   const intermediacao = linhas.find((l) => ehIntermediacao(l.historico));
   const adm = linhas.find((l) => ehPagamentoAdm(l.historico));
-  const aluguel = linhas.filter((l) => ehAluguel(l.historico)).reduce((n, l) => n + l.bruto, 0);
+  const aluguel = linhas.filter((l) => ehAluguelDoContrato(l.historico)).reduce((n, l) => n + l.bruto, 0);
   if (intermediacao) {
     if (intermediacao.bruto !== aluguel)
       ap.push({
@@ -375,8 +380,13 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
     for (const r of g.repasses.filter((r, i, a) => a.findIndex((x) => idRepasse(x) === idRepasse(r)) !== i))
       ap.push({
         tipo: "divergencia",
-        texto: `Extrato de repasse nº ${r.numero} (${r.proprietario}) veio em duas versões diferentes. Use “Adicionar ou trocar extratos” com a versão certa.`,
+        texto: `Extrato de repasse nº ${r.numero} (${r.proprietario}) veio em duas versões diferentes: fica fora da soma. Use “Adicionar ou trocar extratos” com a versão certa.`,
       });
+    // As duas datas de emissão são iguais (15233, 01/12/2026): o app não sabe qual vale, então nenhuma entra na soma.
+    const comVersoes = new Set(g.repasses.filter((r, i, a) => a.findIndex((x) => idRepasse(x) === idRepasse(r)) !== i).map(idRepasse));
+    const versoes = g.repasses
+      .filter((r) => comVersoes.has(idRepasse(r)))
+      .map((r) => ({ id: idRepasse(r), proprietario: r.proprietario, numero: r.numero, valor: r.pago, onde: local(r) }));
     // Um extrato por proprietário; o mesmo proprietário duas vezes na mesma competência e vencimento é repasse em
     // duplicidade. Vencimentos diferentes são boletos diferentes (inquilino que estava devendo, acordo: 14990).
     const semCopia = unicosPor(g.repasses, idRepasse);
@@ -412,7 +422,7 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
       inquilino: recibo?.locatario || r0?.inquilino || "",
       // Sem extrato, o proprietário vem do "LOCADOR" do recibo.
       proprietarios: unicos.length ? unicos.map((r) => r.proprietario) : recibo?.locador ? [recibo.locador] : [],
-      repasses: unicos.map((r) => ({ id: idRepasse(r), proprietario: r.proprietario, banco: r.banco, pagamento: r.pagamento, valor: r.pago, caucao: r.linhas.filter((l) => ehCaucao(l.historico)).reduce((n, l) => n + l.credito - l.debito, 0), liquido: r.linhas.reduce((n, l) => n + l.credito - l.debito, 0), onde: local(r) })),
+      repasses: unicos.filter((r) => !comVersoes.has(idRepasse(r))).map((r) => ({ id: idRepasse(r), proprietario: r.proprietario, banco: r.banco, pagamento: r.pagamento, valor: r.pago, caucao: r.linhas.filter((l) => ehCaucao(l.historico)).reduce((n, l) => n + l.credito - l.debito, 0), liquido: r.linhas.reduce((n, l) => n + l.credito - l.debito, 0), onde: local(r) })),
       onde: [
         ...g.recibos.map((r) => ["Recibo", r] as const),
         ...g.repasses.map((r) => ["Extrato", r] as const),
@@ -426,6 +436,7 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
           : (semPar ?? "ok"),
       apontamentos: ap,
       conferidos: ok,
+      ...(versoes.length ? { versoes } : {}),
     });
   }
   const ordem = { divergencia: 0, manual: 1, sem_extrato: 2, sem_recibo: 3, ok: 4 };

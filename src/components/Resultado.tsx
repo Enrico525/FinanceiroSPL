@@ -529,9 +529,27 @@ function Relatorio({ casos, represados, donos, secoes, escolhas, aoEscolher, aoF
 function Barrados({ casos, jaPagos, aoLiberar }: { casos: Caso[]; jaPagos: (JaPago & { liberado: boolean })[]; aoLiberar: (id: string, sim: boolean) => void }) {
   // Valor do extrato diferente da soma das suas linhas: o total do NIDO ou a leitura está errada.
   const errados = casos.flatMap((c) => c.repasses.filter((r) => r.valor !== r.liquido).map((r) => ({ c, r })));
-  if (!jaPagos.length && !errados.length) return null;
+  const versoes = casos.flatMap((c) => (c.versoes ?? []).map((v) => ({ c, v })));
+  if (!jaPagos.length && !errados.length && !versoes.length) return null;
   return (
     <section className="barrados" role="alert">
+      {versoes.length > 0 && (
+        <>
+          <h2>Extrato em duas versões diferentes: fora da soma</h2>
+          <p>O mesmo extrato veio duas vezes com valores ou linhas diferentes. Nenhuma versão entra na soma até sobrar só a certa (tire o arquivo com a versão errada).</p>
+          <ul>
+            {versoes.map(({ c, v }, i) => (
+              <li key={`${v.id}|${i}`}>
+                <span>
+                  <strong className="barrados__contrato">Contrato {c.contrato}</strong> · {v.proprietario} · extrato nº {v.numero} · <strong>{reais(v.valor)}</strong>
+                  <span className="caso__meta"> · {v.onde}</span>
+                </span>
+                <strong>FORA DA SOMA</strong>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {jaPagos.length > 0 && (
         <>
           <h2>Já pagos em lote anterior: {jaPagos.filter((j) => !j.liberado).length} fora da soma</h2>
