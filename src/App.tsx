@@ -43,10 +43,6 @@ export function App() {
   // Já pagos em lote anterior saem da soma sozinhos; `liberados` são os que a pessoa confirmou que ainda deve pagar.
   const [liberados, setLiberados] = useState<Set<string>>(new Set());
   const jaPagos = useMemo(() => (base ? jaPagosAntes(base.repasses, base.anteriores) : []), [base]);
-  const casos = useMemo(
-    () => base && conferirSem(base.recibos, base.repasses, new Set([...removidos, ...jaPagos.map((j) => j.id).filter((id) => !liberados.has(id))])),
-    [base, removidos, jaPagos, liberados],
-  );
   const [pagina, setPagina] = useState<Pagina>("geral");
   const modo: Modo = pagina === "um" ? "um" : "geral";
   // Represados guardados no banco (todas as usuárias veem os mesmos); `usados` são os ids da conferência em tela.
@@ -59,6 +55,18 @@ export function App() {
   const [avisoRepresados, setAvisoRepresados] = useState("");
   // Proprietários represados que a conferência do dia separou e guardou no banco.
   const [separados, setSeparados] = useState<Repasse[]>([]);
+  const casos = useMemo(
+    () =>
+      base &&
+      conferirSem(
+        base.recibos,
+        base.repasses,
+        new Set([...removidos, ...jaPagos.map((j) => j.id).filter((id) => !liberados.has(id))]),
+        // Metade represada separada nesta leva, ou caixa dos represados (a outra metade é paga no dia): falta esperada.
+        new Set((pagina === "represados" ? base.repasses : separados).map((r) => r.contrato)),
+      ),
+    [base, removidos, jaPagos, liberados, pagina, separados],
+  );
   const recarregarRepresados = () =>
     listarRepresados().then(setRepresados, (e: Error) => setAvisoRepresados(e.message));
   useEffect(() => {

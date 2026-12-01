@@ -97,7 +97,7 @@ function regraSituacao(situacao: string): { modo: Modo | null; manual: string | 
 const repassaEmSpecial = (h: string) => ehAluguel(h) || ehMulta(h) || ehAbono(h) || ehIrrf(h);
 
 /** Confere um recibo contra os extratos (um por proprietário) do mesmo contrato e vencimento. */
-function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento[], ok: string[]) {
+function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento[], ok: string[], faltaExplicada: boolean) {
   const div = (texto: string) => ap.push({ tipo: "divergencia", texto });
   const r0 = repasses[0];
   const { modo, manual } = regraSituacao(r0.situacao);
@@ -145,8 +145,13 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
       else ok.push(`"${x.historico}": parte de ${reais(parte(x))} = ${x.participacao}% de ${reais(bruto)}.`);
     }
   }
+  // Extrato faltando sem motivo conhecido: a outra parte não seria paga (12344, 26/11/2026).
   if (parcial)
-    ap.push({ tipo: "aviso", texto: "Nem todos os proprietários deste contrato estão nos arquivos: cada parte foi conferida pelo percentual." });
+    ap.push(
+      faltaExplicada
+        ? { tipo: "aviso", texto: "Nem todos os proprietários deste contrato estão nos arquivos: cada parte foi conferida pelo percentual." }
+        : { tipo: "divergencia", texto: "Falta o extrato de parte dos proprietários deste contrato: a parte deles não entrou no pagamento. Cada parte enviada foi conferida pelo percentual." },
+    );
   for (const r of repasses) {
     const liquido = r.linhas.reduce((n, l) => n + l.credito - l.debito, 0);
     if (liquido !== r.pago)
@@ -333,15 +338,17 @@ const local = (r: Recibo | Repasse) =>
  * Conferência sem os extratos que a pessoa excluiu. O contrato que ficou só com o recibo sai junto:
  * não deve voltar ao resultado nem ao relatório como "recibo sem extrato".
  */
-export function conferirSem(recibos: Recibo[], repasses: Repasse[], excluidos: Set<string>): Caso[] {
+export function conferirSem(recibos: Recibo[], repasses: Repasse[], excluidos: Set<string>, explicados = new Set<string>()): Caso[] {
   const fora = new Set(repasses.filter((r) => excluidos.has(idRepasse(r))).map((r) => r.contrato));
   return conferir(
     recibos,
     repasses.filter((r) => !excluidos.has(idRepasse(r))),
+    new Set([...explicados, ...fora]),
   ).filter((c) => !(c.status === "sem_extrato" && fora.has(c.contrato)));
 }
 
-export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[]): Caso[] {
+/** `explicados`: contratos em que faltar extrato de parte dos proprietários é esperado (represado, removido, já pago). */
+export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], explicados = new Set<string>()): Caso[] {
   // O mesmo recibo/extrato pode vir em dois arquivos enviados: cópia idêntica não é duplicidade.
   const unicosPor = <T>(itens: T[], id: (x: T) => string) =>
     itens.filter((x, i) => itens.findIndex((y) => id(y) === id(x)) === i);
@@ -395,7 +402,7 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[]): Caso
       if (outro)
         ap.push({ tipo: "divergencia", texto: `Vencimento diferente: extrato de repasse ${vencimento}, recibo ${outro.vencimento}.` });
       else semPar = "sem_recibo";
-    } else conferirPar(recibo, unicos, ap, ok);
+    } else conferirPar(recibo, unicos, ap, ok, explicados.has(contrato));
 
     casos.push({
       contrato,

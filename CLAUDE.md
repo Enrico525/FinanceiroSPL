@@ -69,6 +69,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   extrato (quando existe) vai em destaque na coluna Proprietário e o nome do proprietário fica menor embaixo. Na tela
   nada muda. Descrição só com símbolos (o NIDO traz "***" em cadastros sem observação) é ignorada; número no começo
   ("1 - José", 15188, 27/11/2026) sai, na tela e na impressão.
+- Extrato faltando em contrato partilhado (01/12/2026): com só parte dos proprietários nos arquivos, cada parte
+  continua conferida pelo percentual, mas o contrato vira **divergência** (a outra parte não seria paga: 12344 em
+  26/11). Fica só aviso quando a falta tem motivo: extrato removido pela pessoa, já pago em lote anterior, represado
+  separado nessa leva, ou na página Represados (`explicados` em `conferir`).
 - Extrato em duas versões (11/2026): mesmo número e proprietário com conteúdo diferente é divergência (antes o
   primeiro ficava em silêncio); cópia idêntica continua contando uma vez.
 - Taxa ADM sem linha "Aluguel" (acordos, 11/2026): conferência manual, sem calcular a base.
