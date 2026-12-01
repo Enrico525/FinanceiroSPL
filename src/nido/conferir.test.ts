@@ -445,10 +445,29 @@ describe("conferência recibo × repasse", () => {
       pago: aluguel - 15100,
     });
     // Caso real: NIDO calcula 33,333…% (3.020,06) e imprime 33,33% (3.019,79).
-    const [ok] = conferir([r], [so(302006)]);
+    // Falta explicada (represado, removido, já pago): só aviso.
+    const [ok] = conferir([r], [so(302006)], new Set(["100"]));
     expect(ok.status).toBe("ok");
     expect(ok.apontamentos.map((a) => a.tipo)).toEqual(["aviso"]);
     expect(textos([r], [so(250000)])[0]).toMatch(/^divergencia: "Aluguel": parte de R\$ 2\.500,00 não confere com 33,33%/);
+    // Sem motivo (12344, 26/11/2026): a outra parte não seria paga, então é divergência.
+    const [falta] = conferir([r], [so(302006)]);
+    expect(falta.status).toBe("divergencia");
+    expect(falta.apontamentos.map((a) => a.texto)).toEqual([expect.stringMatching(/^Falta o extrato de parte dos proprietários/)]);
+  });
+
+  it("metade removida pela pessoa: a outra metade fica só com aviso", () => {
+    const metade = (proprietario: string, numero: string) =>
+      repasse([["Aluguel", 200000, true, 0.5], ["Taxa ADM./Aluguel", 10000, false, 0.5]], { numero, proprietario });
+    const a = metade("A", "1");
+    const b = metade("B", "2");
+    const r = recibo([["Aluguel", 200000, 0]]);
+    expect(conferirSem([r], [a, b], new Set()).map((c) => c.status)).toEqual(["ok"]);
+    const [c] = conferirSem([r], [a, b], new Set([idRepasse(b)]));
+    expect(c.status).toBe("ok");
+    expect(c.apontamentos.map((x) => x.tipo)).toEqual(["aviso"]);
+    // Sem remover, só com uma metade no arquivo: divergência.
+    expect(conferir([r], [a]).map((x) => x.status)).toEqual(["divergencia"]);
   });
 
   it("pré-cadastro: repassa sem taxa ADM quando recibo bate em proprietário, endereço e contrato", () => {
