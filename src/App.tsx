@@ -194,14 +194,15 @@ export function App() {
     setArquivos(modo === "um" ? { ...arquivos, repasses: [] } : VAZIO);
   };
 
-  // Extratos adicionados com o resultado na tela: o extrato com o mesmo número e proprietário é substituído
-  // (versão corrigida); os demais continuam.
+  // Extratos adicionados com o resultado na tela: tudo o que havia do mesmo contrato e vencimento sai e entram só os
+  // novos (versão corrigida, 01/12/2026); os outros contratos e os outros vencimentos do contrato continuam.
   const analisarDeNovo = async () => {
     const ficam = await separar([], lidos(arquivos.repasses));
     if (!ficam) return;
     const novos = ficam.repasses;
     const ids = new Set(novos.map(idRepasse));
-    setBase((b) => b && { ...b, repasses: [...b.repasses.filter((r) => !ids.has(idRepasse(r))), ...novos] });
+    const trocados = new Set(novos.map((r) => `${r.contrato}|${r.vencimento}`));
+    setBase((b) => b && { ...b, repasses: [...b.repasses.filter((r) => !trocados.has(`${r.contrato}|${r.vencimento}`)), ...novos] });
     setRemovidos((s) => new Set([...s].filter((id) => !ids.has(id))));
     setArquivos((s) => ({ ...s, repasses: [] }));
   };
@@ -540,8 +541,9 @@ export function App() {
                         aoRemover={(id) => remover("repasses", id)}
                       />
                       <p className="caso__meta">
-                        Os extratos já analisados continuam. Um extrato com o mesmo número e proprietário substitui o
-                        anterior (use para colocar a versão corrigida).
+                        Os outros contratos continuam. Os extratos enviados aqui substituem tudo o que havia do mesmo
+                        contrato e vencimento (use para colocar a versão corrigida; em contrato partilhado, mande os
+                        extratos de todos os proprietários).
                       </p>
                       <button type="button" className="botao" disabled={!extrasProntos || separando} onClick={analisarDeNovo}>
                         Analisar de novo

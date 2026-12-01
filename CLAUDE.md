@@ -74,7 +74,16 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   26/11). Fica só aviso quando a falta tem motivo: extrato removido pela pessoa, já pago em lote anterior, represado
   separado nessa leva, ou na página Represados (`explicados` em `conferir`).
 - Extrato em duas versões (11/2026): mesmo número e proprietário com conteúdo diferente é divergência (antes o
-  primeiro ficava em silêncio); cópia idêntica continua contando uma vez.
+  primeiro ficava em silêncio); cópia idêntica continua contando uma vez. Desde 01/12/2026 **nenhuma versão entra na
+  soma** (antes entrava a primeira: 15233, R$ 70 a menos que o lote do NIDO) e as duas aparecem em `Barrados`; a data
+  de emissão do NIDO é só o dia, então o app não sabe qual é a nova.
+- Adicionar ou trocar extratos (01/12/2026): "Analisar de novo" descarta tudo o que havia do mesmo contrato **e
+  vencimento** dos extratos novos (antes: só o mesmo número + proprietário); outros vencimentos do contrato ficam
+  (14014 tinha três meses na mesma leva).
+- Condomínio fora da base da taxa ADM (01/12/2026, financeiro): nenhum item de condomínio entra, mesmo com nome de
+  aluguel ou multa (15138: "Aluguel Salão de festas", "Multa check-in academia"; `ehDoCondominio`).
+- Extrato faltando em qualquer situação (01/12/2026): Sinistro, Jurídico e situações não previstas também conferem
+  as partes dos proprietários e avisam a falta (11403 vinha só com uma metade, sem aviso).
 - Taxa ADM sem linha "Aluguel" (acordos, 11/2026): conferência manual, sem calcular a base.
 - Linha "Taxa Adm" (27/11/2026): além de "Taxa ADM./Aluguel", o NIDO às vezes escreve só "Taxa Adm" (15210, 13735);
   é a mesma taxa ADM (o NIDO soma no "Total Taxa Adm"). "Taxa Adm" seguida de outro texto não conta.
@@ -138,9 +147,11 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 ## Pendências (aguardando o negócio)
 
 
-- Juros de condomínio são repassados mas **não** entram na base da taxa ADM (hoje o código soma todos os juros):
-  falta saber como a linha aparece no extrato e se a multa de condomínio segue a mesma regra. Perguntas para o
-  financeiro em `docs/REGRAS-PARA-FINANCEIRO.md`.
+- Juros/multa de condomínio não entram na base da taxa ADM (decidido em 01/12/2026), mas o código só reconhece a
+  linha se ela citar condomínio ou um espaço dele (`ehDoCondominio`): falta ver como "juros de condomínio" aparece
+  no extrato. Perguntas para o financeiro em `docs/REGRAS-PARA-FINANCEIRO.md`.
+- "Cobrança de Aluguel Diferido" (6469, 01/12/2026): o NIDO cobra taxa ADM sobre ela; o app não põe na base e acusa
+  divergência. Falta o financeiro dizer se entra.
 - Gerar a remessa de pagamento do Itaú (SISPAG CNAB 240) com os repasses que bateram 100% e estão "AGUARDANDO
   EFETIVAÇÃO": pausado a pedido do negócio. Faltam: tabela nome do banco → código, origem do "seu número", formas de
   pagamento além de transferência, onde guardar os dados da conta da Special (Secret no Worker) e validar com o Itaú.
