@@ -8,7 +8,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 
 - **Sem banco de dados e sem persistência** de PDFs, textos, resultados ou histórico. Nada de D1, R2, KV, IndexedDB, localStorage, sessionStorage.
   **Exceções, no Supabase:** os represados (ver Decisões), só os dados lidos e só até concluir; e as contas de login
-  (Supabase Auth: e-mail e hash da senha); e o log dos represados (`represados_log`, sem nome nem valor, 30 dias).
+  (Supabase Auth: e-mail e hash da senha); e o log dos represados (`represados_log`, sem nome nem valor, 30 dias);
+  e a conferência do dia de "Repasses juntados" (`conferencia`, só dados lidos e decisões, até concluir ou a
+  meia-noite) com o log dela (`conferencia_log`, só números, 30 dias).
 - **O PDF original nunca sai do navegador.** Só o texto extraído (por página) vai ao Worker.
 - **Chave da OpenAI só como Secret** (`OPENAI_API_KEY`). Nunca no frontend, repositório ou logs.
 - Chamadas à OpenAI sempre com `store: false`, sem tools, saída em JSON Schema estrito.
@@ -117,7 +119,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   separa **sozinho** os extratos desses proprietários e os recibos só deles (`separarRepresados`; recibo de contrato
   dividido com quem não é represado fica nos dois), guarda os dados lidos (nunca o PDF) na tabela `represados` e tira da
   conferência do dia. Se o banco falhar, a conferência não começa. Cópia idêntica não é guardada duas vezes. Projeto
-  Supabase separado (usado só pelos represados e pelo login; o cron evita a pausa do plano grátis); todas as usuárias veem os mesmos. A página
+  Supabase separado (usado pelos represados, pela conferência do dia e pelo login; o cron evita a pausa do plano grátis); todas as usuárias veem os mesmos. A página
   "Represados" não tem upload: lista cada nome com os dados guardados separados por contrato, e a conferência roda
   **uma caixa por vez** (nunca todos juntos): um proprietário, ou os partilhados com o mesmo `grupo` na
   `represados_nomes` (26/11/2026: caixa com os nomes juntos e cada extrato mostra de quem é). Quem divide contratos com grupos
@@ -135,10 +137,11 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   `anon`/`authenticated`; o projeto não dá acesso automático às tabelas novas, então `service_role` recebe só o necessário
   (`supabase/represados.sql`; sem `truncate`/`references`/`trigger`, que o Supabase dá por padrão, e a função
   `rls_auto_enable` criada pelo Supabase sem `execute` para `public`/`anon`/`authenticated`). Alerta "RLS sem
-  políticas" é intencional; proteção contra senha vazada não existe no plano grátis. Cron a cada 3 dias lê a tabela para o Supabase grátis não pausar.
-  Log (26/11/2026): gatilho no banco grava em `represados_log` cada documento que sobe ("guardou") ou é apagado
-  ("apagou"): quando, tipo, contrato, nº do extrato, quem guardou e `feito_por` (no "apagou", quem concluiu: o Worker
-  manda no header `X-Usuario`); sem nome nem valor. Cada gravação apaga o log com
+  políticas" é intencional; proteção contra senha vazada não existe no plano grátis. O cron diário da conferência do dia também mantém o Supabase grátis ativo.
+  Log (26/11/2026): gatilho no banco grava em `represados_log` cada documento que sobe ("guardou") e, desde
+  02/12/2026, uma linha só por limpeza ("limpou": contratos e extratos juntos; antes era um "apagou" por documento):
+  quando, tipo, contrato, nº do extrato, quem guardou e `feito_por` (no "limpou", quem concluiu: o Worker manda no
+  header `X-Usuario`); sem nome nem valor. Cada gravação apaga o log com
   mais de 30 dias. Ver no Table Editor do Supabase; o app não lê o log (sem permissão nem para `service_role`).
 - Alertas no Telegram (02/12/2026): o responsável recebe no Telegram (bot, Secrets `TELEGRAM_TOKEN` e
   `TELEGRAM_CHAT_ID`; `worker/alerta.ts`, rota `/api/alerta`). (1) **Automático** (`src/alerta.ts`, cada item uma vez
@@ -163,6 +166,22 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Visual (02/12/2026): continua só com bege, creme e vinho (`src/styles.css`); sombras e fundos de hover usam o
   próprio vinho translúcido. Fontes servidas pelo app em `public/fontes` (CSP `font-src 'self'`): Source Sans 3 no
   texto e Newsreader nos títulos e no "Total a repassar".
+- Conferência do dia compartilhada (02/12/2026): duas pessoas conferem juntas, de qualquer computador. Em "Repasses
+  juntados" a tela guarda no Supabase (`worker/conferencia.ts`, `supabase/conferencia.sql`, uma linha só) os dados
+  lidos (nunca o PDF) e as decisões (excluídos, já pagos liberados, represados separados na leva, aceitos, trocas de
+  conta, lançamentos manuais); salva 1 s depois da última mudança e busca a cada 30 s e ao voltar para a aba.
+  Versão no banco: se as duas salvam juntas, a segunda recebe "a outra pessoa mudou", a tela recarrega e ela repete
+  o clique (nada se perde em silêncio). "Nova conferência" virou "Concluir conferência do dia" (apaga do banco); o
+  cron das 03:00 UTC (meia-noite de Brasília) apaga o que sobrou. **Os represados nunca são apagados por isso.**
+  Total do NIDO digitado e pesquisas não são guardados; "Repasses únicos" continua só na memória. Log
+  `conferencia_log` (pedido do negócio): uma linha por ação (conferiu, analisou de novo, excluiu, restaurou,
+  liberou/desfez, aceitou/desfez, trocou conta, lançou/tirou manual, concluiu, limpeza automática, conflito) com
+  quem, quando e nºs de contrato/extrato, sem nome nem valor; cada limpeza é **uma linha só** (também no
+  `represados_log`: "limpou" com os contratos e extratos da caixa juntos, em vez de um "apagou" por documento).
+- Adicionar recibos depois de conferir (02/12/2026): ao lado de "Adicionar ou trocar extratos", um campo "Adicionar
+  ou trocar recibos" (dois retângulos lado a lado, só em "Repasses juntados"). Recibo novo substitui os recibos do
+  mesmo contrato e vencimento, como o extrato (confirmado pelo negócio). Recibo só de represado é separado e
+  guardado como na conferência (os extratos já na tela entram de contexto em `separar`).
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
 - Testes usam só dados fictícios. **Nunca** versionar PDFs ou textos reais (têm CPF, nomes, contas).

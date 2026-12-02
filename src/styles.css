@@ -274,6 +274,7 @@ strong.represado__valor { font-size: 1.05rem; }
 .soma-lista li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; padding: 0.2rem 0; border-top: 1px solid var(--linha); }
 .adicionar { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; margin-bottom: 1.5rem; }
 .adicionar .seletor { align-self: stretch; min-height: 0; }
+.adicionar .seletores { align-self: stretch; }
 .caso__remover { display: block; }
 .resultado ul.caso__onde, .relatorio ul.caso__onde { list-style: none; padding: 0; margin: 0.25rem 0 0.5rem; font-size: 0.8rem; font-weight: 600; word-break: break-word; }
 .resultado .caso__onde li + li, .relatorio .caso__onde li + li { margin-top: 0; }
