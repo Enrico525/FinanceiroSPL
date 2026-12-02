@@ -4,6 +4,7 @@ import { CONTA_BRADESCO, CONTA_ITAU, chaveRepasse, compararComNido, type Candida
 import { valorDigitado, type Repasse } from "../nido/ler";
 import type { Modo } from "../App";
 import { normalizarNome } from "../../shared/credenciais";
+import { alertar } from "../alerta";
 
 // O NIDO às vezes traz a Descrição só com "***" (cadastro sem observação): sem letra nem número, não conta.
 // O cadastro do NIDO às vezes numera o titular ("1 - José", 15188): o número sai.
@@ -113,10 +114,15 @@ type PropsRelatorio = {
  * Total do lote no NIDO (digitado) × "Total a repassar" do app. Só na tela. Não decide o que o NIDO soma: mostra o que
  * ficou fora (ou entrou a mais) e destaca o que tem exatamente o valor da diferença.
  */
-function CompararNido({ app, faltam, sobram }: { app: number; faltam: Candidato[]; sobram: Candidato[] }) {
+function CompararNido({ app, extratos, faltam, sobram }: { app: number; extratos: number; faltam: Candidato[]; sobram: Candidato[] }) {
   const [texto, setTexto] = useState("");
   const nido = valorDigitado(texto);
   const r = nido === null ? null : compararComNido(nido, app, faltam, sobram);
+  // Ao sair do campo (não a cada tecla): diferença sem nada que explique pode ser bug. Sem valores no alerta.
+  const avisar = () => {
+    if (r && r.diferenca !== 0 && !r.explica.itens.length && !r.explica.grupos.length)
+      alertar([{ categoria: "soma_nido", contrato: "", extrato: "", detalhe: `app soma ${r.diferenca > 0 ? "menos" : "mais"} que o NIDO; ${extratos} extrato(s) na soma; ${r.candidatos.length} item(ns) fora da soma, nenhum explica` }]);
+  };
   const item = (c: Candidato, i: number) => (
     <li key={i}>
       {c.motivo}
@@ -128,7 +134,7 @@ function CompararNido({ app, faltam, sobram }: { app: number; faltam: Candidato[
     <div className="comparar nao-imprimir">
       <label className="campo">
         Total do lote no NIDO (para comparar com a soma do app)
-        <input inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: 152.340,77" />
+        <input inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)} onBlur={avisar} onKeyDown={(e) => e.key === "Enter" && avisar()} placeholder="Ex.: 152.340,77" />
       </label>
       {texto.trim() && nido === null && <p className="erro">Digite só o valor, ex.: 152.340,77.</p>}
       {nido !== null && r?.diferenca === 0 && (
@@ -214,6 +220,7 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
   const extrato = (r: { proprietario: string; numero: string }) => `${r.proprietario} · extrato nº ${r.numero}`;
   const foraDaSoma: Candidato[] = [
     ...todos.flatMap((c) => (c.versoes ?? []).map((v) => ({ motivo: "Extrato em duas versões", contrato: c.contrato, descricao: extrato(v), valor: v.valor }))),
+    ...todos.flatMap((c) => (c.duplicados ?? []).map((d) => ({ motivo: "Repasse em duplicidade", contrato: c.contrato, descricao: extrato(d), valor: d.valor }))),
     ...jaPagos.filter((j) => !j.liberado).map((j) => ({ motivo: "Já pago em lote anterior", contrato: j.contrato, descricao: extrato(j), valor: j.valor })),
     ...represados.map((r) => ({ motivo: "Represado desta leva", contrato: r.contrato, descricao: extrato(r), valor: r.pago })),
     ...excluidos.map((r) => ({ motivo: "Excluído pela pessoa", contrato: r.contrato, descricao: extrato(r), valor: r.pago })),
@@ -334,7 +341,7 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
           {manuaisDaqui.length > 0 && ` mais ${manuaisDaqui.length} lançamento(s) manual(is), que somam ${reais(t.manual)}`}.
         </p>
         {!filtro && !dono ? (
-          <CompararNido app={t.geral} faltam={foraDaSoma} sobram={aMais} />
+          <CompararNido app={t.geral} extratos={t.repasses} faltam={foraDaSoma} sobram={aMais} />
         ) : (
           <p className="caso__meta nao-imprimir">Para comparar com o total do lote no NIDO, volte para “Todos”.</p>
         )}

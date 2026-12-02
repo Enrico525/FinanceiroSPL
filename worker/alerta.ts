@@ -1,4 +1,4 @@
-// Alertas no Telegram: possível erro nas regras (automático) e "Avisar um problema" (manual).
+// Alertas no Telegram: possível bug no app (automático) e "Avisar um problema" (manual).
 // Texto puro (sem parse_mode): o conteúdo vem do PDF ou da usuária e não é confiável.
 import type { CategoriaAlerta, PedidoAlerta } from "../shared/contrato";
 import type { Ambiente } from "./ambiente";
@@ -6,26 +6,22 @@ import type { Ambiente } from "./ambiente";
 export class ErroAlerta extends Error {}
 
 const O_QUE: Record<CategoriaAlerta, string> = {
-  taxa_adm: "Taxa ADM do NIDO diferente da conta do app",
-  sem_taxa_adm: "Extrato com aluguel e sem linha de taxa ADM",
-  partes: "Partes dos proprietários não batem com o total ou o percentual",
-  liquido: "Valor pago/a repassar diferente da soma das linhas do extrato",
-  situacao: "Situação do contrato que nenhuma regra prevê",
+  extrato_perdido: "Extrato lido que não ficou na soma nem em nenhum quadro de fora da soma",
+  extrato_repetido: "Extrato contado em mais de um lugar",
+  soma_nido: "Total do lote no NIDO diferente da soma do app, sem nada que explique",
   leitura: "PDF recusado: a contagem de extratos não bateu com a leitura",
   inesperado: "O app deu erro ao ler um PDF",
+  erro_tela: "Erro inesperado na tela do app",
 };
 
 const MOTIVO: Record<CategoriaAlerta, string> = {
-  taxa_adm:
-    "Quase sempre é uma linha que o app põe ou tira da base da taxa sem dever (item de condomínio com nome de aluguel, cobrança nova como \"Aluguel Diferido\"). Também pode ser um acerto feito à mão no NIDO.",
-  sem_taxa_adm:
-    "O NIDO pode estar usando um nome novo para a linha da taxa (já foi assim com \"Taxa Adm\"), ou o contrato não cobra taxa por acordo.",
-  partes:
-    "O NIDO faz essa conta sozinho, então o mais provável é a leitura do PDF ter pegado um valor ou percentual errado (layout mudou) ou confundido duas linhas parecidas.",
-  liquido: "Alguma linha do extrato não foi lida ou foi lida com valor errado: o layout do NIDO pode ter mudado.",
-  situacao: "O NIDO tem uma situação nova. Falta definir com o financeiro como conferir.",
+  extrato_perdido: "Bug na conferência: algum caminho do código descarta o extrato sem avisar, e ele não seria pago. Peça o PDF para reproduzir.",
+  extrato_repetido: "Bug na conferência: o mesmo extrato entrou em dois lugares (ex.: na soma e em \"duas versões\"), e o total pode ficar a mais.",
+  soma_nido:
+    "Algum extrato do lote não veio nos PDFs, o NIDO soma algo que o app não lê, ou a leitura pegou um valor errado. Compare o lote no NIDO com a lista de repasses da soma.",
   leitura: "O layout do extrato pode ter mudado, ou o PDF é de um modelo antigo do NIDO.",
   inesperado: "Bug no código de leitura. Peça à pessoa um PDF de exemplo para reproduzir.",
+  erro_tela: "Bug no código da tela (só o tipo do erro vem aqui). Pergunte à pessoa o que ela estava fazendo.",
 };
 
 const quando = () => new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
@@ -34,7 +30,7 @@ const quando = () => new Date().toLocaleString("pt-BR", { timeZone: "America/Sao
 export function montarMensagem(pedido: PedidoAlerta, usuario: string, agora = quando()): string {
   if (pedido.tipo === "manual")
     return [`📝 Problema avisado por ${usuario} · ${agora}`, ...(pedido.contrato ? [`Contrato: ${pedido.contrato}`] : []), "", pedido.texto].join("\n");
-  const partes = [`⚠️ Possível erro nas regras · ${usuario} · ${agora}`];
+  const partes = [`⚠️ Possível erro no app · ${usuario} · ${agora}`];
   for (const categoria of [...new Set(pedido.itens.map((i) => i.categoria))]) {
     partes.push("", `${O_QUE[categoria]}:`);
     for (const i of pedido.itens.filter((x) => x.categoria === categoria)) {

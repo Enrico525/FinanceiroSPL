@@ -24,7 +24,7 @@ banco, agência e conta). E-mail da usuária para login (conta no Supabase Auth)
 | Supabase (tabela `represados`) | Só os **represados**: dados lidos dos recibos e extratos (nomes, CPF/CNPJ, valores, endereço, dados bancários) e o nome de quem guardou, mais a lista de nomes dos proprietários represados. O PDF não. | Até a pessoa concluir a conferência daquele proprietário (apaga na hora) ⚖️ |
 | Supabase (tabela `represados_log`) | Log de cada documento guardado ou apagado dos represados: quando, tipo, nº do contrato, nº do extrato, quem guardou e quem apagou. Sem nome, CPF ou valor. | 30 dias (cada gravação apaga o que for mais antigo) |
 
-| Telegram (chat do responsável) | **Alertas**: (1) automático quando a conferência acha sinal de regra errada: categoria, nº do contrato e do extrato e o texto das linhas do extrato (ex.: "Cobrança de Aluguel Diferido"), sem nome, CPF, conta nem valor; (2) "Avisar um problema": nº do contrato e o texto que a pessoa escreveu. Os dois levam o e-mail de quem conferiu ou enviou. O app não guarda. | No Telegram, até o responsável apagar ⚖️ |
+| Telegram (chat do responsável) | **Alertas**: (1) automático quando o app acha sinal de bug (extrato perdido ou contado duas vezes, soma do NIDO sem explicação, PDF recusado, erro na tela): categoria, nº do contrato e do extrato e um detalhe curto (ex.: tipo do erro), sem nome, CPF, conta nem valor; (2) "Avisar um problema": nº do contrato e o texto que a pessoa escreveu. Os dois levam o e-mail de quem conferiu ou enviou. O app não guarda. | No Telegram, até o responsável apagar ⚖️ |
 
 Logs técnicos contêm apenas categoria de erro e rota, sem conteúdo.
 

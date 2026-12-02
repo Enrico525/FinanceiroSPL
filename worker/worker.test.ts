@@ -285,7 +285,7 @@ describe("alertas no Telegram", () => {
     return worker.fetch(new Request(`${URL_APP}/api/alerta`, { method: "POST", headers, body: JSON.stringify(corpo) }), env);
   };
   const doTelegram = () => chamadas.filter((c) => c.url.startsWith("https://api.telegram.org/"));
-  const item = { categoria: "taxa_adm" as const, contrato: "6469", extrato: "15233", detalhe: "linhas: Aluguel; Cobrança de Aluguel Diferido" };
+  const item = { categoria: "extrato_perdido" as const, contrato: "6469", extrato: "15233", detalhe: "" };
 
   it("manda ao chat configurado, em texto puro, com quem enviou", async () => {
     expect((await pedir({ tipo: "automatico", itens: [item] })).status).toBe(200);
@@ -295,7 +295,7 @@ describe("alertas no Telegram", () => {
     expect(corpo.chat_id).toBe("42");
     expect(corpo).not.toHaveProperty("parse_mode");
     expect(corpo.text).toContain(EMAIL);
-    expect(corpo.text).toContain("contrato 6469, extrato 15233: linhas: Aluguel; Cobrança de Aluguel Diferido");
+    expect(corpo.text).toContain("• contrato 6469, extrato 15233");
     expect(corpo.text).toContain("Provável motivo:");
   });
 
