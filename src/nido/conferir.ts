@@ -28,6 +28,8 @@ export type Caso = {
   apontamentos: Apontamento[];
   /** O que foi conferido e bateu (para o relatório). */
   conferidos: string[];
+  /** Contrato partilhado sem o extrato de parte dos proprietários (sem motivo conhecido): valor estimado da parte que falta. */
+  parteFaltando?: { valor: number; tolerancia: number };
   /** Extrato que veio em duas versões diferentes: cada versão, fora da soma até sobrar só a certa. */
   versoes?: { id: string; proprietario: string; numero: string; valor: number; onde: string }[];
 };
@@ -112,6 +114,41 @@ const historicos = (linhas: LinhaRepasse[]) => `linhas: ${[...new Set(linhas.map
 export const alertasDe = (casos: Caso[]): ItemAlerta[] =>
   [...new Map(casos.flatMap((c) => c.apontamentos.flatMap((a) => (a.regra ? [{ ...a.regra, contrato: c.contrato }] : []))).map((i) => [JSON.stringify(i), i])).values()];
 
+/** Cada lançamento com as partes de cada proprietário. A 2ª linha igual do mesmo extrato é outro lançamento. */
+function agruparLinhas(repasses: Repasse[]) {
+  const porLinha = new Map<string, LinhaRepasse[]>();
+  for (const r of repasses) {
+    const vezes = new Map<string, number>();
+    for (const l of r.linhas) {
+      const base = `${l.historico}|${l.bruto}|${l.debito > 0}`;
+      const n = (vezes.get(base) ?? 0) + 1;
+      vezes.set(base, n);
+      const k = `${base}|${n}`;
+      porLinha.set(k, [...(porLinha.get(k) ?? []), l]);
+    }
+  }
+  return porLinha;
+}
+
+/**
+ * Contrato partilhado sem o extrato de algum proprietário: quanto a parte que falta receberia (crédito − débito),
+ * estimado pelo que sobra de cada lançamento depois das partes enviadas. O NIDO arredonda cada parte: `tolerancia`
+ * é 1 centavo por lançamento. Lançamento que vai 100% para quem falta não aparece nos extratos enviados (fica fora).
+ */
+export function parteQueFalta(repasses: Repasse[]): { valor: number; tolerancia: number } | null {
+  let valor = 0;
+  let tolerancia = 0;
+  for (const partes of agruparLinhas(repasses).values()) {
+    if (partes.reduce((n, x) => n + participacao(x.participacao), 0) >= 9990) continue;
+    const l = partes[0];
+    if (l.credito === l.debito) continue; // retido: não vai a ninguém
+    const resto = l.bruto - partes.reduce((n, x) => n + parte(x), 0);
+    valor += l.credito > l.debito ? resto : -resto;
+    tolerancia++;
+  }
+  return tolerancia ? { valor, tolerancia } : null;
+}
+
 /** Confere um recibo contra os extratos (um por proprietário) do mesmo contrato e vencimento. */
 function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento[], ok: string[], faltaExplicada: boolean) {
   const div = (texto: string, regra?: Apontamento["regra"]) => ap.push({ tipo: "divergencia", texto, ...(regra && { regra }) });
@@ -124,17 +161,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
   // Junta os lançamentos de todos os proprietários (um item pode ir 100% para um só deles) e confere
   // se as partes somam o bruto. O NIDO arredonda cada parte: tolera 1 centavo por proprietário.
   // A 2ª linha igual do mesmo extrato (ex.: dois "Condomínio" de R$ 500) é outro lançamento, não outra parte.
-  const porLinha = new Map<string, LinhaRepasse[]>();
-  for (const r of repasses) {
-    const vezes = new Map<string, number>();
-    for (const l of r.linhas) {
-      const base = `${l.historico}|${l.bruto}|${l.debito > 0}`;
-      const n = (vezes.get(base) ?? 0) + 1;
-      vezes.set(base, n);
-      const k = `${base}|${n}`;
-      porLinha.set(k, [...(porLinha.get(k) ?? []), l]);
-    }
-  }
+  const porLinha = agruparLinhas(repasses);
   const linhas = [...porLinha.values()].map((partes) => partes[0]);
   for (const l of linhas)
     if (ehDiferenca(l.historico))
@@ -427,6 +454,7 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
         ap.push({ tipo: "divergencia", texto: `Vencimento diferente: extrato de repasse ${vencimento}, recibo ${outro.vencimento}.` });
       else semPar = "sem_recibo";
     } else conferirPar(recibo, unicos, ap, ok, explicados.has(contrato));
+    const parteFaltando = semPar === null && r0 && !explicados.has(contrato) ? parteQueFalta(unicos) : null;
 
     casos.push({
       contrato,
@@ -451,6 +479,7 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
       apontamentos: ap,
       conferidos: ok,
       ...(versoes.length ? { versoes } : {}),
+      ...(parteFaltando ? { parteFaltando } : {}),
     });
   }
   const ordem = { divergencia: 0, manual: 1, sem_extrato: 2, sem_recibo: 3, ok: 4 };
@@ -511,7 +540,7 @@ export function separarRepresados(recibos: Recibo[], repasses: Repasse[], nomes:
 }
 
 /** Valor que o app deixou fora da soma (ou pôs a mais) e pode explicar a diferença para o total do lote no NIDO. */
-export type Candidato = { motivo: string; contrato: string; descricao: string; valor: number };
+export type Candidato = { motivo: string; contrato: string; descricao: string; valor: number; /** Valor estimado: aceita esta folga, em centavos. */ tolerancia?: number };
 
 /**
  * Total do lote no NIDO × soma do app. `diferenca` > 0: o app soma menos que o NIDO (procura em `faltam`, o que ficou
@@ -522,10 +551,11 @@ export function compararComNido(nido: number, app: number, faltam: Candidato[], 
   const diferenca = nido - app;
   const candidatos = diferenca > 0 ? faltam : diferenca < 0 ? sobram : [];
   const alvo = Math.abs(diferenca);
-  const itens = candidatos.filter((c) => c.valor === alvo);
+  const perto = (g: Candidato[]) => Math.abs(g.reduce((n, c) => n + c.valor, 0) - alvo) <= g.reduce((n, c) => n + (c.tolerancia ?? 0), 0);
+  const itens = candidatos.filter((c) => perto([c]));
   const grupos = [...new Set(candidatos.map((c) => c.motivo))].filter((m) => {
     const g = candidatos.filter((c) => c.motivo === m);
-    return g.length > 1 && g.reduce((n, c) => n + c.valor, 0) === alvo;
+    return g.length > 1 && perto(g);
   });
   return { diferenca, candidatos, explica: { itens, grupos } };
 }

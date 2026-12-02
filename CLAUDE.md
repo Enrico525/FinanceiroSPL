@@ -152,7 +152,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Total do NIDO × soma do app (02/12/2026): no relatório (só em "Todos", só na tela), a pessoa digita o total do lote
   no NIDO e o app compara com o "Total a repassar" (`compararComNido`). Bate: ✓. Não bate: mostra a diferença e o que
   tem exatamente esse valor entre o que ficou fora da soma (duas versões, já pago antes, represado da leva, excluído,
-  caução) ou entrou a mais (lançamento manual, já pago liberado), item a item ou um motivo inteiro. O app **não decide**
+  caução, **parte de proprietário que falta em contrato partilhado**) ou entrou a mais (lançamento manual, já pago
+  liberado), item a item ou um motivo inteiro. A parte que falta é estimada pelo que sobra de cada lançamento depois
+  das partes enviadas (`parteQueFalta`, folga de 1 centavo por lançamento; só quando a falta não tem motivo conhecido;
+  lançamento 100% de quem falta não aparece e fica fora da estimativa). O app **não decide**
   o que o NIDO soma (ex.: se o lote inclui caução): só aponta. Nada fica guardado.
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
