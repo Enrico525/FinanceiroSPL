@@ -6,6 +6,7 @@ import { autenticar } from "./auth";
 import worker from "./index";
 import { COOKIE_SESSAO, criarSessao } from "./sessao";
 import { extrairResultado, SCHEMA_RESULTADO } from "./openai";
+import { montarMensagem } from "./alerta";
 
 const doc = (id: "A" | "B", texto = "x") => ({ id, paginas: [{ numero: 1, texto }] });
 
@@ -273,5 +274,52 @@ describe("represados (Supabase)", () => {
     const r = await worker.fetch(new Request(`${URL_APP}/api/represados`), await ambiente());
     expect(r.status).toBe(401);
     expect(doBanco()).toHaveLength(0);
+  });
+});
+
+describe("alertas no Telegram", () => {
+  const pedir = async (corpo: unknown, extra: Partial<Ambiente> = { TELEGRAM_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" }) => {
+    const env = await ambiente(extra);
+    const token = await criarSessao(ID, env);
+    const headers = { Cookie: `${COOKIE_SESSAO}=${token}`, Origin: URL_APP, "X-Requested-With": "plataforma-financeira", "Content-Type": "application/json" };
+    return worker.fetch(new Request(`${URL_APP}/api/alerta`, { method: "POST", headers, body: JSON.stringify(corpo) }), env);
+  };
+  const doTelegram = () => chamadas.filter((c) => c.url.startsWith("https://api.telegram.org/"));
+  const item = { categoria: "taxa_adm" as const, contrato: "6469", extrato: "15233", detalhe: "linhas: Aluguel; Cobrança de Aluguel Diferido" };
+
+  it("manda ao chat configurado, em texto puro, com quem enviou", async () => {
+    expect((await pedir({ tipo: "automatico", itens: [item] })).status).toBe(200);
+    const [c] = doTelegram();
+    expect(c.url).toBe("https://api.telegram.org/bot123:abc/sendMessage");
+    const corpo = JSON.parse(c.init.body as string);
+    expect(corpo.chat_id).toBe("42");
+    expect(corpo).not.toHaveProperty("parse_mode");
+    expect(corpo.text).toContain(EMAIL);
+    expect(corpo.text).toContain("contrato 6469, extrato 15233: linhas: Aluguel; Cobrança de Aluguel Diferido");
+    expect(corpo.text).toContain("Provável motivo:");
+  });
+
+  it("recusa texto escondido nos números, campo a mais e chamado vazio", async () => {
+    expect((await pedir({ tipo: "automatico", itens: [{ ...item, contrato: "Maria da Silva" }] })).status).toBe(400);
+    expect((await pedir({ tipo: "automatico", itens: [{ ...item, valor: 100 }] })).status).toBe(400);
+    expect((await pedir({ tipo: "manual", contrato: "", texto: "   " })).status).toBe(400);
+    expect(doTelegram()).toHaveLength(0);
+  });
+
+  it("sem o bot configurado ou com o Telegram fora do ar, responde falha_alerta", async () => {
+    expect(await (await pedir({ tipo: "manual", contrato: "", texto: "oi" }, {})).json()).toEqual({ erro: "falha_alerta" });
+  });
+
+  it("exige login", async () => {
+    const r = await worker.fetch(new Request(`${URL_APP}/api/alerta`, { method: "POST", body: "{}" }), await ambiente());
+    expect(r.status).toBe(401);
+  });
+
+  it("agrupa por categoria, com o motivo uma vez, e monta o chamado manual", () => {
+    const auto = montarMensagem({ tipo: "automatico", itens: [item, { ...item, extrato: "2" }] }, "a@b", "02/12/2026 14:32");
+    expect(auto.match(/Provável motivo/g)).toHaveLength(1);
+    expect(montarMensagem({ tipo: "manual", contrato: "14481", texto: "deveria ser Itaú" }, "a@b", "02/12/2026 14:32")).toBe(
+      "📝 Problema avisado por a@b · 02/12/2026 14:32\nContrato: 14481\n\ndeveria ser Itaú",
+    );
   });
 });

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apagarRepresados, buscarUsuario, type Represados, ErroApi, guardarRepresados, listarRepresados, sair } from "./api";
-import type { Represado } from "../shared/contrato";
+import { apagarRepresados, buscarUsuario, enviarAlerta, type Represados, ErroApi, guardarRepresados, listarRepresados, sair } from "./api";
+import type { ItemAlerta, Represado } from "../shared/contrato";
 import { lerPdf, ErroLeitura } from "./pdf/extrair";
 import { juntarPdfs } from "./pdf/juntar";
 import { extratosNaoLidos, lerRecibos, lerRepasses, type Recibo, type Repasse } from "./nido/ler";
-import { caixaDoExtrato, conferirSem, idRepasse, jaPagosAntes, nomeSimples, reais, separarRepresados } from "./nido/conferir";
+import { alertasDe, caixaDoExtrato, conferirSem, idRepasse, jaPagosAntes, nomeSimples, reais, separarRepresados } from "./nido/conferir";
 import { AvisoAtualizacao } from "./components/AvisoAtualizacao";
 import { SeletorPdf, type ArquivoLido } from "./components/SeletorPdf";
 import { Resultado } from "./components/Resultado";
 import { Login } from "./components/Login";
+import { AvisarProblema } from "./components/AvisarProblema";
 
 type Lado = "recibos" | "repasses" | "anteriores";
 /** geral: todos os extratos de uma vez. um: um extrato por vez, mantendo os recibos carregados. */
@@ -67,6 +68,18 @@ export function App() {
       ),
     [base, removidos, jaPagos, liberados, pagina, separados],
   );
+  // Alerta no Telegram (possível erro nas regras): um resumo por conferência, só com o que ainda não foi avisado.
+  const alertados = useRef(new Set<string>());
+  const alertar = (itens: ItemAlerta[]) => {
+    const novos = itens.filter((i) => !alertados.current.has(JSON.stringify(i))).slice(0, 30);
+    if (!novos.length) return;
+    novos.forEach((i) => alertados.current.add(JSON.stringify(i)));
+    // Falha no envio não atrapalha a conferência; o próximo resultado tenta de novo.
+    enviarAlerta({ tipo: "automatico", itens: novos }).catch(() => novos.forEach((i) => alertados.current.delete(JSON.stringify(i))));
+  };
+  useEffect(() => {
+    if (casos) alertar(alertasDe(casos));
+  }, [casos]);
   const recarregarRepresados = () =>
     listarRepresados().then(setRepresados, (e: Error) => setAvisoRepresados(e.message));
   useEffect(() => {
@@ -94,6 +107,7 @@ export function App() {
     setSelecionado(null);
     setUsados([]);
     setSeparados([]);
+    alertados.current.clear();
   };
 
   // Limpeza de melhor esforço ao sair da página.
@@ -126,13 +140,17 @@ export function App() {
           throw new ErroLeitura(`Nenhum “${LADOS[lado].titulo}” encontrado. Confira se este é o relatório certo do NIDO.`);
         // Dupla checagem: um extrato que fica sem ler some da soma em silêncio, então o arquivo inteiro é recusado.
         const faltam = lado === "recibos" ? "" : extratosNaoLidos(doc.paginas, registros as Repasse[]);
-        if (faltam)
+        if (faltam) {
+          alertar([{ categoria: "leitura", contrato: "", extrato: "", detalhe: faltam.slice(0, 300) }]);
           throw new ErroLeitura(
             `A contagem do PDF não bateu com a leitura: ${faltam}. A soma ficaria errada, por isso o arquivo foi recusado. Exporte de novo do NIDO ou mande cada extrato em um PDF.`,
           );
+        }
         const ok = { id, nome, estado: "ok", paginas: doc.paginas.length, registros, arquivo } as ArquivoLido<Recibo>;
         atualizar(lado, id, ok);
       } catch (e) {
+        // lerPdf só lança ErroLeitura: outro erro aqui é bug na leitura do NIDO (só o tipo do erro vai no alerta).
+        if (!(e instanceof ErroLeitura)) alertar([{ categoria: "inesperado", contrato: "", extrato: "", detalhe: `${LADOS[lado].titulo} · ${(e as Error)?.name ?? "erro"}` }]);
         const mensagem = e instanceof ErroLeitura ? e.message : "Não foi possível ler o PDF.";
         atualizar(lado, id, { id, nome, estado: "erro", mensagem });
       }
@@ -319,6 +337,7 @@ export function App() {
         <div className="topo__usuario">
           {desenvolvimento && <span className="selo">Desenvolvimento</span>}
           {usuario && <span>{usuario}</span>}
+          {usuario && <AvisarProblema />}
           <button type="button" className="botao botao--texto" onClick={encerrar}>
             Sair
           </button>

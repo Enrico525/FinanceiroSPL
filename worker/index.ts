@@ -1,4 +1,5 @@
-import { PedidoAnalise, PedidoApagar, PedidoGuardar, type CodigoErro } from "../shared/contrato";
+import { PedidoAlerta, PedidoAnalise, PedidoApagar, PedidoGuardar, type CodigoErro } from "../shared/contrato";
+import { enviarAlerta, ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticar } from "./auth";
 import { entrar } from "./login";
@@ -82,9 +83,21 @@ export default {
         return json({ ok: true });
       }
 
+      if (url.pathname === "/api/alerta" && request.method === "POST") {
+        if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
+        if (!(await env.LIMITADOR.limit({ key: `alerta:${usuario}` })).success) return erro("limite_requisicoes");
+        const lido = await lerCorpo(request);
+        if ("codigo" in lido) return erro(lido.codigo);
+        const pedido = PedidoAlerta.safeParse(lido.corpo);
+        if (!pedido.success) return erro("requisicao_invalida");
+        await enviarAlerta(env, pedido.data, usuario);
+        return json({ ok: true });
+      }
+
       return json({ erro: "requisicao_invalida" }, 404);
     } catch (e) {
-      const codigo = e instanceof ErroAnalise ? e.codigo : e instanceof ErroBanco ? "falha_banco" : "interno";
+      const codigo =
+        e instanceof ErroAnalise ? e.codigo : e instanceof ErroBanco ? "falha_banco" : e instanceof ErroAlerta ? "falha_alerta" : "interno";
       // Somente a categoria. Nunca registrar corpo, texto, senha, resposta da IA ou mensagens de exceção.
       console.error(JSON.stringify({ evento: "erro_api", rota: url.pathname, codigo }));
       return erro(codigo);

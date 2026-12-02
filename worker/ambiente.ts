@@ -10,6 +10,10 @@ export interface Ambiente {
   SUPABASE_URL: string;
   /** Secret: chave secreta do Supabase (sb_secret_… ou service_role). Só o Worker usa. */
   SUPABASE_KEY: string;
+  /** Secret: token do bot do Telegram (@BotFather) que manda os alertas (worker/alerta.ts). */
+  TELEGRAM_TOKEN?: string;
+  /** Secret: id do chat do Telegram que recebe os alertas. */
+  TELEGRAM_CHAT_ID?: string;
   DEV_EMAIL?: string;
   LIMITADOR: RateLimit;
 }

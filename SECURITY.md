@@ -24,6 +24,8 @@
 
 - [ ] Represados: rodar `supabase/represados.sql` no projeto Supabase e gravar `SUPABASE_URL` e `SUPABASE_KEY` com `npx wrangler secret put`.
 
+- [ ] Alertas: criar o bot no @BotFather e gravar `TELEGRAM_TOKEN` e `TELEGRAM_CHAT_ID` com `npx wrangler secret put` (sem eles, os alertas falham em silêncio e o "Avisar um problema" mostra erro).
+
 - [ ] Supabase → Authentication → Users mostra só as pessoas autorizadas, e *Allow new users to sign up* está desligado.
 - [ ] Senhas entregues por canal privado; ninguém compartilha a própria senha.
 - [ ] `SESSION_SECRET` (≥ 32 caracteres aleatórios) via `wrangler secret put`.
@@ -37,6 +39,7 @@
 
 ## Riscos conhecidos
 
+- Alertas no Telegram: o token do bot só como Secret; mensagem em texto puro (sem `parse_mode`), números de contrato/extrato só com letras, dígitos e `./-` (não servem para passar texto), limite por usuária (10/min). Quem tiver o token manda mensagem como o bot, mas não lê o app.
 - Represados no Supabase: CPF/CNPJ e dados bancários ficam guardados até a conclusão. Mitigação: só o Worker acessa (Secret `SUPABASE_KEY`, nunca no navegador), RLS sem políticas para `anon`/`authenticated`, dados validados (zod) antes de gravar, apagados ao concluir. Quem tiver a chave secreta lê tudo: guardar só como Secret.
 
 - A conferência não usa IA. A rota OpenAI, sem uso pelo app, continua sujeita a prompt injection se voltar a ser usada.

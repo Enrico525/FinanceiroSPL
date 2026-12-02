@@ -1,8 +1,14 @@
 // Regras de conferência Recibo do Locatário × Extrato de Repasse, definidas com o financeiro.
 // Tudo em centavos inteiros. Nenhuma regra aqui depende de IA.
+import type { CategoriaAlerta, ItemAlerta } from "../../shared/contrato";
 import type { LinhaRepasse, Pagamento, Recibo, Repasse } from "./ler";
 
-export type Apontamento = { tipo: "divergencia" | "manual" | "aviso"; texto: string };
+/** `regra`: sinal de que a regra pode estar errada ou faltando; vai como alerta no Telegram (sem nome nem valor). */
+export type Apontamento = {
+  tipo: "divergencia" | "manual" | "aviso";
+  texto: string;
+  regra?: { categoria: CategoriaAlerta; extrato: string; detalhe: string };
+};
 export type Caso = {
   contrato: string;
   vencimento: string;
@@ -85,7 +91,7 @@ export function taxaAdmEsperada(linhas: LinhaRepasse[], taxa: number): number {
 
 type Modo = "normal" | "special" | "pre-cadastro";
 
-function regraSituacao(situacao: string): { modo: Modo | null; manual: string | null } {
+function regraSituacao(situacao: string): { modo: Modo | null; manual: string | null; nova?: true } {
   const s = nomeSimples(situacao);
   if (s.includes("juridico")) return { modo: null, manual: "Situação Jurídico: analisar manualmente." };
   if (s === "normal" || s.includes("iptupginquilino") || s.includes("garantido")) return { modo: "normal", manual: null };
@@ -94,18 +100,26 @@ function regraSituacao(situacao: string): { modo: Modo | null; manual: string | 
   if (s.includes("contaspgspecial"))
     return { modo: "special", manual: "Situação Contas PG Special: conferir manualmente (valores checados abaixo)." };
   if (s.includes("precadastro")) return { modo: "pre-cadastro", manual: null };
-  return { modo: null, manual: `Situação "${situacao}" não prevista: analisar manualmente.` };
+  return { modo: null, manual: `Situação "${situacao}" não prevista: analisar manualmente.`, nova: true };
 }
 
 // Em Contas PG Special só aluguel, multa/juros, abono e IRRF vão ao proprietário; o resto fica retido.
 const repassaEmSpecial = (h: string) => ehAluguel(h) || ehMulta(h) || ehAbono(h) || ehIrrf(h);
 
+const historicos = (linhas: LinhaRepasse[]) => `linhas: ${[...new Set(linhas.map((l) => l.historico))].join("; ")}`;
+
+/** Alertas de regra de uma conferência: um por apontamento marcado, sem repetir. */
+export const alertasDe = (casos: Caso[]): ItemAlerta[] =>
+  [...new Map(casos.flatMap((c) => c.apontamentos.flatMap((a) => (a.regra ? [{ ...a.regra, contrato: c.contrato }] : []))).map((i) => [JSON.stringify(i), i])).values()];
+
 /** Confere um recibo contra os extratos (um por proprietário) do mesmo contrato e vencimento. */
 function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento[], ok: string[], faltaExplicada: boolean) {
-  const div = (texto: string) => ap.push({ tipo: "divergencia", texto });
+  const div = (texto: string, regra?: Apontamento["regra"]) => ap.push({ tipo: "divergencia", texto, ...(regra && { regra }) });
   const r0 = repasses[0];
-  const { modo, manual } = regraSituacao(r0.situacao);
-  if (manual) ap.push({ tipo: "manual", texto: manual });
+  // Para o alerta: só o texto das linhas, nunca o valor.
+  const regra = (categoria: CategoriaAlerta, detalhe = "", extrato = r0.numero) => ({ categoria, extrato, detalhe: detalhe.slice(0, 300) });
+  const { modo, manual, nova } = regraSituacao(r0.situacao);
+  if (manual) ap.push({ tipo: "manual", texto: manual, ...(nova && { regra: regra("situacao", r0.situacao) }) });
 
   // Junta os lançamentos de todos os proprietários (um item pode ir 100% para um só deles) e confere
   // se as partes somam o bruto. O NIDO arredonda cada parte: tolera 1 centavo por proprietário.
@@ -133,7 +147,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
       // Todos os proprietários nos arquivos: as partes devem somar o total.
       const soma = partes.reduce((n, x) => n + parte(x), 0);
       if (Math.abs(soma - bruto) > (partes.length > 1 ? partes.length : 0))
-        div(`"${partes[0].historico}": as partes dos proprietários somam ${reais(soma)}, mas o total é ${reais(bruto)}.`);
+        div(`"${partes[0].historico}": as partes dos proprietários somam ${reais(soma)}, mas o total é ${reais(bruto)}.`, regra("partes", partes[0].historico));
       else if (partes.length > 1) ok.push(`"${partes[0].historico}": partes dos proprietários somam o total de ${reais(bruto)}.`);
       continue;
     }
@@ -144,7 +158,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
     for (const x of partes) {
       const esperado = Math.round((bruto * participacao(x.participacao)) / 10_000);
       if (Math.abs(parte(x) - esperado) > tolerancia)
-        div(`"${x.historico}": parte de ${reais(parte(x))} não confere com ${x.participacao}% de ${reais(bruto)} (${reais(esperado)}).`);
+        div(`"${x.historico}": parte de ${reais(parte(x))} não confere com ${x.participacao}% de ${reais(bruto)} (${reais(esperado)}).`, regra("partes", x.historico));
       else ok.push(`"${x.historico}": parte de ${reais(parte(x))} = ${x.participacao}% de ${reais(bruto)}.`);
     }
   }
@@ -158,7 +172,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
   for (const r of repasses) {
     const liquido = r.linhas.reduce((n, l) => n + l.credito - l.debito, 0);
     if (liquido !== r.pago)
-      div(`${r.proprietario}: valor pago/a repassar ${reais(r.pago)} diferente do líquido do extrato ${reais(liquido)}.`);
+      div(`${r.proprietario}: valor pago/a repassar ${reais(r.pago)} diferente do líquido do extrato ${reais(liquido)}.`, regra("liquido", "", r.numero));
     else ok.push(`${r.proprietario}: valor pago/a repassar ${reais(r.pago)} igual ao líquido do extrato.`);
   }
   // Partes e líquido acima valem em qualquer situação (Sinistro, Jurídico…: 11403, 01/12/2026); o resto, só nas previstas.
@@ -195,13 +209,13 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
     // Ex.: "Acordo ref. aos boletos Alugueis": a base da taxa não é uma linha "Aluguel", então o código não calcula.
     ap.push({ tipo: "manual", texto: `Taxa ADM de ${reais(adm.bruto)} sem linha de aluguel (ex.: acordo): conferir manualmente o valor.` });
   } else if (modo !== "pre-cadastro" && aluguel > 0) {
-    if (!adm) div("Taxa ADM não descontada.");
+    if (!adm) div("Taxa ADM não descontada.", regra("sem_taxa_adm", historicos(linhas)));
     else if (r0.taxaAdm === null) ap.push({ tipo: "manual", texto: "Percentual da taxa ADM não encontrado no extrato." });
     else {
       const esperada = taxaAdmEsperada(linhas, r0.taxaAdm);
       const pct = `${(r0.taxaAdm / 10000).toLocaleString("pt-BR")}%`;
       if (adm.bruto !== esperada)
-        div(`Taxa ADM de ${reais(adm.bruto)}; o esperado é ${reais(esperada)} ((aluguel − abono + multa) × ${pct}).`);
+        div(`Taxa ADM de ${reais(adm.bruto)}; o esperado é ${reais(esperada)} ((aluguel − abono + multa) × ${pct}).`, regra("taxa_adm", historicos(linhas)));
       else ok.push(`Taxa ADM de ${reais(adm.bruto)} = (aluguel − abono + multa) × ${pct}.`);
     }
   }
