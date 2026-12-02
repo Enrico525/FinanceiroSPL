@@ -44,7 +44,7 @@
 - Conferência do dia no Supabase (`conferencia`): mesmos cuidados dos represados (só o Worker, RLS sem políticas, zod antes de gravar). Fica no máximo até a meia-noite (cron). O log (`conferencia_log`) só recebe números (o Worker recusa letras); `service_role` só tem `insert` nele.
 
 - A conferência não usa IA. A rota OpenAI, sem uso pelo app, continua sujeita a prompt injection se voltar a ser usada.
-- O relatório (tela e impressão) mostra CPF/CNPJ e dados bancários dos proprietários. O app não guarda nada, mas o
+- O relatório (tela e impressão) mostra CPF/CNPJ e dados bancários dos proprietários. O app guarda só a conferência do dia (até concluir ou a meia-noite), mas o
   PDF impresso ou salvo fica com o usuário: tratar como documento sigiloso.
 - A limpeza de memória no navegador é de melhor esforço.
 - Sessões não podem ser derrubadas individualmente (sem banco): apagar ou bloquear a usuária no Supabase Auth corta o acesso na hora; trocar `SESSION_SECRET` derruba todos.

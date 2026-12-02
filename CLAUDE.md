@@ -194,6 +194,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 
 ## Pendências (aguardando o negócio)
 
+- Log dos represados com uma linha só por limpeza ("limpou", 02/12/2026): está em `supabase/represados.sql`, mas o
+  MCP do Supabase recusa trocar gatilho de tabela existente. Falta o usuário rodar o arquivo no SQL Editor; até lá
+  o banco grava um "apagou" por documento. As tabelas `conferencia` e `conferencia_log` já estão criadas.
 
 - Juros/multa de condomínio não entram na base da taxa ADM (decidido em 01/12/2026), mas o código só reconhece a
   linha se ela citar condomínio ou um espaço dele (`ehDoCondominio`): falta ver como "juros de condomínio" aparece
@@ -206,9 +209,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 
 ## Estrutura
 
-- `src/` frontend (`pdf/extrair.ts` leitura local, `pdf/juntar.ts` Juntar PDF, `nido/ler.ts` + `nido/conferir.ts` conferência e totais, `api.ts`, `components/` com resultado e relatório em `Resultado.tsx`)
-- `worker/` API (`auth.ts` sessão + usuária ativa no Supabase Auth, `login.ts` e-mail/senha no Supabase Auth, `represados.ts`, `sessao.ts` cookies assinados, `openai.ts`, `index.ts` rotas/validação/rate limit)
+- `src/` frontend (`pdf/extrair.ts` leitura local, `pdf/juntar.ts` Juntar PDF, `nido/ler.ts` + `nido/conferir.ts` conferência e totais, `api.ts`, `copia.ts` cópia sem dados pessoais do chamado, `components/` com resultado e relatório em `Resultado.tsx`; `App.tsx` sincroniza a conferência do dia)
+- `worker/` API (`auth.ts` sessão + usuária ativa no Supabase Auth, `login.ts` e-mail/senha no Supabase Auth, `represados.ts`, `conferencia.ts` conferência do dia + log, `alerta.ts` Telegram, `sessao.ts` cookies assinados, `openai.ts`, `index.ts` rotas/validação/rate limit)
 - `shared/` contrato, limites e `normalizarNome`
-- `supabase/represados.sql` tabelas e permissões do Supabase (rodar no SQL Editor ou pelo MCP)
+- `supabase/represados.sql` e `supabase/conferencia.sql` tabelas e permissões do Supabase (rodar no SQL Editor; o MCP recusa trocar gatilhos)
 
 Atualize este arquivo e ARCHITECTURE/SECURITY/PRIVACY quando decisões mudarem.
