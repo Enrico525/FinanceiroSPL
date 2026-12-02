@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertasDe, caixaDoExtrato, compararComNido, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
+import { alertasDe, caixaDoExtrato, compararComNido, parteQueFalta, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
 import type { LinhaRepasse, Recibo, Repasse } from "./ler";
 
 const V = "05/11/2026";
@@ -681,5 +681,27 @@ describe("total do NIDO × soma do app", () => {
     const r = compararComNido(100100, 100000, fora, manual);
     expect(r.explica).toEqual({ itens: [], grupos: [] });
     expect(r.candidatos).toHaveLength(3);
+  });
+});
+
+describe("parte que falta em contrato partilhado", () => {
+  const metade = (proprietario: string, numero: string) =>
+    repasse([["Aluguel", 200001, true, 0.5], ["Taxa ADM./Aluguel", 10001, false, 0.5]], { numero, proprietario });
+  const r = recibo([["Aluguel", 200001, 0]]);
+
+  it("estima a parte de quem não veio e entra na comparação com o NIDO", () => {
+    const a = metade("A", "1");
+    const [c] = conferir([r], [a]);
+    // Aluguel 2.000,01 − 1.000,01 = 1.000,00; taxa 100,01 − 50,01 = 50,00 → 950,00 (1 centavo de folga por lançamento).
+    expect(c.parteFaltando).toEqual({ valor: 95000, tolerancia: 2 });
+    const candidato = { motivo: "Falta", contrato: "100", descricao: "", ...c.parteFaltando! };
+    expect(compararComNido(a.pago + 95001, a.pago, [candidato], []).explica.itens).toHaveLength(1);
+    expect(compararComNido(a.pago + 95010, a.pago, [candidato], []).explica.itens).toHaveLength(0);
+  });
+
+  it("com todos os proprietários, ou falta explicada (removido, represado), não estima nada", () => {
+    expect(conferir([r], [metade("A", "1"), metade("B", "2")])[0].parteFaltando).toBeUndefined();
+    expect(conferir([r], [metade("A", "1")], new Set(["100"]))[0].parteFaltando).toBeUndefined();
+    expect(parteQueFalta([repasse([["Aluguel", 1000, true]])])).toBeNull();
   });
 });

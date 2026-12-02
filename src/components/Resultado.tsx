@@ -121,7 +121,7 @@ function CompararNido({ app, faltam, sobram }: { app: number; faltam: Candidato[
     <li key={i}>
       {c.motivo}
       {c.contrato && ` · contrato ${c.contrato}`}
-      {c.descricao && ` · ${c.descricao}`} · <strong>{reais(c.valor)}</strong>
+      {c.descricao && ` · ${c.descricao}`} · <strong>{c.tolerancia ? "≈ " : ""}{reais(c.valor)}</strong>
     </li>
   );
   return (
@@ -217,6 +217,11 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
     ...jaPagos.filter((j) => !j.liberado).map((j) => ({ motivo: "Já pago em lote anterior", contrato: j.contrato, descricao: extrato(j), valor: j.valor })),
     ...represados.map((r) => ({ motivo: "Represado desta leva", contrato: r.contrato, descricao: extrato(r), valor: r.pago })),
     ...excluidos.map((r) => ({ motivo: "Excluído pela pessoa", contrato: r.contrato, descricao: extrato(r), valor: r.pago })),
+    ...todos.flatMap((c) =>
+      c.parteFaltando && c.parteFaltando.valor > 0
+        ? [{ motivo: "Falta o extrato de proprietário (partilhado)", contrato: c.contrato, descricao: "parte de quem não veio nos PDFs, estimada pelos extratos enviados", ...c.parteFaltando }]
+        : [],
+    ),
     ...todos.flatMap((c) => c.repasses.filter((r) => r.caucao).map((r) => ({ motivo: "Depósito caução", contrato: c.contrato, descricao: r.proprietario, valor: r.caucao }))),
   ];
   const aMais: Candidato[] = [
