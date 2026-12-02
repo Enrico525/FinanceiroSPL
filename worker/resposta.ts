@@ -10,6 +10,7 @@ const STATUS: Record<CodigoErro, number> = {
   falha_ia: 502,
   resposta_invalida: 502,
   falha_banco: 502,
+  falha_alerta: 502,
   interno: 500,
 };
 

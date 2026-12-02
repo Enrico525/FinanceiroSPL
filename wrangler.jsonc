@@ -40,6 +40,8 @@
   //   OPENAI_API_KEY  → npx wrangler secret put OPENAI_API_KEY
   //   SUPABASE_URL    → npx wrangler secret put SUPABASE_URL   (represados; tabela em supabase/represados.sql)
   //   SUPABASE_KEY    → npx wrangler secret put SUPABASE_KEY   (chave secreta do Supabase)
+  //   TELEGRAM_TOKEN  → npx wrangler secret put TELEGRAM_TOKEN   (bot dos alertas, worker/alerta.ts)
+  //   TELEGRAM_CHAT_ID → npx wrangler secret put TELEGRAM_CHAT_ID
   "vars": {
     "AMBIENTE": "producao",
     "OPENAI_MODEL": ""

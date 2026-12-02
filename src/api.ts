@@ -1,4 +1,4 @@
-import type { CodigoErro, PedidoGuardar, Represado } from "../shared/contrato";
+import type { CodigoErro, PedidoAlerta, PedidoGuardar, Represado } from "../shared/contrato";
 
 const MENSAGENS: Record<CodigoErro, string> = {
   nao_autenticado: "Sua sessão terminou. Recarregue a página para entrar novamente.",
@@ -10,6 +10,7 @@ const MENSAGENS: Record<CodigoErro, string> = {
   falha_ia: "O serviço de análise está indisponível no momento. Tente novamente mais tarde.",
   resposta_invalida: "A análise retornou um resultado inválido. Repita o procedimento.",
   falha_banco: "Não foi possível acessar o banco de dados. Tente novamente.",
+  falha_alerta: "Não foi possível enviar o aviso. Tente novamente em alguns minutos.",
   interno: "Ocorreu um erro inesperado. Tente novamente.",
 };
 
@@ -53,3 +54,7 @@ export const guardarRepresados = (pedido: PedidoGuardar) =>
 
 export const apagarRepresados = (ids: number[]) =>
   chamar<{ ok: true }>("/api/represados/apagar", { method: "POST", headers: DO_APP, body: JSON.stringify({ ids }) });
+
+/** Alerta no Telegram do responsável (automático, de regra, ou "Avisar um problema"). */
+export const enviarAlerta = (pedido: PedidoAlerta) =>
+  chamar<{ ok: true }>("/api/alerta", { method: "POST", headers: DO_APP, body: JSON.stringify(pedido) });

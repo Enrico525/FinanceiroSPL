@@ -140,6 +140,15 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   ("apagou"): quando, tipo, contrato, nº do extrato, quem guardou e `feito_por` (no "apagou", quem concluiu: o Worker
   manda no header `X-Usuario`); sem nome nem valor. Cada gravação apaga o log com
   mais de 30 dias. Ver no Table Editor do Supabase; o app não lê o log (sem permissão nem para `service_role`).
+- Alertas no Telegram (02/12/2026): o responsável recebe no Telegram (bot, Secrets `TELEGRAM_TOKEN` e
+  `TELEGRAM_CHAT_ID`; `worker/alerta.ts`, rota `/api/alerta`). (1) **Automático**, um resumo por conferência só com o
+  que ainda não foi avisado: apontamentos com `regra` (`alertasDe`: taxa ADM diferente ou ausente, partes ou líquido que
+  não batem, situação nova) e, na leitura, PDF recusado pela contagem ou erro no leitor. Vai categoria, nº do contrato
+  e do extrato e o texto das linhas; **nunca nome, CPF, conta nem valor** (decidido pelo usuário). Cada categoria tem
+  um "provável motivo" fixo no Worker, sem IA. Falha no envio não atrapalha a conferência. (2) **"Avisar um
+  problema"** no topo: a pessoa escreve o que viu (texto livre, até 1000 caracteres, com aviso para não pôr dados
+  pessoais) e o contrato. Não é sistema de chamados: nada fica guardado no app. Texto puro no Telegram (sem
+  `parse_mode`). Divergência comum de negócio (recibo sem extrato, falta de proprietário etc.) não vira alerta.
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
 - Testes usam só dados fictícios. **Nunca** versionar PDFs ou textos reais (têm CPF, nomes, contas).
