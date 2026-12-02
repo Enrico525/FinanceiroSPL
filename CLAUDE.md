@@ -91,7 +91,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   é a mesma taxa ADM (o NIDO soma no "Total Taxa Adm"). "Taxa Adm" seguida de outro texto não conta.
 - Troca de conta à mão (11/2026): na tabela de pagamentos, qualquer repasse (mesmo com banco no extrato) pode ser
   mudado de conta ("Pagar pelo Itaú/Bradesco"); usa as mesmas `escolhas` do "sem banco" (`contaDoRepasse`), só em
-  memória, e a impressão mostra "Conta trocada à mão". (Criada para o 14481, que no fim estava certo: contrato
+  memória, e a impressão mostra "Conta trocada à mão". Trocada (02/12/2026): quadro vinho "Conta trocada à mão:
+  pagar pelo X" (tela e impressão) com "Voltar para o Y (como veio no extrato)", que só aparece depois da troca. (Criada para o 14481, que no fim estava certo: contrato
   dividido, uma metade em cada banco.)
 - Dupla checagem da soma (11/2026): ao ler um PDF de extratos, o app conta os extratos direto do texto
   ("Total Pendente Contrato N", `extratosNaoLidos`) e **recusa o arquivo** se não bater com o que foi lido (extrato

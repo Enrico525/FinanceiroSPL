@@ -558,16 +558,24 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
                             {(r.pagamento.forma || titular) && (
                               <span className="caso__meta">{[r.pagamento.forma, titular].filter(Boolean).join(" · ")}</span>
                             )}
-                            {atual !== contaDeSaida(r.banco) && <span className="selo selo--manual">Conta trocada à mão</span>}
-                            {atual && (
-                              <button
-                                type="button"
-                                className="botao botao--texto nao-imprimir"
-                                onClick={() => aoEscolher(chaveRepasse(c.contrato, r.proprietario), atual === CONTA_ITAU ? CONTA_BRADESCO : CONTA_ITAU)}
-                              >
-                                Pagar pelo {NOME_CONTA[atual === CONTA_ITAU ? CONTA_BRADESCO : CONTA_ITAU]}
-                              </button>
-                            )}
+                            {(() => {
+                              const original = contaDeSaida(r.banco) as Conta;
+                              const chave = chaveRepasse(c.contrato, r.proprietario);
+                              const outra = original === CONTA_ITAU ? CONTA_BRADESCO : CONTA_ITAU;
+                              // Trocada: quadro vinho com a conta escolhida e o botão para voltar à do extrato.
+                              return atual !== original ? (
+                                <span className="troca">
+                                  <strong>Conta trocada à mão: pagar pelo {NOME_CONTA[atual as Conta]}</strong>
+                                  <button type="button" className="botao botao--texto nao-imprimir" onClick={() => aoEscolher(chave, original)}>
+                                    Voltar para o {NOME_CONTA[original]} (como veio no extrato)
+                                  </button>
+                                </span>
+                              ) : (
+                                <button type="button" className="botao botao--texto nao-imprimir" onClick={() => aoEscolher(chave, outra)}>
+                                  Pagar pelo {NOME_CONTA[outra]}
+                                </button>
+                              );
+                            })()}
                           </>
                         ) : (
                           "sem dados bancários no extrato"
