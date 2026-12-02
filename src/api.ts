@@ -10,6 +10,7 @@ const MENSAGENS: Record<CodigoErro, string> = {
   falha_ia: "O serviço de análise está indisponível no momento. Tente novamente mais tarde.",
   resposta_invalida: "A análise retornou um resultado inválido. Repita o procedimento.",
   falha_banco: "Não foi possível acessar o banco de dados. Tente novamente.",
+  conferencia_mudou: "A outra pessoa mudou a conferência ao mesmo tempo. A tela foi atualizada: repita o último clique.",
   falha_alerta: "Não foi possível enviar o aviso. Tente novamente em alguns minutos.",
   interno: "Ocorreu um erro inesperado. Tente novamente.",
 };

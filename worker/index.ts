@@ -1,10 +1,11 @@
-import { PedidoAlerta, PedidoAnalise, PedidoApagar, PedidoGuardar, type CodigoErro } from "../shared/contrato";
+import { PedidoAlerta, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, type CodigoErro } from "../shared/contrato";
 import { enviarAlerta, ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticar } from "./auth";
+import { apagarConferencia, ErroConflito, lerConferencia, registrarConflito, salvarConferencia } from "./conferencia";
 import { entrar } from "./login";
 import { analisarComOpenAI, ErroAnalise } from "./openai";
-import { apagarRepresados, ErroBanco, guardarRepresados, listarRepresados, manterAtivo } from "./represados";
+import { apagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
 import { erro, json, requisicaoDoApp } from "./resposta";
 import { apagarSessao } from "./sessao";
 
@@ -83,6 +84,33 @@ export default {
         return json({ ok: true });
       }
 
+      if (url.pathname === "/api/conferencia" && request.method === "GET") {
+        const v = url.searchParams.get("versao");
+        if (v !== null && !/^[1-9][0-9]{0,9}$/.test(v)) return erro("requisicao_invalida");
+        return json(await lerConferencia(env, v === null ? null : Number(v)));
+      }
+
+      if ((url.pathname === "/api/conferencia" || url.pathname === "/api/conferencia/apagar") && request.method === "POST") {
+        if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
+        // Limitador próprio: cada clique na conferência salva (o geral, 10/min, travaria).
+        if (!(await env.LIMITADOR_CONFERENCIA.limit({ key: `conferencia:${usuario}` })).success) return erro("limite_requisicoes");
+        const lido = await lerCorpo(request);
+        if ("codigo" in lido) return erro(lido.codigo);
+        if (url.pathname === "/api/conferencia/apagar") {
+          await apagarConferencia(env, usuario, "concluiu");
+          return json({ ok: true });
+        }
+        const pedido = PedidoConferencia.safeParse(lido.corpo);
+        if (!pedido.success) return erro("requisicao_invalida");
+        try {
+          return json({ versao: await salvarConferencia(env, pedido.data, usuario) });
+        } catch (e) {
+          if (!(e instanceof ErroConflito)) throw e;
+          await registrarConflito(env, usuario).catch(() => undefined);
+          return erro("conferencia_mudou");
+        }
+      }
+
       if (url.pathname === "/api/alerta" && request.method === "POST") {
         if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
         if (!(await env.LIMITADOR.limit({ key: `alerta:${usuario}` })).success) return erro("limite_requisicoes");
@@ -105,6 +133,10 @@ export default {
   },
 
   async scheduled(_controle: ScheduledController, env: Ambiente): Promise<void> {
-    await manterAtivo(env).catch(() => console.error(JSON.stringify({ evento: "erro_cron", codigo: "falha_banco" })));
+    // Meia-noite de Brasília: a conferência do dia não passa para o dia seguinte (os represados ficam).
+    // Também conta como atividade e impede o Supabase grátis de pausar.
+    await apagarConferencia(env, "limpeza automática", "limpeza_automatica").catch(() =>
+      console.error(JSON.stringify({ evento: "erro_cron", codigo: "falha_banco" })),
+    );
   },
 };

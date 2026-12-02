@@ -16,4 +16,6 @@ export interface Ambiente {
   TELEGRAM_CHAT_ID?: string;
   DEV_EMAIL?: string;
   LIMITADOR: RateLimit;
+  /** Salvamentos da conferência compartilhada (cada clique salva). */
+  LIMITADOR_CONFERENCIA: RateLimit;
 }

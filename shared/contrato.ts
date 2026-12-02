@@ -114,6 +114,52 @@ export type Represado =
   | { id: number; tipo: "recibo"; dados: z.infer<typeof Recibo> }
   | { id: number; tipo: "repasse"; dados: z.infer<typeof Repasse> };
 
+// Conferência do dia compartilhada (worker/conferencia.ts): só os dados lidos e as decisões da tela, nunca o PDF.
+const Ids = z.array(Txt).max(4000);
+export const BaseConferencia = z.strictObject({
+  recibos: z.array(Recibo).max(2000),
+  repasses: z.array(Repasse).max(2000),
+  anteriores: z.array(Repasse).max(2000),
+});
+export type BaseConferencia = z.infer<typeof BaseConferencia>;
+export const DecisoesConferencia = z.strictObject({
+  removidos: Ids,
+  liberados: Ids,
+  separados: z.array(Repasse).max(2000),
+  aceitos: Ids,
+  escolhas: z.record(Txt, z.enum(["ITAÚ", "BRADESCO"])),
+  manuais: z.array(z.strictObject({ conta: z.enum(["ITAÚ", "BRADESCO"]), valor: Centavos })).max(500),
+});
+export type DecisoesConferencia = z.infer<typeof DecisoesConferencia>;
+export const AcaoConferencia = z.enum([
+  "conferiu",
+  "analisou_de_novo",
+  "excluiu",
+  "restaurou",
+  "liberou_ja_pago",
+  "desfez_liberacao",
+  "aceitou",
+  "desfez_aceite",
+  "trocou_conta",
+  "lancou_manual",
+  "tirou_manual",
+]);
+export type AcaoConferencia = z.infer<typeof AcaoConferencia>;
+// Log sem nome, CPF, conta nem valor: só dígitos (vários números separados por vírgula).
+const Numeros = z.string().regex(/^[0-9, ]{0,4000}$/);
+export const ItemLog = z.strictObject({ acao: AcaoConferencia, contrato: Numeros, extrato: Numeros });
+export type ItemLog = z.infer<typeof ItemLog>;
+export const PedidoConferencia = z.strictObject({
+  /** null = ainda não há conferência no banco (cria). */
+  versao: z.int().positive().nullable(),
+  /** Só quando os dados lidos mudaram (conferir / analisar de novo); senão o banco mantém. */
+  base: BaseConferencia.optional(),
+  decisoes: DecisoesConferencia,
+  acoes: z.array(ItemLog).max(100),
+});
+export type PedidoConferencia = z.infer<typeof PedidoConferencia>;
+export type Conferencia = { versao: number; base: BaseConferencia; decisoes: DecisoesConferencia };
+
 // Alertas no Telegram (worker/alerta.ts): sinais de bug no app, não divergência de contrato. Nunca nome, CPF, conta
 // nem valor: só categoria, números de contrato/extrato e um detalhe curto.
 export const CategoriaAlerta = z.enum(["extrato_perdido", "extrato_repetido", "soma_nido", "leitura", "inesperado", "erro_tela"]);
@@ -144,6 +190,7 @@ export type ItemAlerta = Extract<PedidoAlerta, { tipo: "automatico" }>["itens"][
 
 export type CodigoErro =
   | "falha_banco"
+  | "conferencia_mudou"
   | "falha_alerta"
   | "nao_autenticado"
   | "credenciais_invalidas"

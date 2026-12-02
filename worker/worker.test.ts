@@ -48,6 +48,7 @@ async function ambiente(extra: Partial<Ambiente> = {}): Promise<Ambiente> {
     SUPABASE_URL: "https://banco.exemplo.supabase.co",
     SUPABASE_KEY: "sb_secret_teste",
     LIMITADOR: { limit: async () => ({ success: true }) } as unknown as RateLimit,
+    LIMITADOR_CONFERENCIA: { limit: async () => ({ success: true }) } as unknown as RateLimit,
     ...extra,
   };
 }
@@ -274,6 +275,88 @@ describe("represados (Supabase)", () => {
     const r = await worker.fetch(new Request(`${URL_APP}/api/represados`), await ambiente());
     expect(r.status).toBe(401);
     expect(doBanco()).toHaveLength(0);
+  });
+});
+
+describe("conferência compartilhada (Supabase)", () => {
+  const pedir = async (caminho: string, corpo?: unknown) => {
+    const env = await ambiente();
+    const token = await criarSessao(ID, env);
+    const headers: Record<string, string> = { Cookie: `${COOKIE_SESSAO}=${token}`, Origin: URL_APP, "X-Requested-With": "plataforma-financeira", "Content-Type": "application/json" };
+    const r = await worker.fetch(new Request(`${URL_APP}${caminho}`, corpo === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(corpo) }), env);
+    return { status: r.status, corpo: await r.json() };
+  };
+  const base = { recibos: [], repasses: [], anteriores: [] };
+  const decisoes = { removidos: [], liberados: [], separados: [], aceitos: ["1|10/11/2026|a.pdf"], escolhas: { "1|X": "ITAÚ" }, manuais: [] };
+  const banco = (status: number, corpo: string) => {
+    rest = { status, corpo };
+    chamadas.length = 0;
+  };
+  const corpoDe = (i: number) => JSON.parse(doBanco()[i].init.body as string);
+
+  it("cria a conferência na versão 1 e grava o log com quem fez", async () => {
+    banco(201, "");
+    const r = await pedir("/api/conferencia", { versao: null, base, decisoes, acoes: [{ acao: "conferiu", contrato: "", extrato: "" }] });
+    expect(r).toEqual({ status: 200, corpo: { versao: 1 } });
+    expect(doBanco()[0].url).toBe("https://banco.exemplo.supabase.co/rest/v1/conferencia");
+    expect(corpoDe(0)).toMatchObject({ id: 1, versao: 1, base, decisoes, atualizado_por: EMAIL });
+    expect(doBanco()[1].url).toBe("https://banco.exemplo.supabase.co/rest/v1/conferencia_log");
+    expect(corpoDe(1)).toEqual([{ acao: "conferiu", contrato: "", extrato: "", feito_por: EMAIL }]);
+  });
+
+  it("salva só se o banco ainda está na versão da tela; sem base, o banco mantém a dele", async () => {
+    banco(200, '[{"versao":4}]');
+    const r = await pedir("/api/conferencia", { versao: 3, decisoes, acoes: [] });
+    expect(r).toEqual({ status: 200, corpo: { versao: 4 } });
+    expect(doBanco()[0].url).toBe("https://banco.exemplo.supabase.co/rest/v1/conferencia?id=eq.1&versao=eq.3&select=versao");
+    expect(doBanco()[0].init.method).toBe("PATCH");
+    expect(corpoDe(0)).not.toHaveProperty("base");
+    expect(doBanco()).toHaveLength(1); // sem ações, sem log
+  });
+
+  it("a outra pessoa salvou antes: conferencia_mudou e log de conflito", async () => {
+    banco(200, "[]");
+    const r = await pedir("/api/conferencia", { versao: 3, decisoes, acoes: [{ acao: "excluiu", contrato: "14793", extrato: "5521" }] });
+    expect(r).toEqual({ status: 409, corpo: { erro: "conferencia_mudou" } });
+    expect(corpoDe(1)).toEqual([{ acao: "conflito", contrato: "", extrato: "", feito_por: EMAIL }]);
+    banco(409, "");
+    expect((await pedir("/api/conferencia", { versao: null, base, decisoes, acoes: [] })).corpo).toEqual({ erro: "conferencia_mudou" });
+  });
+
+  it("log só aceita números: texto (nome) no contrato é recusado sem chamar o banco", async () => {
+    banco(200, "[]");
+    const r = await pedir("/api/conferencia", { versao: 3, decisoes, acoes: [{ acao: "excluiu", contrato: "14793 Maria", extrato: "" }] });
+    expect(r.status).toBe(400);
+    expect((await pedir("/api/conferencia", { versao: 3, decisoes: { ...decisoes, escolhas: { x: "SANTANDER" } }, acoes: [] })).status).toBe(400);
+    expect(doBanco()).toHaveLength(0);
+  });
+
+  it("busca leve: mesma versão não baixa os dados", async () => {
+    banco(200, '[{"versao":2}]');
+    expect((await pedir("/api/conferencia?versao=2")).corpo).toEqual({ mesma: true });
+    expect(doBanco().map((c) => c.url)).toEqual(["https://banco.exemplo.supabase.co/rest/v1/conferencia?select=versao&id=eq.1"]);
+    banco(200, "[]");
+    expect((await pedir("/api/conferencia")).corpo).toEqual({ conferencia: null });
+    expect((await pedir("/api/conferencia?versao=1)")).status).toBe(400);
+  });
+
+  it("concluir apaga e grava uma linha concluiu", async () => {
+    banco(200, '[{"id":1}]');
+    expect((await pedir("/api/conferencia/apagar", {})).status).toBe(200);
+    expect(doBanco()[0].init.method).toBe("DELETE");
+    expect(doBanco()[0].url).toBe("https://banco.exemplo.supabase.co/rest/v1/conferencia?id=eq.1&select=id");
+    expect(corpoDe(1)).toEqual([{ acao: "concluiu", contrato: "", extrato: "", feito_por: EMAIL }]);
+  });
+
+  it("cron da meia-noite apaga só a conferência e só loga se havia algo", async () => {
+    const cron = async () => worker.scheduled({} as ScheduledController, await ambiente());
+    banco(200, "[]");
+    await cron();
+    expect(doBanco().map((c) => c.url)).toEqual(["https://banco.exemplo.supabase.co/rest/v1/conferencia?id=eq.1&select=id"]);
+    banco(200, '[{"id":1}]');
+    await cron();
+    expect(corpoDe(1)).toEqual([{ acao: "limpeza_automatica", contrato: "", extrato: "", feito_por: "limpeza automática" }]);
+    expect(doBanco().some((c) => c.url.includes("represados"))).toBe(false);
   });
 });
 
