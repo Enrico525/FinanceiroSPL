@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apagarRepresados, buscarUsuario, type Represados, ErroApi, guardarRepresados, listarRepresados, sair } from "./api";
-import type { Represado } from "../shared/contrato";
+import { apagarRepresados, buscarUsuario, concluirConferencia, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
+import type { AcaoConferencia, Conferencia, DecisoesConferencia, ItemLog, Represado } from "../shared/contrato";
 import { alertar, esquecerAlertas } from "./alerta";
 import { lerPdf, ErroLeitura } from "./pdf/extrair";
 import { juntarPdfs } from "./pdf/juntar";
 import { extratosNaoLidos, lerRecibos, lerRepasses, type Recibo, type Repasse } from "./nido/ler";
-import { caixaDoExtrato, conferirSem, extratosSemDestino, idRepasse, jaPagosAntes, nomeSimples, reais, separarRepresados } from "./nido/conferir";
+import { caixaDoExtrato, type Conta, type Manual, conferirSem, extratosSemDestino, idRepasse, jaPagosAntes, nomeSimples, reais, separarRepresados } from "./nido/conferir";
 import { AvisoAtualizacao } from "./components/AvisoAtualizacao";
 import { SeletorPdf, type ArquivoLido } from "./components/SeletorPdf";
 import { Resultado } from "./components/Resultado";
@@ -58,6 +58,17 @@ export function App() {
   const [avisoRepresados, setAvisoRepresados] = useState("");
   // Proprietários represados que a conferência do dia separou e guardou no banco.
   const [separados, setSeparados] = useState<Repasse[]>([]);
+  // Decisões do relatório: divergências aceitas (id do caso), trocas de conta (chaveRepasse) e lançamentos manuais.
+  const [aceitos, setAceitos] = useState<Set<string>>(new Set());
+  const [escolhas, setEscolhas] = useState<Record<string, Conta>>({});
+  const [manuais, setManuais] = useState<Manual[]>([]);
+  // "Repasses juntados" é a conferência do dia compartilhada pelas usuárias (guardada no Supabase até concluir).
+  const compartilhada = pagina === "geral";
+  const [avisoConferencia, setAvisoConferencia] = useState("");
+  const decisoes: DecisoesConferencia = useMemo(
+    () => ({ removidos: [...removidos], liberados: [...liberados], separados, aceitos: [...aceitos], escolhas, manuais }),
+    [removidos, liberados, separados, aceitos, escolhas, manuais],
+  );
   // Fora da conferência: excluídos pela pessoa e já pagos em lote anterior que ela não liberou.
   const fora = useMemo(() => new Set([...removidos, ...jaPagos.map((j) => j.id).filter((id) => !liberados.has(id))]), [removidos, jaPagos, liberados]);
   const casos = useMemo(
@@ -114,21 +125,140 @@ export function App() {
       });
   }, []);
 
+  // Sincronização: `atual` tem o estado da última renderização (os timers leem daqui); `salvo`, o JSON do que o banco
+  // tem (o que veio do banco não volta para ele); `pendente`, o salvamento esperando 1 s sem cliques.
+  const atual = useRef({ base, decisoes, versao: null as number | null });
+  atual.current.base = base;
+  atual.current.decisoes = decisoes;
+  const salvo = useRef({ base: "", decisoes: "" });
+  const pendente = useRef<number | undefined>(undefined);
+  const fila = useRef<Promise<void>>(Promise.resolve());
+  const acoes = useRef<ItemLog[]>([]);
+  // Os objetos internos vêm do banco por referência; só a ordem das chaves de topo do jsonb muda.
+  const jsonDecisoes = (d: DecisoesConferencia) => JSON.stringify([d.removidos, d.liberados, d.separados, d.aceitos, d.escolhas, d.manuais]);
+  // Log sem nome, CPF, conta nem valor: só os números de contrato e extrato.
+  const anotar = (acao: AcaoConferencia, contrato = "", extrato = "") => {
+    if (compartilhada) acoes.current.push({ acao, contrato: contrato.replace(/[^0-9, ]/g, ""), extrato: extrato.replace(/[^0-9, ]/g, "") });
+  };
+  const doId = (id: string) => ({ contrato: base?.repasses.find((r) => idRepasse(r) === id)?.contrato ?? "", extrato: id.split("|")[0] });
+
+  const esquecerConferencia = () => {
+    clearTimeout(pendente.current);
+    pendente.current = undefined;
+    atual.current.versao = null;
+    salvo.current = { base: "", decisoes: "" };
+    acoes.current = [];
+  };
+
   const limparTudo = () => {
+    esquecerConferencia();
     setArquivos(VAZIO);
     setBase(null);
     setRemovidos(new Set());
     setLiberados(new Set());
+    setAceitos(new Set());
+    setEscolhas({});
+    setManuais([]);
     setSelecionado(null);
     setUsados([]);
     setSeparados([]);
     esquecerAlertas();
   };
 
+  const aplicar = (c: Conferencia | null, tudo: boolean) => {
+    if (!c) {
+      if (atual.current.versao !== null || tudo) {
+        limparTudo();
+        setAvisoConferencia("A conferência do dia foi concluída por outra pessoa.");
+      }
+      return;
+    }
+    atual.current.versao = c.versao;
+    salvo.current = { base: JSON.stringify(c.base), decisoes: jsonDecisoes(c.decisoes) };
+    setBase(c.base);
+    setRemovidos(new Set(c.decisoes.removidos));
+    setLiberados(new Set(c.decisoes.liberados));
+    setSeparados(c.decisoes.separados);
+    setAceitos(new Set(c.decisoes.aceitos));
+    setEscolhas(c.decisoes.escolhas);
+    setManuais(c.decisoes.manuais);
+  };
+
+  // Busca o que a outra pessoa mudou. Com salvamento esperando, não busca: o clique daqui vale (e o banco avisa conflito).
+  // `tudo`: baixa tudo de novo, mesmo na mesma versão (depois de um conflito).
+  const buscar = async (tudo = false) => {
+    if (pendente.current) return;
+    try {
+      const r = await lerConferencia(tudo ? null : atual.current.versao);
+      if (!("mesma" in r) && !pendente.current) aplicar(r.conferencia, tudo);
+      setAvisoConferencia((a) => (a.startsWith("Não foi possível buscar") ? "" : a));
+    } catch (e) {
+      setAvisoConferencia(`Não foi possível buscar a conferência do dia. ${(e as Error).message}`);
+    }
+  };
+
+  const salvar = async () => {
+    pendente.current = undefined;
+    const { base: b, decisoes: d, versao } = atual.current;
+    if (!b) return;
+    const jb = JSON.stringify(b);
+    const jd = jsonDecisoes(d);
+    if (versao !== null && jb === salvo.current.base && jd === salvo.current.decisoes) return;
+    const feitas = acoes.current.splice(0);
+    try {
+      const r = await salvarConferencia({ versao, base: versao === null || jb !== salvo.current.base ? b : undefined, decisoes: d, acoes: feitas });
+      atual.current.versao = r.versao;
+      salvo.current = { base: jb, decisoes: jd };
+      setAvisoConferencia("");
+    } catch (e) {
+      if (e instanceof ErroApi && e.codigo === "conferencia_mudou") {
+        setAvisoConferencia(e.message);
+        await buscar(true);
+      } else {
+        acoes.current.unshift(...feitas);
+        setAvisoConferencia(`A última mudança não foi salva (continua só nesta tela). ${(e as Error).message}`);
+      }
+    }
+  };
+  // Manda já o que estava esperando (antes de sair da página ou concluir).
+  const descarregar = () => {
+    if (!pendente.current) return fila.current;
+    clearTimeout(pendente.current);
+    return (fila.current = fila.current.then(salvar));
+  };
+
+  useEffect(() => {
+    if (!compartilhada || !base) return;
+    if (atual.current.versao !== null && JSON.stringify(base) === salvo.current.base && jsonDecisoes(decisoes) === salvo.current.decisoes) return;
+    clearTimeout(pendente.current);
+    pendente.current = window.setTimeout(() => (fila.current = fila.current.then(salvar)), 1000);
+  }, [base, decisoes, compartilhada]);
+
+  // Ao abrir "Repasses juntados", a cada 30 s e ao voltar para a aba: busca a conferência do dia.
+  useEffect(() => {
+    if (!compartilhada || !usuario) return;
+    buscar();
+    const aoVoltar = () => document.visibilityState === "visible" && buscar();
+    const timer = window.setInterval(() => buscar(), 30_000);
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", aoVoltar);
+    };
+  }, [compartilhada, usuario]);
+
   // Limpeza de melhor esforço ao sair da página.
   useEffect(() => {
-    window.addEventListener("pagehide", limparTudo);
-    return () => window.removeEventListener("pagehide", limparTudo);
+    // Antes, manda o salvamento que estava esperando (melhor esforço: o navegador pode cortar).
+    const aoSair = () => {
+      if (pendente.current) {
+        clearTimeout(pendente.current);
+        salvar();
+      }
+      limparTudo();
+    };
+    window.addEventListener("pagehide", aoSair);
+    return () => window.removeEventListener("pagehide", aoSair);
   }, []);
 
   // Atualiza um arquivo pelo id; se ele já foi removido, a leitura que terminou depois é descartada.
@@ -199,15 +329,20 @@ export function App() {
    * Tira da conferência os extratos dos proprietários represados (e os recibos só deles) e guarda no banco.
    * Se o banco falhar, devolve null e a conferência não começa: um represado não pode cair no pagamento do dia.
    */
-  const separar = async (recibos: Recibo[], repasses: Repasse[]) => {
+  // `contexto`: extratos que já estão na conferência (do dia e represados separados), só para saber de quem é o
+  // contrato de um recibo enviado depois; não são guardados de novo nem voltam.
+  const separar = async (recibos: Recibo[], repasses: Repasse[], contexto: Repasse[] = []) => {
     setSeparando(true);
     try {
       const { itens, nomes } = await listarRepresados();
-      const s = separarRepresados(recibos, repasses, nomes, itens.map((i) => i.dados));
-      if (s.guardar.recibos.length + s.guardar.repasses.length) await guardarRepresados(s.guardar);
+      const s = separarRepresados(recibos, [...repasses, ...contexto], nomes, itens.map((i) => i.dados));
+      const enviados = new Set(repasses);
+      const guardar = { recibos: s.guardar.recibos, repasses: s.guardar.repasses.filter((r) => enviados.has(r)) };
+      if (guardar.recibos.length + guardar.repasses.length) await guardarRepresados(guardar);
       // Um por extrato (número + proprietário): "Analisar de novo" com o mesmo extrato não repete a linha.
-      setSeparados((antes) => [...new Map([...antes, ...s.separados].map((r) => [idRepasse(r), r])).values()]);
-      return s.ficam;
+      const novosSeparados = s.separados.filter((r) => enviados.has(r));
+      if (novosSeparados.length) setSeparados((antes) => [...new Map([...antes, ...novosSeparados].map((r) => [idRepasse(r), r])).values()]);
+      return { recibos: s.ficam.recibos, repasses: s.ficam.repasses.filter((r) => enviados.has(r)) };
     } catch (e) {
       alert(`Não foi possível separar os represados, por isso a conferência não começou. ${(e as Error).message}`);
       return null;
@@ -222,24 +357,40 @@ export function App() {
     setBase({ ...ficam, anteriores: lidos(arquivos.anteriores) });
     setRemovidos(new Set());
     setLiberados(new Set());
+    anotar("conferiu");
     // A lista de arquivos é esvaziada; os dados lidos ficam em `base` enquanto o resultado está na tela.
     // No modo "um", os recibos ficam carregados para o próximo extrato.
     setArquivos(modo === "um" ? { ...arquivos, repasses: [] } : VAZIO);
   };
 
-  // Extratos adicionados com o resultado na tela: tudo o que havia do mesmo contrato e vencimento sai e entram só os
-  // novos (versão corrigida, 01/12/2026); os outros contratos e os outros vencimentos do contrato continuam.
+  // Recibos e extratos adicionados com o resultado na tela: tudo o que havia do mesmo contrato e vencimento sai e
+  // entram só os novos (versão corrigida, 01/12/2026; recibos esquecidos, 02/12/2026); os outros contratos e os
+  // outros vencimentos do contrato continuam. No modo "um", os recibos carregados são os da conferência.
+  const recibosExtras = modo === "um" ? [] : arquivos.recibos;
   const analisarDeNovo = async () => {
-    const ficam = await separar([], lidos(arquivos.repasses));
+    const enviados = lidos(arquivos.repasses);
+    const ficam = await separar(lidos(recibosExtras), enviados, [...(base?.repasses ?? []), ...separados]);
     if (!ficam) return;
     const novos = ficam.repasses;
     const ids = new Set(novos.map(idRepasse));
-    const trocados = new Set(novos.map((r) => `${r.contrato}|${r.vencimento}`));
-    setBase((b) => b && { ...b, repasses: [...b.repasses.filter((r) => !trocados.has(`${r.contrato}|${r.vencimento}`)), ...novos] });
+    const chave = (r: { contrato: string; vencimento: string }) => `${r.contrato}|${r.vencimento}`;
+    const trocados = new Set(novos.map(chave));
+    const recibosTrocados = new Set(ficam.recibos.map(chave));
+    setBase(
+      (b) =>
+        b && {
+          ...b,
+          recibos: [...b.recibos.filter((r) => !recibosTrocados.has(chave(r))), ...ficam.recibos],
+          repasses: [...b.repasses.filter((r) => !trocados.has(chave(r))), ...novos],
+        },
+    );
     setRemovidos((s) => new Set([...s].filter((id) => !ids.has(id))));
-    setArquivos((s) => ({ ...s, repasses: [] }));
+    setArquivos((s) => ({ ...s, repasses: [], recibos: modo === "um" ? s.recibos : [] }));
+    const contratos = [...new Set([...ficam.recibos, ...enviados].map((r) => r.contrato))];
+    anotar("analisou_de_novo", contratos.join(", "), enviados.map((r) => r.numero).join(", "));
   };
-  const extrasProntos = arquivos.repasses.length > 0 && arquivos.repasses.every((a) => a.estado === "ok");
+  const extras = [...recibosExtras, ...arquivos.repasses];
+  const extrasProntos = extras.length > 0 && extras.every((a) => a.estado === "ok");
 
   // Uma caixa por proprietário, ou por grupo dos partilhados: os nomes da lista e quem ainda tem dados guardados
   // (mesmo se saiu da lista).
@@ -308,23 +459,40 @@ export function App() {
     }
   };
 
+  // Apaga a conferência do dia do banco (os represados ficam) e limpa a tela; o log ganha uma linha "concluiu".
+  const concluirDoDia = async () => {
+    if (!confirm("Concluir a conferência do dia? Ela será apagada do banco para as duas usuárias. Os represados continuam guardados.")) return;
+    try {
+      await descarregar();
+      await concluirConferencia();
+      limparTudo();
+      setAvisoConferencia("Conferência do dia concluída: os dados foram apagados do banco.");
+    } catch (e) {
+      alert((e as Error).message);
+    }
+  };
+
   const pedirLimpeza = () => {
     if (casos && !confirm("Começar uma nova conferência? O resultado atual não poderá ser recuperado.")) return;
     limparTudo();
   };
 
-  const trocarPagina = (novo: Pagina) => {
+  const trocarPagina = async (novo: Pagina) => {
     if (novo === pagina) return;
-    if ((casos || todos.length) && !confirm("Trocar de página apaga os arquivos e o resultado atuais. Continuar?"))
-      return;
+    // Em "Repasses juntados" o resultado fica guardado no banco; só os PDFs escolhidos e não conferidos se perdem.
+    const perde = compartilhada ? todos.length > 0 : casos || todos.length;
+    if (perde && !confirm("Trocar de página apaga os arquivos e o resultado atuais. Continuar?")) return;
+    await descarregar();
     limparTudo();
+    setAvisoConferencia("");
     setAberto(null);
     setPagina(novo);
   };
 
   const encerrar = async () => {
     if (desenvolvimento && usuario?.includes("@")) return setAvisoSair(true); // login simulado
-    if (casos && !confirm("Sair agora apaga o resultado da conferência. Continuar?")) return;
+    if (casos && !compartilhada && !confirm("Sair agora apaga o resultado da conferência. Continuar?")) return;
+    await descarregar();
     limparTudo();
     await sair().catch(() => undefined); // mesmo se falhar, a tela volta ao login; o cookie expira sozinho
     setUsuario(null);
@@ -432,10 +600,21 @@ export function App() {
                       destes proprietários e guarda no banco só os dados lidos (o PDF não). Ao concluir a conferência
                       aqui, os dados dela são apagados.
                     </p>
+                  ) : compartilhada ? (
+                    <p className="subtitulo">
+                      Recibos do Locatário × Extratos de Repasse exportados do NIDO. Os PDFs são lidos no seu
+                      computador e não são enviados. A conferência do dia (só os dados lidos e o que vocês decidem na
+                      tela) fica guardada para as duas usuárias até ser concluída, ou até a meia-noite.
+                    </p>
                   ) : (
                     <p className="subtitulo">
                       Recibos do Locatário × Extratos de Repasse exportados do NIDO. Os PDFs são lidos e conferidos no
                       seu computador: nada é enviado nem salvo.
+                    </p>
+                  )}
+                  {compartilhada && avisoConferencia && (
+                    <p className="alerta" role="status">
+                      {avisoConferencia}
                     </p>
                   )}
                   {pagina === "represados" && avisoRepresados && (
@@ -569,7 +748,17 @@ export function App() {
                       </>
                     ) : modo === "um" ? (
                       <>
-                        <button type="button" className="botao" onClick={() => setBase(null)}>
+                        <button
+                          type="button"
+                          className="botao"
+                          onClick={() => {
+                            // Aceites, trocas de conta e lançamentos manuais eram deste extrato.
+                            setBase(null);
+                            setAceitos(new Set());
+                            setEscolhas({});
+                            setManuais([]);
+                          }}
+                        >
                           Conferir outros extratos
                         </button>
                         <button type="button" className="botao botao--secundario" onClick={pedirLimpeza}>
@@ -577,8 +766,8 @@ export function App() {
                         </button>
                       </>
                     ) : (
-                      <button type="button" className="botao botao--secundario" onClick={pedirLimpeza}>
-                        Nova conferência
+                      <button type="button" className="botao botao--secundario" onClick={concluirDoDia}>
+                        Concluir conferência do dia
                       </button>
                     )}
                   </div>
@@ -591,18 +780,30 @@ export function App() {
                   )}
 
                   {casos && pagina !== "represados" && (
-                    <section className="adicionar nao-imprimir" aria-label="Adicionar extratos">
-                      <SeletorPdf
-                        rotulo="Adicionar ou trocar extratos"
-                        plural={LADOS.repasses.plural}
-                        arquivos={arquivos.repasses}
-                        aoSelecionar={(f) => adicionar("repasses", f)}
-                        aoRemover={(id) => remover("repasses", id)}
-                      />
+                    <section className="adicionar nao-imprimir" aria-label="Adicionar recibos e extratos">
+                      <div className="seletores">
+                        {modo !== "um" && (
+                          <SeletorPdf
+                            rotulo="Adicionar ou trocar recibos"
+                            plural={LADOS.recibos.plural}
+                            arquivos={arquivos.recibos}
+                            aoSelecionar={(f) => adicionar("recibos", f)}
+                            aoRemover={(id) => remover("recibos", id)}
+                          />
+                        )}
+                        <SeletorPdf
+                          rotulo="Adicionar ou trocar extratos"
+                          plural={LADOS.repasses.plural}
+                          arquivos={arquivos.repasses}
+                          aoSelecionar={(f) => adicionar("repasses", f)}
+                          aoRemover={(id) => remover("repasses", id)}
+                        />
+                      </div>
                       <p className="caso__meta">
-                        Os outros contratos continuam. Os extratos enviados aqui substituem tudo o que havia do mesmo
-                        contrato e vencimento (use para colocar a versão corrigida; em contrato partilhado, mande os
-                        extratos de todos os proprietários).
+                        Os outros contratos continuam. Os recibos e extratos enviados aqui substituem tudo o que havia
+                        do mesmo contrato e vencimento (use para o que ficou esquecido ou para a versão corrigida; em
+                        contrato partilhado, mande os extratos de todos os proprietários; com dois boletos no mesmo
+                        vencimento, mande os dois recibos).
                       </p>
                       <button type="button" className="botao" disabled={!extrasProntos || separando} onClick={analisarDeNovo}>
                         Analisar de novo
@@ -619,9 +820,33 @@ export function App() {
                       removidos={removidos.size}
                       excluidos={(base?.repasses ?? []).filter((r, i, a) => removidos.has(idRepasse(r)) && a.findIndex((x) => idRepasse(x) === idRepasse(r)) === i)}
                       jaPagos={jaPagos.map((j) => ({ ...j, liberado: liberados.has(j.id) }))}
-                      aoLiberar={(id, sim) => setLiberados((s) => { const n = new Set(s); if (sim) n.add(id); else n.delete(id); return n; })}
-                      aoRemoverRepasse={(id) => setRemovidos((s) => new Set(s).add(id))}
-                      aoRestaurar={() => setRemovidos(new Set())}
+                      aoLiberar={(id, sim) => {
+                        anotar(sim ? "liberou_ja_pago" : "desfez_liberacao", doId(id).contrato, doId(id).extrato);
+                        setLiberados((s) => { const n = new Set(s); if (sim) n.add(id); else n.delete(id); return n; });
+                      }}
+                      aoRemoverRepasse={(id) => {
+                        anotar("excluiu", doId(id).contrato, doId(id).extrato);
+                        setRemovidos((s) => new Set(s).add(id));
+                      }}
+                      aoRestaurar={() => {
+                        anotar("restaurou", [...new Set([...removidos].map((id) => doId(id).contrato))].join(", "), [...removidos].map((id) => doId(id).extrato).join(", "));
+                        setRemovidos(new Set());
+                      }}
+                      aceitos={aceitos}
+                      aoAceitar={(id, sim) => {
+                        anotar(sim ? "aceitou" : "desfez_aceite", id.split("|")[0]);
+                        setAceitos((s) => { const n = new Set(s); if (sim) n.add(id); else n.delete(id); return n; });
+                      }}
+                      escolhas={escolhas}
+                      aoEscolher={(chave, conta) => {
+                        anotar("trocou_conta", chave.split("|")[0]);
+                        setEscolhas((e) => ({ ...e, [chave]: conta }));
+                      }}
+                      manuais={manuais}
+                      aoMudarManuais={(m) => {
+                        anotar(m.length > manuais.length ? "lancou_manual" : "tirou_manual");
+                        setManuais(m);
+                      }}
                     />
                   )}
                 </>

@@ -25,7 +25,8 @@ OpenAI
 ## Endpoints
 
 - `POST /api/alerta`: manda ao Telegram (`worker/alerta.ts`) o alerta automático de possível bug (`{ tipo: "automatico", itens }`, `src/alerta.ts`: extrato sem destino ou repetido — `extratosSemDestino` —, soma do NIDO sem explicação, PDF recusado pela contagem, erro no leitor, erro de JavaScript não tratado) ou o "Avisar um problema" (`{ tipo: "manual", contrato, texto }`). Cada tipo de alerta vai com um provável motivo fixo, sem IA.
-- `GET /api/represados`, `POST /api/represados` (guardar), `POST /api/represados/apagar` (`{ ids }`): represados no Supabase (`worker/represados.ts`, REST sem biblioteca). Cron a cada 3 dias faz uma leitura mínima para o projeto grátis não pausar.
+- `GET /api/represados`, `POST /api/represados` (guardar), `POST /api/represados/apagar` (`{ ids }`): represados no Supabase (`worker/represados.ts`, REST sem biblioteca). Gatilho no banco grava o log (`represados_log`): uma linha por documento guardado e uma "limpou" por limpeza.
+- `GET /api/conferencia[?versao=N]`, `POST /api/conferencia` (`{ versao, base?, decisoes, acoes }`), `POST /api/conferencia/apagar`: conferência do dia compartilhada (`worker/conferencia.ts`, tabela `conferencia`, uma linha). Com `versao`, a busca responde `{ mesma: true }` sem baixar os dados. Salvar só grava se o banco ainda está na versão da tela (senão `conferencia_mudou`, 409); `base` só vai quando os dados lidos mudaram. Cada ação vai para `conferencia_log` (só números). Limitador próprio, 60/min. Cron diário às 03:00 UTC (meia-noite de Brasília) apaga a conferência (os represados ficam) e mantém o Supabase grátis ativo.
 
 | Rota | Método | Descrição |
 |---|---|---|
@@ -54,15 +55,16 @@ Erros da API: `{ "erro": CodigoErro }` (ver `shared/contrato.ts`). O frontend tr
    tipo e descrição). Em PDF de extratos, `extratosNaoLidos` conta os extratos pelo texto ("Total Pendente
    Contrato N") e o arquivo é recusado se não bater com o que foi lido.
 4. `conferir` casa recibo × extrato por contrato + vencimento e aplica as regras (valores em centavos).
-5. Os registros lidos ficam **só em memória** enquanto a conferência está na tela, para permitir adicionar ou trocar
-   extratos e excluir um extrato sem recomeçar (`conferirSem` refaz a conferência sem os excluídos). Extratos de
+5. Os registros lidos ficam em memória enquanto a conferência está na tela (em "Repasses juntados", também no
+   Supabase: a tela salva 1 s depois da última mudança e busca a cada 30 s e ao voltar para a aba), para permitir
+   adicionar ou trocar recibos e extratos e excluir um extrato sem recomeçar (`conferirSem` refaz a conferência sem os excluídos). Extratos de
    lotes anteriores já pagos (opcional) são comparados por número e proprietário (`jaPagosAntes`) e ficam fora da
    soma até a pessoa liberar.
 6. O relatório calcula os totais por conta de saída (`totais`), somando os lançamentos manuais digitados, e pode
    ser filtrado por conta (Todos / Só Bradesco / Só Itaú). A conta de cada repasse pode ser trocada à mão
    (`contaDoRepasse`). A impressão é feita pelo navegador (`window.print`).
-7. "Nova conferência", "Sair", recarregar ou fechar a página apagam registros, resultado, escolhas de conta e
-   lançamentos manuais.
+7. "Sair", recarregar ou fechar a página apagam da tela registros, resultado, escolhas de conta e lançamentos
+   manuais. Em "Repasses juntados" eles continuam no banco até "Concluir conferência do dia" ou a meia-noite.
 
 **Juntar PDF** (`src/pdf/juntar.ts`): copia as páginas originais dos extratos para um PDF novo, grava no próprio
 arquivo de qual PDF veio cada página e só **baixa** o resultado; o app lê esse PDF como qualquer outro.

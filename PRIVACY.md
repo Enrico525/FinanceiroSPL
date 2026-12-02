@@ -16,13 +16,15 @@ banco, agência e conta). E-mail da usuária para login (conta no Supabase Auth)
 
 | Local | O que existe | Retenção |
 |---|---|---|
-| Navegador do usuário | PDFs, texto, registros lidos, resultado, relatório e lançamentos manuais digitados (só em memória) | Até nova conferência, sair, recarregar ou fechar a página (melhor esforço) |
+| Navegador do usuário | PDFs, texto, registros lidos, resultado, relatório e lançamentos manuais digitados (em memória; em "Repasses juntados" os dados lidos e as decisões também vão ao Supabase, ver abaixo) | Até nova conferência, sair, recarregar ou fechar a página (melhor esforço) |
 | Computador do usuário | PDF baixado pelo "Juntar PDF" e relatório impresso/salvo em PDF (contém CPF/CNPJ e dados bancários) | Fora do controle do app: cabe ao usuário guardar e descartar ⚖️ |
 | Cloudflare Worker | Nenhum dado dos documentos (a conferência roda no navegador) | — |
 | Cookie de sessão (navegador) | Nome do usuário, assinado | Até 8 h ou até sair |
 | OpenAI | Nenhum (rota `/api/analisar` existe, mas o app não a usa) | — |
 | Supabase (tabela `represados`) | Só os **represados**: dados lidos dos recibos e extratos (nomes, CPF/CNPJ, valores, endereço, dados bancários) e o nome de quem guardou, mais a lista de nomes dos proprietários represados. O PDF não. | Até a pessoa concluir a conferência daquele proprietário (apaga na hora) ⚖️ |
-| Supabase (tabela `represados_log`) | Log de cada documento guardado ou apagado dos represados: quando, tipo, nº do contrato, nº do extrato, quem guardou e quem apagou. Sem nome, CPF ou valor. | 30 dias (cada gravação apaga o que for mais antigo) |
+| Supabase (tabela `represados_log`) | Log dos represados: uma linha por documento guardado e uma por limpeza ("limpou", com os nºs dos contratos e extratos juntos); quando, tipo, quem guardou e quem apagou. Sem nome, CPF ou valor. | 30 dias (cada gravação apaga o que for mais antigo) |
+| Supabase (tabela `conferencia`) | A **conferência do dia** de "Repasses juntados", compartilhada pelas usuárias: dados lidos dos recibos, extratos e lotes anteriores (nomes, CPF/CNPJ, valores, endereço, dados bancários), extratos excluídos e liberados, represados separados na leva, divergências aceitas, trocas de conta, lançamentos manuais e quem salvou por último. O PDF não. | Até "Concluir conferência do dia" ou, no máximo, até a meia-noite de Brasília (cron apaga) ⚖️ |
+| Supabase (tabela `conferencia_log`) | Log da conferência do dia: quando, quem, ação (conferiu, excluiu, trocou conta, concluiu…) e nºs de contrato e extrato. Sem nome, CPF, conta ou valor. | 30 dias (cada gravação apaga o que for mais antigo); não é apagado pela limpeza da meia-noite |
 
 | Telegram (chat do responsável) | **Alertas**: (1) automático quando o app acha sinal de bug (extrato perdido ou contado duas vezes, soma do NIDO sem explicação, PDF recusado, erro na tela): categoria, nº do contrato e do extrato e um detalhe curto (ex.: tipo do erro), sem nome, CPF, conta nem valor; (2) "Avisar um problema": nº do contrato e o texto que a pessoa escreveu. Os dois levam o e-mail de quem conferiu ou enviou. O app não guarda. | No Telegram, até o responsável apagar ⚖️ |
 
@@ -30,7 +32,7 @@ Logs técnicos contêm apenas categoria de erro e rota, sem conteúdo.
 
 ## Fornecedores
 
-- **Supabase**: guarda os represados (projeto Supabase separado, só para isso). Acesso só pelo Worker, com chave secreta; RLS ligado sem políticas. ⚖️ contrato/DPA com o Supabase.
+- **Supabase**: guarda os represados, a conferência do dia e as contas de login (projeto Supabase separado). Acesso só pelo Worker, com chave secreta; RLS ligado sem políticas. ⚖️ contrato/DPA com o Supabase.
 
 - **Telegram**: recebe os alertas (bot do responsável). Conversa com bot não tem criptografia de ponta a ponta: o Telegram consegue ler. O texto livre do "Avisar um problema" pede para não escrever nome, CPF, conta nem valor, mas quem decide é a pessoa. ⚖️
 
@@ -44,5 +46,5 @@ Logs técnicos contêm apenas categoria de erro e rota, sem conteúdo.
 - Transferência internacional (art. 33) e contratos (DPA) com Cloudflare e OpenAI.
 - Transparência aos titulares e canal de atendimento aos direitos (art. 18).
 - Encarregado (DPO) e canal de contato: **a definir**.
-- Registro de auditoria: só o log dos represados (`represados_log`, 30 dias). Avaliar se é preciso registrar quem conferiu o resto.
+- Registro de auditoria: logs dos represados (`represados_log`) e da conferência do dia (`conferencia_log`), 30 dias.
 - Guarda e descarte dos relatórios impressos ou salvos em PDF, que trazem CPF/CNPJ e dados bancários.

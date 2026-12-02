@@ -45,8 +45,3 @@ export async function apagarRepresados(env: Ambiente, { ids }: PedidoApagar, usu
     headers: { Prefer: "return=minimal", "X-Usuario": usuario },
   });
 }
-
-/** Cron: uma leitura mínima conta como atividade e impede o Supabase grátis de pausar o projeto (7 dias sem uso). */
-export async function manterAtivo(env: Ambiente): Promise<void> {
-  await supabase(env, "represados?select=id&limit=1");
-}

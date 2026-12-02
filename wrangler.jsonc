@@ -27,11 +27,14 @@
 
   // Guarda apenas contadores por usuário, nunca conteúdo.
   "ratelimits": [
-    { "name": "LIMITADOR", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+    { "name": "LIMITADOR", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    // Conferência compartilhada: cada clique salva (worker/conferencia.ts).
+    { "name": "LIMITADOR_CONFERENCIA", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
   ],
 
-  // A cada 3 dias, uma leitura mínima no Supabase para o projeto grátis não pausar (worker/represados.ts).
-  "triggers": { "crons": ["0 9 */3 * *"] },
+  // 03:00 UTC = meia-noite de Brasília: apaga a conferência do dia (worker/conferencia.ts). Os represados ficam.
+  // Também mantém o Supabase grátis ativo (pausa com 7 dias sem uso).
+  "triggers": { "crons": ["0 3 * * *"] },
 
   // Valores de produção. Em desenvolvimento local são sobrescritos por .dev.vars.
   // Secrets (nunca aqui):

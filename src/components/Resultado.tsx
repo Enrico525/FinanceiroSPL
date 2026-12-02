@@ -703,24 +703,22 @@ type PropsResultado = {
   donos: string[];
   /** Extratos que a pessoa excluiu: entram na comparação com o total do NIDO. */
   excluidos: Repasse[];
+  /** Decisões da tela, guardadas pelo App (conferência compartilhada): divergências aceitas (id do caso), trocas de
+   * conta (chaveRepasse) e lançamentos manuais. */
+  aceitos: Set<string>;
+  aoAceitar: (id: string, sim: boolean) => void;
+  escolhas: Record<string, Conta>;
+  aoEscolher: (chave: string, conta: Conta) => void;
+  manuais: Manual[];
+  aoMudarManuais: (m: Manual[]) => void;
 };
 
-export function Resultado({ casos: originais, modo, represados, donos, excluidos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar }: PropsResultado) {
+export function Resultado({ casos: originais, modo, represados, donos, excluidos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar, aceitos, aoAceitar, escolhas, aoEscolher, manuais, aoMudarManuais }: PropsResultado) {
   const [relatorio, setRelatorio] = useState(false);
-  // Some ao começar outra conferência: nada é guardado.
-  const [aceitos, setAceitos] = useState<Set<string>>(new Set());
-  const [escolhas, setEscolhas] = useState<Record<string, Conta>>({});
-  const [manuais, setManuais] = useState<Manual[]>([]);
   // Dois boletos no mesmo vencimento viram dois casos (separarBoletos): o arquivo/página diferencia.
   const id = (c: Caso) => `${c.contrato}|${c.vencimento}|${c.onde[0] ?? ""}`;
   const casos: Visto[] = originais.map((c) => (aceitos.has(id(c)) ? { ...c, status: "ok", aceito: true } : c));
-  const aceitar = (c: Caso, sim: boolean) =>
-    setAceitos((atual) => {
-      const novo = new Set(atual);
-      if (sim) novo.add(id(c));
-      else novo.delete(id(c));
-      return novo;
-    });
+  const aceitar = (c: Caso, sim: boolean) => aoAceitar(id(c), sim);
   // Um extrato por vez: os demais recibos ficam sem extrato por definição, então essa seção não interessa.
   const secoes = modo === "um" ? SECOES.filter((s) => s.status !== "sem_extrato") : SECOES;
   const de = (s: Caso["status"]) => casos.filter((c) => c.status === s);
@@ -734,13 +732,13 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
         casos={casos}
         secoes={secoes}
         escolhas={escolhas}
-        aoEscolher={(chave, conta) => setEscolhas((e) => ({ ...e, [chave]: conta }))}
+        aoEscolher={aoEscolher}
         aoFechar={() => setRelatorio(false)}
         removidos={removidos}
         aoRemoverRepasse={aoRemoverRepasse}
         aoRestaurar={aoRestaurar}
         manuais={manuais}
-        aoMudarManuais={setManuais}
+        aoMudarManuais={aoMudarManuais}
         represados={represados}
         donos={donos}
         jaPagos={jaPagos}

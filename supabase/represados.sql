@@ -52,22 +52,41 @@ create table if not exists public.represados_log (
 alter table public.represados_log enable row level security;
 revoke all on public.represados_log from anon, authenticated, service_role;
 
+-- "Concluir e apagar do banco" (02/12/2026): uma linha só por limpeza, "limpou", com os contratos e extratos juntos.
+alter table public.represados_log alter column represado_id drop not null;
+alter table public.represados_log drop constraint if exists represados_log_acao_check;
+alter table public.represados_log add constraint represados_log_acao_check check (acao in ('guardou', 'apagou', 'limpou'));
+
 create or replace function public.represados_registrar() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare
-  r public.represados := coalesce(new, old);
-  -- Quem apagou vem do Worker no header X-Usuario (o PostgREST expõe os headers em minúsculas).
-  quem text := current_setting('request.headers', true)::json->>'x-usuario';
 begin
   delete from public.represados_log where quando < now() - interval '30 days';
   insert into public.represados_log (acao, represado_id, tipo, contrato, extrato, guardado_por, feito_por)
-  values (case tg_op when 'INSERT' then 'guardou' else 'apagou' end, r.id, r.tipo,
-          r.dados->>'contrato', r.dados->>'numero', r.guardado_por,
-          case tg_op when 'INSERT' then r.guardado_por else quem end);
+  values ('guardou', new.id, new.tipo, new.dados->>'contrato', new.dados->>'numero', new.guardado_por, new.guardado_por);
   return null;
 end $$;
 revoke execute on function public.represados_registrar() from public, anon, authenticated, service_role;
 
+create or replace function public.represados_limpou() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from apagados) then return null; end if;
+  delete from public.represados_log where quando < now() - interval '30 days';
+  -- Quem apagou vem do Worker no header X-Usuario (o PostgREST expõe os headers em minúsculas).
+  insert into public.represados_log (acao, tipo, contrato, extrato, feito_por)
+  select 'limpou', count(*) || ' documento(s)',
+         string_agg(distinct dados->>'contrato', ', '),
+         coalesce(string_agg(dados->>'numero', ', ') filter (where tipo = 'repasse'), ''),
+         current_setting('request.headers', true)::json->>'x-usuario'
+  from apagados;
+  return null;
+end $$;
+revoke execute on function public.represados_limpou() from public, anon, authenticated, service_role;
+
 drop trigger if exists represados_log on public.represados;
-create trigger represados_log after insert or delete on public.represados
+create trigger represados_log after insert on public.represados
   for each row execute function public.represados_registrar();
+drop trigger if exists represados_limpou on public.represados;
+create trigger represados_limpou after delete on public.represados
+  referencing old table as apagados
+  for each statement execute function public.represados_limpou();
