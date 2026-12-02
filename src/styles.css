@@ -122,17 +122,41 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 .aviso-topo { max-width: 1100px; margin: 1rem auto 0; }
 .carregando { text-align: center; margin-top: 4rem; font-style: italic; }
 
-.login { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
-.login__cartao {
-  width: 100%; max-width: 400px; background: var(--creme); border: 1px solid var(--linha);
-  border-radius: calc(var(--raio) + 4px); padding: 2.5rem 2rem 2rem; text-align: center; box-shadow: var(--sombra-alta);
-  display: flex; flex-direction: column; align-items: center; gap: 0.85rem;
+/* Login: painel vinho com o que o app faz à esquerda, formulário à direita; no celular o painel vira faixa no topo. */
+.login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.login__marca {
+  position: relative; overflow: hidden; background: var(--vinho); color: var(--creme);
+  padding: clamp(2rem, 6vw, 5rem); display: flex; flex-direction: column; justify-content: flex-end; gap: 1.25rem;
 }
-.login__logo { width: 200px; height: auto; }
-.login__cartao h1 { margin-top: 0.5rem; }
-.login__cartao .subtitulo { margin: 0; }
-.login__cartao .erro { align-self: stretch; text-align: left; }
-.login__botao { width: 100%; margin-top: 0.5rem; }
+/* Contornos em pílula, a forma do símbolo da marca. */
+.login__marca::before, .login__marca::after {
+  content: ""; position: absolute; border: 1px solid rgb(243 238 230 / 0.16); border-radius: 999px; pointer-events: none;
+}
+.login__marca::before { width: 62%; height: 135%; top: -30%; right: -14%; }
+.login__marca::after { width: 44%; height: 98%; top: -12%; right: -5%; border-color: rgb(243 238 230 / 0.1); }
+.login__marca p { position: relative; margin: 0; max-width: 38ch; font-size: 1.1rem; color: rgb(243 238 230 / 0.88); }
+.login__marca .login__marca-titulo {
+  font-family: var(--serifa); font-weight: 600; font-size: clamp(2.1rem, 3.6vw, 3.4rem); line-height: 1.08;
+  letter-spacing: -0.015em; max-width: 14ch; color: var(--creme); text-wrap: balance;
+}
+.login__cartao {
+  place-self: center; width: min(100% - 2.5rem, 400px); margin: 2.5rem 0; background: var(--creme); border: 1px solid var(--linha);
+  border-radius: calc(var(--raio) + 4px); padding: 2.25rem 2rem 2rem; box-shadow: var(--sombra-alta);
+  display: flex; flex-direction: column; align-items: stretch; gap: 0.9rem;
+}
+.login__logo { width: 170px; height: auto; align-self: flex-start; margin-bottom: 0.75rem; }
+.login__cartao h1 { margin: 0; }
+.login__cartao .subtitulo { margin: -0.4rem 0 0.6rem; }
+.login__botao { width: 100%; margin-top: 0.5rem; padding-block: 0.75rem; }
+@media (max-width: 760px) {
+  .login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .login__marca { padding: 2rem 1.5rem 1.75rem; gap: 0.6rem; }
+  .login__marca::before { width: 70%; height: 180%; top: -60%; right: -30%; }
+  .login__marca::after { display: none; }
+  .login__marca p { font-size: 1rem; }
+  .login__marca .login__marca-titulo { font-size: 1.6rem; max-width: none; }
+  .login__cartao { margin: 1.5rem 0 2.5rem; padding: 1.75rem 1.5rem; }
+}
 .campo { width: 100%; text-align: left; font-weight: 600; font-size: 0.9rem; display: flex; flex-direction: column; gap: 0.3rem; }
 .campo input {
   font: inherit; font-weight: 400; padding: 0.6rem 0.8rem; border: 1px solid rgb(138 28 23 / 0.55);
@@ -149,7 +173,7 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 .janela::backdrop { background: rgb(40 8 6 / 0.45); backdrop-filter: blur(2px); }
 .janela h2 { margin-top: 0; }
 .janela__form { display: flex; flex-direction: column; gap: 0.75rem; }
-.login__nota { font-size: 0.85rem; margin: 0; }
+.login__nota { font-size: 0.9rem; margin: 0; text-align: center; }
 
 .resultado { display: flex; flex-direction: column; gap: 1.25rem; }
 .resultado section { background: var(--creme); border: 1px solid var(--linha); border-radius: var(--raio); padding: 1.25rem 1.5rem; box-shadow: var(--sombra); }
