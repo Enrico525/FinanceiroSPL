@@ -155,6 +155,9 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 .resultado .caso + .caso { margin-top: 0.6rem; }
 .caso p { margin: 0 0 0.25rem; }
 .caso__meta { font-size: 0.8rem; opacity: 0.8; word-break: break-word; }
+.comparar { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; max-width: 40rem; }
+.comparar .alerta p, .comparar .alerta ul { margin: 0.25rem 0; }
+.comparar__ok { font-weight: 700; margin: 0; padding: 0.6rem 1rem; border-radius: var(--raio); background: var(--vinho); color: var(--creme); }
 .soma-lista { margin-top: 0.75rem; }
 .soma-lista summary { cursor: pointer; font-weight: 600; }
 .soma-lista__busca { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.75rem; margin-top: 0.5rem; }

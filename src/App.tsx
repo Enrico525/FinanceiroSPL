@@ -577,6 +577,7 @@ export function App() {
                       represados={pagina === "represados" ? [] : separados}
                       donos={pagina === "represados" && grupoEmTela ? grupoEmTela.nomes : []}
                       removidos={removidos.size}
+                      excluidos={(base?.repasses ?? []).filter((r, i, a) => removidos.has(idRepasse(r)) && a.findIndex((x) => idRepasse(x) === idRepasse(r)) === i)}
                       jaPagos={jaPagos.map((j) => ({ ...j, liberado: liberados.has(j.id) }))}
                       aoLiberar={(id, sim) => setLiberados((s) => { const n = new Set(s); if (sim) n.add(id); else n.delete(id); return n; })}
                       aoRemoverRepasse={(id) => setRemovidos((s) => new Set(s).add(id))}

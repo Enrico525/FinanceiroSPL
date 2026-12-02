@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { CONTA_BRADESCO, CONTA_ITAU, chaveRepasse, nomeSimples, contaDeSaida, contaDoRepasse, reais, totais, type Caso, type Conta, type JaPago, type Manual } from "../nido/conferir";
+import { CONTA_BRADESCO, CONTA_ITAU, chaveRepasse, compararComNido, type Candidato, nomeSimples, contaDeSaida, contaDoRepasse, reais, totais, type Caso, type Conta, type JaPago, type Manual } from "../nido/conferir";
 import { valorDigitado, type Repasse } from "../nido/ler";
 import type { Modo } from "../App";
 import { normalizarNome } from "../../shared/credenciais";
@@ -105,11 +105,78 @@ type PropsRelatorio = {
   aoMudarManuais: (m: Manual[]) => void;
   represados: Repasse[];
   donos: string[];
+  jaPagos: (JaPago & { liberado: boolean })[];
+  excluidos: Repasse[];
 };
+
+/**
+ * Total do lote no NIDO (digitado) × "Total a repassar" do app. Só na tela. Não decide o que o NIDO soma: mostra o que
+ * ficou fora (ou entrou a mais) e destaca o que tem exatamente o valor da diferença.
+ */
+function CompararNido({ app, faltam, sobram }: { app: number; faltam: Candidato[]; sobram: Candidato[] }) {
+  const [texto, setTexto] = useState("");
+  const nido = valorDigitado(texto);
+  const r = nido === null ? null : compararComNido(nido, app, faltam, sobram);
+  const item = (c: Candidato, i: number) => (
+    <li key={i}>
+      {c.motivo}
+      {c.contrato && ` · contrato ${c.contrato}`}
+      {c.descricao && ` · ${c.descricao}`} · <strong>{reais(c.valor)}</strong>
+    </li>
+  );
+  return (
+    <div className="comparar nao-imprimir">
+      <label className="campo">
+        Total do lote no NIDO (para comparar com a soma do app)
+        <input inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: 152.340,77" />
+      </label>
+      {texto.trim() && nido === null && <p className="erro">Digite só o valor, ex.: 152.340,77.</p>}
+      {nido !== null && r?.diferenca === 0 && (
+        <p className="comparar__ok" role="status">
+          ✓ Bate certinho: o NIDO e o app somam {reais(nido)}.
+        </p>
+      )}
+      {nido !== null && r && r.diferenca !== 0 && (
+        <div className="alerta" role="status">
+          <p>
+            <strong>Não bate:</strong> o app soma <strong>{reais(Math.abs(r.diferenca))}</strong> a {r.diferenca > 0 ? "menos" : "mais"} que o
+            NIDO (NIDO {reais(nido)} · app {reais(app)}).
+          </p>
+          {r.explica.itens.length + r.explica.grupos.length > 0 ? (
+            <>
+              <p>Provável explicação (valor igual à diferença):</p>
+              <ul>
+                {r.explica.itens.map(item)}
+                {r.explica.grupos.map((m) => (
+                  <li key={m}>
+                    Todos os itens de “{m}” juntos ({r.candidatos.filter((c) => c.motivo === m).length}) ·{" "}
+                    <strong>{reais(Math.abs(r.diferenca))}</strong>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            r.candidatos.length > 0 && (
+              <>
+                <p>Nenhum item tem exatamente esse valor. {r.diferenca > 0 ? "O que ficou fora da soma do app:" : "O que entrou na soma do app sem vir do lote:"}</p>
+                <ul>{r.candidatos.map(item)}</ul>
+              </>
+            )
+          )}
+          <p className="caso__meta">
+            {r.diferenca > 0
+              ? "Se nada acima explica, pode ser extrato do lote que não veio nos PDFs enviados: baixe o lote inteiro do NIDO de novo."
+              : "Se nada acima explica, pode ser extrato nos PDFs que não é deste lote no NIDO."}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const NOME_CONTA = { [CONTA_ITAU]: "Itaú", [CONTA_BRADESCO]: "Bradesco" } as const;
 
-function Relatorio({ casos, represados, donos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
+function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
   const titulo = Object.fromEntries(SECOES.map((s) => [s.status, s.titulo]));
   // Relatório separado por conta de saída: com "Bradesco" ou "Itaú" escolhido, tudo (totais, lançamentos manuais,
   // contratos e impressão) mostra só os repasses daquela conta. Sem banco e sem conta escolhida: só em "Todos".
@@ -144,6 +211,18 @@ function Relatorio({ casos, represados, donos, secoes, escolhas, aoEscolher, aoF
     setValorManual("");
   };
   const faltam = t.semBanco.filter((r) => !r.conta).length;
+  const extrato = (r: { proprietario: string; numero: string }) => `${r.proprietario} · extrato nº ${r.numero}`;
+  const foraDaSoma: Candidato[] = [
+    ...todos.flatMap((c) => (c.versoes ?? []).map((v) => ({ motivo: "Extrato em duas versões", contrato: c.contrato, descricao: extrato(v), valor: v.valor }))),
+    ...jaPagos.filter((j) => !j.liberado).map((j) => ({ motivo: "Já pago em lote anterior", contrato: j.contrato, descricao: extrato(j), valor: j.valor })),
+    ...represados.map((r) => ({ motivo: "Represado desta leva", contrato: r.contrato, descricao: extrato(r), valor: r.pago })),
+    ...excluidos.map((r) => ({ motivo: "Excluído pela pessoa", contrato: r.contrato, descricao: extrato(r), valor: r.pago })),
+    ...todos.flatMap((c) => c.repasses.filter((r) => r.caucao).map((r) => ({ motivo: "Depósito caução", contrato: c.contrato, descricao: r.proprietario, valor: r.caucao }))),
+  ];
+  const aMais: Candidato[] = [
+    ...manuais.map((m) => ({ motivo: "Lançamento manual", contrato: "", descricao: NOME_CONTA[m.conta], valor: m.valor })),
+    ...jaPagos.filter((j) => j.liberado).map((j) => ({ motivo: "Já pago antes, colocado na soma à mão", contrato: j.contrato, descricao: extrato(j), valor: j.valor })),
+  ];
   const pagamentos = lista
     .flatMap((c) => c.repasses.map((r) => ({ c, r, conta: contaDoRepasse(c.contrato, r, escolhas) })))
     .filter(({ r }) => r.valor - r.caucao !== 0) // extrato só de caução não é pago; aparece no total à parte
@@ -249,6 +328,11 @@ function Relatorio({ casos, represados, donos, secoes, escolhas, aoEscolher, aoF
           Soma do valor pago/a repassar de {t.repasses} extrato(s) desta conferência
           {manuaisDaqui.length > 0 && ` mais ${manuaisDaqui.length} lançamento(s) manual(is), que somam ${reais(t.manual)}`}.
         </p>
+        {!filtro && !dono ? (
+          <CompararNido app={t.geral} faltam={foraDaSoma} sobram={aMais} />
+        ) : (
+          <p className="caso__meta nao-imprimir">Para comparar com o total do lote no NIDO, volte para “Todos”.</p>
+        )}
         {t.caucao.extratos > 0 && (
           <p className="caso__meta">
             <strong>Fora do total:</strong> {t.caucao.extratos} depósito(s) caução, que somam {reais(t.caucao.valor)}. Depósito caução não entra na soma.
@@ -605,9 +689,11 @@ type PropsResultado = {
   represados: Repasse[];
   /** Nomes da caixa partilhada dos represados: o relatório ganha "Salvar só de <nome>" para cada um. */
   donos: string[];
+  /** Extratos que a pessoa excluiu: entram na comparação com o total do NIDO. */
+  excluidos: Repasse[];
 };
 
-export function Resultado({ casos: originais, modo, represados, donos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar }: PropsResultado) {
+export function Resultado({ casos: originais, modo, represados, donos, excluidos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar }: PropsResultado) {
   const [relatorio, setRelatorio] = useState(false);
   // Some ao começar outra conferência: nada é guardado.
   const [aceitos, setAceitos] = useState<Set<string>>(new Set());
@@ -645,6 +731,8 @@ export function Resultado({ casos: originais, modo, represados, donos, jaPagos, 
         aoMudarManuais={setManuais}
         represados={represados}
         donos={donos}
+        jaPagos={jaPagos}
+        excluidos={excluidos}
       />
       </>
     );

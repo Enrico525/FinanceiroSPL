@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertasDe, caixaDoExtrato, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
+import { alertasDe, caixaDoExtrato, compararComNido, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
 import type { LinhaRepasse, Recibo, Repasse } from "./ler";
 
 const V = "05/11/2026";
@@ -649,5 +649,37 @@ describe("alertas de regra (Telegram)", () => {
     const r = repasse([["Aluguel", 100000, true]], { situacao: "Inventada" });
     const c = conferir([recibo([["Aluguel", 100000, 0]])], [r]);
     expect(alertasDe([...c, ...c])).toHaveLength(1);
+  });
+});
+
+describe("total do NIDO × soma do app", () => {
+  const fora = [
+    { motivo: "Duas versões", contrato: "15233", descricao: "extrato 1", valor: 7000 },
+    { motivo: "Depósito caução", contrato: "1", descricao: "", valor: 3000 },
+    { motivo: "Depósito caução", contrato: "2", descricao: "", valor: 4000 },
+  ];
+  const manual = [{ motivo: "Lançamento manual", contrato: "", descricao: "", valor: 500 }];
+
+  it("bate certinho: diferença zero e nada a explicar", () => {
+    expect(compararComNido(100000, 100000, fora, manual)).toEqual({ diferenca: 0, candidatos: [], explica: { itens: [], grupos: [] } });
+  });
+
+  it("app soma menos: acha o item e o grupo com o valor exato da diferença", () => {
+    const r = compararComNido(107000, 100000, fora, manual);
+    expect(r.diferenca).toBe(7000);
+    expect(r.explica.itens.map((i) => i.contrato)).toEqual(["15233"]);
+    expect(r.explica.grupos).toEqual(["Depósito caução"]); // 30,00 + 40,00
+  });
+
+  it("app soma mais: procura no que entrou a mais (lançamento manual)", () => {
+    const r = compararComNido(99500, 100000, fora, manual);
+    expect(r.diferenca).toBe(-500);
+    expect(r.explica.itens).toEqual(manual);
+  });
+
+  it("diferença sem explicação: devolve os candidatos para procurar à mão", () => {
+    const r = compararComNido(100100, 100000, fora, manual);
+    expect(r.explica).toEqual({ itens: [], grupos: [] });
+    expect(r.candidatos).toHaveLength(3);
   });
 });
