@@ -509,3 +509,23 @@ export function separarRepresados(recibos: Recibo[], repasses: Repasse[], nomes:
     separados: repasses.filter(ehRepresado),
   };
 }
+
+/** Valor que o app deixou fora da soma (ou pôs a mais) e pode explicar a diferença para o total do lote no NIDO. */
+export type Candidato = { motivo: string; contrato: string; descricao: string; valor: number };
+
+/**
+ * Total do lote no NIDO × soma do app. `diferenca` > 0: o app soma menos que o NIDO (procura em `faltam`, o que ficou
+ * fora da soma); < 0: soma mais (procura em `sobram`, o que entrou sem estar no lote do NIDO). `explica`: item com o
+ * valor exato da diferença, ou o grupo inteiro de um motivo que soma exatamente isso.
+ */
+export function compararComNido(nido: number, app: number, faltam: Candidato[], sobram: Candidato[]) {
+  const diferenca = nido - app;
+  const candidatos = diferenca > 0 ? faltam : diferenca < 0 ? sobram : [];
+  const alvo = Math.abs(diferenca);
+  const itens = candidatos.filter((c) => c.valor === alvo);
+  const grupos = [...new Set(candidatos.map((c) => c.motivo))].filter((m) => {
+    const g = candidatos.filter((c) => c.motivo === m);
+    return g.length > 1 && g.reduce((n, c) => n + c.valor, 0) === alvo;
+  });
+  return { diferenca, candidatos, explica: { itens, grupos } };
+}
