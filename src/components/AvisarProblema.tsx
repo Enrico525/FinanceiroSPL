@@ -27,26 +27,28 @@ export function AvisarProblema() {
 
   return (
     <>
-      <button type="button" className="botao botao--texto" onClick={abrir}>
+      <button type="button" className="botao botao--pequeno botao--avisar" onClick={abrir}>
         Avisar um problema
       </button>
       <dialog ref={janela} className="janela" aria-labelledby="avisar-titulo">
         {estado.enviado ? (
-          <>
+          <div className="janela__form">
             <h2 id="avisar-titulo">Aviso enviado</h2>
-            <p>O responsável recebeu a mensagem. Obrigado!</p>
-            <button type="button" className="botao" onClick={() => janela.current?.close()}>
-              Fechar
-            </button>
-          </>
+            <p className="janela__texto">O responsável recebeu a mensagem. Obrigado!</p>
+            <div className="acoes janela__acoes">
+              <button type="button" className="botao" onClick={() => janela.current?.close()}>
+                Fechar
+              </button>
+            </div>
+          </div>
         ) : (
           <form onSubmit={enviar} className="janela__form">
             <h2 id="avisar-titulo">Avisar um problema</h2>
-            <p className="caso__meta">
+            <p className="janela__nota">
               Não escreva nome, CPF, conta nem valor: o número do contrato basta. A mensagem vai para o Telegram do
               responsável e não fica guardada no app.
             </p>
-            <label className="campo">
+            <label className="campo campo--curto">
               Contrato (opcional)
               <input value={contrato} onChange={(e) => setContrato(e.target.value.replace(/[^0-9A-Za-z./-]/g, ""))} maxLength={20} inputMode="numeric" placeholder="Ex.: 14481" />
             </label>
@@ -59,7 +61,7 @@ export function AvisarProblema() {
                 {estado.erro}
               </p>
             )}
-            <div className="acoes">
+            <div className="acoes janela__acoes">
               <button type="submit" className="botao" disabled={estado.enviando || !texto.trim()}>
                 {estado.enviando ? "Enviando…" : "Enviar"}
               </button>
