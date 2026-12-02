@@ -13,6 +13,7 @@ import { Login } from "./components/Login";
 import { AvisarProblema } from "./components/AvisarProblema";
 import { copiaDoContrato } from "./copia";
 import { AvisosDeErro } from "./components/AvisosDeErro";
+import { Configuracoes } from "./components/Configuracoes";
 
 type Lado = "recibos" | "repasses" | "anteriores";
 /** geral: todos os extratos de uma vez. um: um extrato por vez, mantendo os recibos carregados. */
@@ -521,6 +522,7 @@ export function App() {
         <div className="topo__usuario">
           {desenvolvimento && <span className="selo">Desenvolvimento</span>}
           {usuario && <span>{usuario}</span>}
+          <Configuracoes />
           {usuario && <AvisarProblema copiar={(c) => (base ? copiaDoContrato(c, base, separados, removidos) : null)} />}
           <button type="button" className="botao botao--texto" onClick={encerrar}>
             Sair
