@@ -157,7 +157,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   no topo (`AvisosDeErro`, só na tela), com "Responsável avisado" ou "Não deu para avisar"; some ao começar outra
   conferência. (2) **"Avisar
   um problema"** no topo: a pessoa escreve o que viu (até 1000 caracteres, com aviso para não pôr dados pessoais) e o
-  contrato. Não é sistema de chamados: nada fica guardado no app. Texto puro no Telegram (sem `parse_mode`).
+  contrato. Não é sistema de chamados: nada fica guardado no app. Com o contrato na conferência em tela, vai junto
+  (02/12/2026) um arquivo JSON no Telegram com a cópia dos recibos e extratos lidos dele (`src/copia.ts`): lançamentos
+  e **valores** (liberados pelo usuário só nessa cópia), sem nome, CPF/CNPJ, conta, endereço nem nome de arquivo;
+  proprietários viram "Proprietário A/B" (mesmo apelido = mesma pessoa). O Worker recusa cópia com nome ou campo a mais. Texto puro no Telegram (sem `parse_mode`).
 - Total do NIDO × soma do app (02/12/2026): no relatório (só em "Todos", só na tela), a pessoa digita o total do lote
   no NIDO e o app compara com o "Total a repassar" (`compararComNido`). Bate: ✓. Não bate: mostra a diferença e o que
   tem exatamente esse valor entre o que ficou fora da soma (duas versões, duplicidade, já pago antes, represado da

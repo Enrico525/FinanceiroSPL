@@ -389,6 +389,24 @@ describe("alertas no Telegram", () => {
     expect(doTelegram()).toHaveLength(0);
   });
 
+  it("chamado manual com cópia: mensagem e depois o arquivo JSON; cópia com nome de verdade é recusada", async () => {
+    const copia = { contrato: "12655", recibos: [], extratos: [{ proprietario: "Proprietário A", naTela: "na conferência", pagina: 1, numero: "1", competencia: "11/2026", vencimento: "01/12/2026", situacao: "Normal", taxaAdm: null, pago: 100, linhas: [] }] };
+    expect((await pedir({ tipo: "manual", contrato: "12655", texto: "sem taxa", copia })).status).toBe(200);
+    const [msg, doc] = doTelegram();
+    expect(JSON.parse(msg.init.body as string).text).toContain("Cópia dos dados lidos");
+    expect(doc.url).toBe("https://api.telegram.org/bot123:abc/sendDocument");
+    const form = doc.init.body as FormData;
+    expect(form.get("chat_id")).toBe("42");
+    const arquivo = form.get("document") as File;
+    expect(arquivo.name).toBe("contrato-12655.json");
+    expect(JSON.parse(await arquivo.text())).toEqual(copia);
+    chamadas.length = 0;
+    const comNome = { ...copia, extratos: [{ ...copia.extratos[0], proprietario: "MARIA DA SILVA" }] };
+    expect((await pedir({ tipo: "manual", contrato: "12655", texto: "x", copia: comNome })).status).toBe(400);
+    expect((await pedir({ tipo: "manual", contrato: "12655", texto: "x", copia: { ...copia, extratos: [{ ...copia.extratos[0], pagamento: {} }] } })).status).toBe(400);
+    expect(doTelegram()).toHaveLength(0);
+  });
+
   it("sem o bot configurado ou com o Telegram fora do ar, responde falha_alerta", async () => {
     expect(await (await pedir({ tipo: "manual", contrato: "", texto: "oi" }, {})).json()).toEqual({ erro: "falha_alerta" });
   });

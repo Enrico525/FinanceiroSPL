@@ -11,6 +11,7 @@ import { SeletorPdf, type ArquivoLido } from "./components/SeletorPdf";
 import { Resultado } from "./components/Resultado";
 import { Login } from "./components/Login";
 import { AvisarProblema } from "./components/AvisarProblema";
+import { copiaDoContrato } from "./copia";
 import { AvisosDeErro } from "./components/AvisosDeErro";
 
 type Lado = "recibos" | "repasses" | "anteriores";
@@ -520,7 +521,7 @@ export function App() {
         <div className="topo__usuario">
           {desenvolvimento && <span className="selo">Desenvolvimento</span>}
           {usuario && <span>{usuario}</span>}
-          {usuario && <AvisarProblema />}
+          {usuario && <AvisarProblema copiar={(c) => (base ? copiaDoContrato(c, base, separados, removidos) : null)} />}
           <button type="button" className="botao botao--texto" onClick={encerrar}>
             Sair
           </button>

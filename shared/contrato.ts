@@ -104,6 +104,40 @@ const Repasse = z.strictObject({
     .max(500),
   pago: Centavos,
 });
+// Cópia do contrato no "Avisar um problema" (src/copia.ts): o que foi lido, sem nome, CPF/CNPJ, conta, endereço nem
+// arquivo. Proprietários viram "Proprietário A/B…" (mesmo apelido = mesma pessoa). Leva valores (decidido 02/12/2026).
+export const CopiaContrato = z.strictObject({
+  contrato: Txt,
+  recibos: z
+    .array(
+      z.strictObject({
+        pagina: z.int(),
+        vencimento: Txt,
+        pago: Centavos,
+        linhas: z.array(z.strictObject({ vencimento: Txt, historico: Txt, debito: Centavos, credito: Centavos })).max(500),
+      }),
+    )
+    .max(50),
+  extratos: z
+    .array(
+      z.strictObject({
+        proprietario: z.string().regex(/^Proprietário [A-Z]{1,2}$/),
+        naTela: z.enum(["na conferência", "excluído", "represado"]),
+        pagina: z.int(),
+        numero: Txt,
+        competencia: Txt,
+        vencimento: Txt,
+        situacao: Txt,
+        taxaAdm: z.int().nullable(),
+        pago: Centavos,
+        linhas: z
+          .array(z.strictObject({ vencimento: Txt, historico: Txt, bruto: Centavos, participacao: Txt, debito: Centavos, credito: Centavos }))
+          .max(500),
+      }),
+    )
+    .max(50),
+});
+export type CopiaContrato = z.infer<typeof CopiaContrato>;
 export const PedidoGuardar = z
   .strictObject({ recibos: z.array(Recibo).max(2000), repasses: z.array(Repasse).max(2000) })
   .refine((p) => p.recibos.length + p.repasses.length > 0, "vazio");
@@ -183,7 +217,7 @@ export const PedidoAlerta = z.discriminatedUnion("tipo", [
       .min(1)
       .max(30),
   }),
-  z.strictObject({ tipo: z.literal("manual"), contrato: Numero, texto: z.string().trim().min(1).max(1000) }),
+  z.strictObject({ tipo: z.literal("manual"), contrato: Numero, texto: z.string().trim().min(1).max(1000), copia: CopiaContrato.optional() }),
 ]);
 export type PedidoAlerta = z.infer<typeof PedidoAlerta>;
 export type ItemAlerta = Extract<PedidoAlerta, { tipo: "automatico" }>["itens"][number];
