@@ -458,18 +458,23 @@ export function App() {
                         <p className="caso__meta">Nenhum proprietário represado cadastrado (tabela represados_nomes no Supabase).</p>
                       ) : (
                         (() => {
-                          const resumo = (g: (typeof grupos)[number]) =>
-                            g.repasses.length
-                              ? `${g.contratos.length} contrato(s) · ${g.repasses.length} extrato(s) · ${reais(g.repasses.reduce((n, r) => n + r.dados.pago, 0))}`
-                              : "Nada guardado";
+                          const contagem = (g: (typeof grupos)[number]) => `${g.contratos.length} contrato(s) · ${g.repasses.length} extrato(s)`;
+                          const total = (g: (typeof grupos)[number]) => reais(g.repasses.reduce((n, r) => n + r.dados.pago, 0));
                           const g = grupos.find((x) => x.chave === aberto);
                           if (!g)
                             return (
                               <div className="cartoes">
                                 {grupos.map((x) => (
-                                  <button key={x.chave} type="button" className="cartao" onClick={() => setAberto(x.chave)}>
+                                  <button key={x.chave} type="button" className={`cartao${x.repasses.length ? "" : " cartao--vazio"}`} onClick={() => setAberto(x.chave)}>
                                     <strong className="cartao__nome">{x.nome}</strong>
-                                    <span className="caso__meta">{resumo(x)}</span>
+                                    {x.repasses.length ? (
+                                      <>
+                                        <span className="cartao__valor">{total(x)}</span>
+                                        <span className="caso__meta">{contagem(x)}</span>
+                                      </>
+                                    ) : (
+                                      <span className="caso__meta">Nada guardado</span>
+                                    )}
                                   </button>
                                 ))}
                               </div>
@@ -479,34 +484,52 @@ export function App() {
                               <button type="button" className="botao botao--texto" onClick={() => setAberto(null)}>
                                 ← Voltar para os proprietários
                               </button>
-                              <h2>{g.nome}</h2>
-                              <p className="caso__meta">{resumo(g)}</p>
-                              {g.contratos.map((c) => (
-                                <div key={c.contrato} className="caso">
-                                  <h3>Contrato {c.contrato}</h3>
-                                  <ul className="seletor__lista">
-                                    {c.repasses.map((r) => (
-                                      <li key={r.id}>
-                                        {g.nome.includes(" + ") && `${r.dados.proprietario} · `}Extrato nº {r.dados.numero} · competência {r.dados.competencia} · venc. {r.dados.vencimento} ·{" "}
-                                        <strong>{reais(r.dados.pago)}</strong>
-                                      </li>
-                                    ))}
-                                    {c.recibos.map((r) => (
-                                      <li key={r.id}>
-                                        Recibo · venc. {r.dados.vencimento} · inquilino {r.dados.locatario} · pago {reais(r.dados.pago)}
-                                      </li>
-                                    ))}
-                                    {!c.recibos.length && <li className="caso__meta">Sem recibo guardado para este contrato.</li>}
-                                  </ul>
+                              <div className="represado">
+                                <div className="represado__topo">
+                                  <h2>{g.nome}</h2>
+                                  <p className="caso__meta">
+                                    {g.repasses.length ? (
+                                      <>
+                                        {contagem(g)} · <strong className="represado__total">{total(g)}</strong>
+                                      </>
+                                    ) : (
+                                      "Nada guardado"
+                                    )}
+                                  </p>
                                 </div>
-                              ))}
-                              {g.repasses.length > 0 && (
-                                <div className="acoes">
-                                  <button type="button" className="botao" onClick={() => conferirRepresado(g.chave)}>
-                                    Conferir {g.nome}
-                                  </button>
-                                </div>
-                              )}
+                                {g.contratos.map((c) => (
+                                  <div key={c.contrato} className="represado__contrato">
+                                    <h3>Contrato {c.contrato}</h3>
+                                    <ul className="represado__lista">
+                                      {c.repasses.map((r) => (
+                                        <li key={r.id}>
+                                          <span>
+                                            <span className="selo">Extrato nº {r.dados.numero}</span>{" "}
+                                            {g.nome.includes(" + ") && <strong>{r.dados.proprietario} · </strong>}competência {r.dados.competencia} · venc. {r.dados.vencimento}
+                                          </span>
+                                          <strong className="represado__valor">{reais(r.dados.pago)}</strong>
+                                        </li>
+                                      ))}
+                                      {c.recibos.map((r) => (
+                                        <li key={r.id}>
+                                          <span>
+                                            <span className="selo selo--aviso">Recibo</span> venc. {r.dados.vencimento} · inquilino {r.dados.locatario}
+                                          </span>
+                                          <span className="represado__valor">pago {reais(r.dados.pago)}</span>
+                                        </li>
+                                      ))}
+                                      {!c.recibos.length && <li className="caso__meta">Sem recibo guardado para este contrato.</li>}
+                                    </ul>
+                                  </div>
+                                ))}
+                                {g.repasses.length > 0 && (
+                                  <div className="acoes represado__acoes">
+                                    <button type="button" className="botao" onClick={() => conferirRepresado(g.chave)}>
+                                      Conferir {g.nome}
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             </>
                           );
                         })()
