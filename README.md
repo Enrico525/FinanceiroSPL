@@ -188,8 +188,10 @@ Limites por arquivo: 20 MB e 1.000 páginas (cabe um PDF juntado com ~400 extrat
 
 ## Identidade visual
 
-Só três cores: `#EFEBE0` (fundo), `#F3EEE6` (cartões e campos) e `#8A1C17` (texto, botões e bordas).
-Estados e erros se distinguem por peso, bordas e sublinhado, não por cores extras. O logo mantém as cores originais.
+Marca: `#EFEBE0` (fundo), `#F3EEE6` (faixas e campos) e `#8A1C17` (vinho: marca, botão principal, página atual e
+total a repassar). Texto em `#2B2220` sobre superfícies `#FBF9F5`. Status em tons suaves: verde (bateu), âmbar
+(conferir à mão, avisos) e vermelho (divergência). Fontes: Source Sans 3 no texto e Newsreader nos títulos.
+O logo mantém as cores originais.
 
 ## Documentação
 

@@ -169,8 +169,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   das partes enviadas (`parteQueFalta`, folga de 1 centavo por lançamento; só quando a falta não tem motivo conhecido;
   lançamento 100% de quem falta não aparece e fica fora da estimativa). O app **não decide**
   o que o NIDO soma (ex.: se o lote inclui caução): só aponta. Nada fica guardado.
-- Visual (02/12/2026): continua só com bege, creme e vinho (`src/styles.css`); sombras e fundos de hover usam o
-  próprio vinho translúcido. Fontes servidas pelo app em `public/fontes` (CSP `font-src 'self'`): Source Sans 3 no
+- Visual (02/12/2026, redesenho): marca em bege, creme e vinho; texto corrido em tinta escura quente (`--texto`),
+  superfícies claras (`--papel`) e o vinho só para marca, botão principal, página atual e "Total a repassar".
+  **Cores de status liberadas pelo usuário**: verde = bateu (`--ok`), âmbar = conferir à mão / aviso (`--manual`),
+  vermelho = divergência / barrados (`--diverge`), em fundos suaves. Um botão principal por tela; o resto secundário. Fontes servidas pelo app em `public/fontes` (CSP `font-src 'self'`): Source Sans 3 no
   texto e Newsreader nos títulos e no "Total a repassar".
 - Conferência do dia compartilhada (02/12/2026): duas pessoas conferem juntas, de qualquer computador. Em "Repasses
   juntados" a tela guarda no Supabase (`worker/conferencia.ts`, `supabase/conferencia.sql`, uma linha só) os dados

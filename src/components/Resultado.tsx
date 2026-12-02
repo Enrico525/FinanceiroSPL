@@ -264,7 +264,7 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
           <button
             key={conta}
             type="button"
-            className="botao"
+            className="botao botao--secundario"
             onClick={() => {
               // A tela precisa já estar só com a conta antes de o navegador abrir a impressão.
               flushSync(() => {
@@ -282,7 +282,7 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
             <button
               key={nome}
               type="button"
-              className="botao"
+              className="botao botao--secundario"
               onClick={() => {
                 flushSync(() => {
                   setFiltro("");
@@ -758,7 +758,7 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
   return (
     <div className="resultado">
       {barrados}
-      <button type="button" className="botao botao--secundario botao--relatorio" onClick={() => setRelatorio(true)}>
+      <button type="button" className="botao botao--relatorio" onClick={() => setRelatorio(true)}>
         Ver relatório de repasses
       </button>
       {removidos > 0 && (
@@ -781,7 +781,7 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
         const lista = de(s.status);
         if (!lista.length) return null;
         return (
-          <section key={s.status}>
+          <section key={s.status} className={`secao--${s.status}`}>
             <details open={s.aberta}>
               <summary>
                 <h2>
