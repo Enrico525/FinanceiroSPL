@@ -141,18 +141,19 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   manda no header `X-Usuario`); sem nome nem valor. Cada gravação apaga o log com
   mais de 30 dias. Ver no Table Editor do Supabase; o app não lê o log (sem permissão nem para `service_role`).
 - Alertas no Telegram (02/12/2026): o responsável recebe no Telegram (bot, Secrets `TELEGRAM_TOKEN` e
-  `TELEGRAM_CHAT_ID`; `worker/alerta.ts`, rota `/api/alerta`). (1) **Automático**, um resumo por conferência só com o
-  que ainda não foi avisado: apontamentos com `regra` (`alertasDe`: taxa ADM diferente ou ausente, partes ou líquido que
-  não batem, situação nova) e, na leitura, PDF recusado pela contagem ou erro no leitor. Vai categoria, nº do contrato
-  e do extrato e o texto das linhas; **nunca nome, CPF, conta nem valor** (decidido pelo usuário). Cada categoria tem
-  um "provável motivo" fixo no Worker, sem IA. Falha no envio não atrapalha a conferência. (2) **"Avisar um
-  problema"** no topo: a pessoa escreve o que viu (texto livre, até 1000 caracteres, com aviso para não pôr dados
-  pessoais) e o contrato. Não é sistema de chamados: nada fica guardado no app. Texto puro no Telegram (sem
-  `parse_mode`). Divergência comum de negócio (recibo sem extrato, falta de proprietário etc.) não vira alerta.
+  `TELEGRAM_CHAT_ID`; `worker/alerta.ts`, rota `/api/alerta`). (1) **Automático** (`src/alerta.ts`, cada item uma vez
+  por conferência): **só sinal de bug no app, nunca divergência de contrato** (decidido pelo usuário: divergência já
+  aparece na tela). Sinais: extrato que entrou e não ficou em lugar nenhum, ou ficou em dois (`extratosSemDestino`:
+  soma, duas versões ou duplicidade); total do NIDO digitado na comparação sem nada que explique (ao sair do campo);
+  PDF recusado pela contagem; erro no leitor do NIDO; erro de JavaScript não tratado (só o tipo do erro, nunca a
+  mensagem). Vai categoria, nº do contrato e do extrato e um detalhe curto; **nunca nome, CPF, conta nem valor**. Cada
+  categoria tem um "provável motivo" fixo no Worker, sem IA. Falha no envio não atrapalha a conferência. (2) **"Avisar
+  um problema"** no topo: a pessoa escreve o que viu (até 1000 caracteres, com aviso para não pôr dados pessoais) e o
+  contrato. Não é sistema de chamados: nada fica guardado no app. Texto puro no Telegram (sem `parse_mode`).
 - Total do NIDO × soma do app (02/12/2026): no relatório (só em "Todos", só na tela), a pessoa digita o total do lote
   no NIDO e o app compara com o "Total a repassar" (`compararComNido`). Bate: ✓. Não bate: mostra a diferença e o que
-  tem exatamente esse valor entre o que ficou fora da soma (duas versões, já pago antes, represado da leva, excluído,
-  caução, **parte de proprietário que falta em contrato partilhado**) ou entrou a mais (lançamento manual, já pago
+  tem exatamente esse valor entre o que ficou fora da soma (duas versões, duplicidade, já pago antes, represado da
+  leva, excluído, caução, **parte de proprietário que falta em contrato partilhado**) ou entrou a mais (lançamento manual, já pago
   liberado), item a item ou um motivo inteiro. A parte que falta é estimada pelo que sobra de cada lançamento depois
   das partes enviadas (`parteQueFalta`, folga de 1 centavo por lançamento; só quando a falta não tem motivo conhecido;
   lançamento 100% de quem falta não aparece e fica fora da estimativa). O app **não decide**

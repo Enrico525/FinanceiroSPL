@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apagarRepresados, buscarUsuario, enviarAlerta, type Represados, ErroApi, guardarRepresados, listarRepresados, sair } from "./api";
-import type { ItemAlerta, Represado } from "../shared/contrato";
+import { apagarRepresados, buscarUsuario, type Represados, ErroApi, guardarRepresados, listarRepresados, sair } from "./api";
+import type { Represado } from "../shared/contrato";
+import { alertar, esquecerAlertas } from "./alerta";
 import { lerPdf, ErroLeitura } from "./pdf/extrair";
 import { juntarPdfs } from "./pdf/juntar";
 import { extratosNaoLidos, lerRecibos, lerRepasses, type Recibo, type Repasse } from "./nido/ler";
-import { alertasDe, caixaDoExtrato, conferirSem, idRepasse, jaPagosAntes, nomeSimples, reais, separarRepresados } from "./nido/conferir";
+import { caixaDoExtrato, conferirSem, extratosSemDestino, idRepasse, jaPagosAntes, nomeSimples, reais, separarRepresados } from "./nido/conferir";
 import { AvisoAtualizacao } from "./components/AvisoAtualizacao";
 import { SeletorPdf, type ArquivoLido } from "./components/SeletorPdf";
 import { Resultado } from "./components/Resultado";
@@ -56,30 +57,43 @@ export function App() {
   const [avisoRepresados, setAvisoRepresados] = useState("");
   // Proprietários represados que a conferência do dia separou e guardou no banco.
   const [separados, setSeparados] = useState<Repasse[]>([]);
+  // Fora da conferência: excluídos pela pessoa e já pagos em lote anterior que ela não liberou.
+  const fora = useMemo(() => new Set([...removidos, ...jaPagos.map((j) => j.id).filter((id) => !liberados.has(id))]), [removidos, jaPagos, liberados]);
   const casos = useMemo(
     () =>
       base &&
       conferirSem(
         base.recibos,
         base.repasses,
-        new Set([...removidos, ...jaPagos.map((j) => j.id).filter((id) => !liberados.has(id))]),
+        fora,
         // Metade represada separada nesta leva, ou caixa dos represados (a outra metade é paga no dia): falta esperada.
         new Set((pagina === "represados" ? base.repasses : separados).map((r) => r.contrato)),
       ),
-    [base, removidos, jaPagos, liberados, pagina, separados],
+    [base, fora, pagina, separados],
   );
-  // Alerta no Telegram (possível erro nas regras): um resumo por conferência, só com o que ainda não foi avisado.
-  const alertados = useRef(new Set<string>());
-  const alertar = (itens: ItemAlerta[]) => {
-    const novos = itens.filter((i) => !alertados.current.has(JSON.stringify(i))).slice(0, 30);
-    if (!novos.length) return;
-    novos.forEach((i) => alertados.current.add(JSON.stringify(i)));
-    // Falha no envio não atrapalha a conferência; o próximo resultado tenta de novo.
-    enviarAlerta({ tipo: "automatico", itens: novos }).catch(() => novos.forEach((i) => alertados.current.delete(JSON.stringify(i))));
-  };
+  // Alerta no Telegram (possível bug): extrato que sumiu da conferência ou foi contado duas vezes.
   useEffect(() => {
-    if (casos) alertar(alertasDe(casos));
+    if (!base || !casos) return;
+    const { perdidos, repetidos } = extratosSemDestino(base.repasses.filter((r) => !fora.has(idRepasse(r))), casos);
+    alertar([
+      ...perdidos.map((p) => ({ categoria: "extrato_perdido" as const, contrato: p.contrato, extrato: p.numero, detalhe: "" })),
+      ...repetidos.map((p) => ({ categoria: "extrato_repetido" as const, contrato: p.contrato, extrato: p.numero, detalhe: "" })),
+    ]);
   }, [casos]);
+  // Erro de JavaScript não tratado em qualquer tela: só o tipo do erro (a mensagem pode ter dados do PDF).
+  useEffect(() => {
+    const aoErro = (e: ErrorEvent | PromiseRejectionEvent) => {
+      const erro = "reason" in e ? e.reason : e.error;
+      // Sem objeto de erro (extensão do navegador, "ResizeObserver loop"…): não é do app.
+      if (erro instanceof Error) alertar([{ categoria: "erro_tela", contrato: "", extrato: "", detalhe: erro.name.slice(0, 60) }]);
+    };
+    window.addEventListener("error", aoErro);
+    window.addEventListener("unhandledrejection", aoErro);
+    return () => {
+      window.removeEventListener("error", aoErro);
+      window.removeEventListener("unhandledrejection", aoErro);
+    };
+  }, []);
   const recarregarRepresados = () =>
     listarRepresados().then(setRepresados, (e: Error) => setAvisoRepresados(e.message));
   useEffect(() => {
@@ -107,7 +121,7 @@ export function App() {
     setSelecionado(null);
     setUsados([]);
     setSeparados([]);
-    alertados.current.clear();
+    esquecerAlertas();
   };
 
   // Limpeza de melhor esforço ao sair da página.

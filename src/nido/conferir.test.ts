@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertasDe, caixaDoExtrato, compararComNido, parteQueFalta, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
+import { caixaDoExtrato, extratosSemDestino, compararComNido, parteQueFalta, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
 import type { LinhaRepasse, Recibo, Repasse } from "./ler";
 
 const V = "05/11/2026";
@@ -624,31 +624,24 @@ describe("caixaDoExtrato", () => {
   });
 });
 
-describe("alertas de regra (Telegram)", () => {
-  it("conferência certa não gera alerta", () => {
-    expect(alertasDe(conferir([RECIBO_NORMAL], [REPASSE_NORMAL]))).toEqual([]);
+describe("todo extrato sai em um lugar só (alerta de bug)", () => {
+  it("conferência normal, duas versões e duplicidade: nada perdido nem repetido", () => {
+    const a = repasse([["Aluguel", 100000, true]], { numero: "1" });
+    const v2 = { ...a, pago: 1 }; // mesma nº e proprietário, conteúdo diferente
+    const dup = repasse([["Aluguel", 100000, true]], { numero: "2" }); // mesmo proprietário e competência
+    for (const entrada of [[REPASSE_NORMAL], [a, v2], [a, dup]]) {
+      const casos = conferir([recibo([["Aluguel", 100000, 0]])], entrada);
+      expect(extratosSemDestino(entrada, casos)).toEqual({ perdidos: [], repetidos: [] });
+    }
+    const [c] = conferir([], [a, dup]);
+    expect(c.duplicados?.map((d) => d.numero)).toEqual(["2"]);
   });
 
-  it("taxa ADM diferente leva o texto das linhas, sem valor nem nome", () => {
-    const errado = repasse([["Aluguel 03/12", 200000, true], ["Taxa ADM./Aluguel", 9000, false]], { numero: "777" });
-    expect(alertasDe(conferir([], [{ ...errado, situacao: "Garantido" }]))).toEqual([
-      { categoria: "taxa_adm", contrato: "100", extrato: "777", detalhe: "linhas: Aluguel 03/12; Taxa ADM./Aluguel" },
-    ]);
-  });
-
-  it("situação nova, líquido diferente e taxa ausente viram alerta; Jurídico (prevista) não", () => {
-    const base = repasse([["Aluguel", 100000, true]], { situacao: "Garantido" });
-    const cats = (r: Repasse) => alertasDe(conferir([recibo([["Aluguel", 100000, 0]])], [r])).map((a) => a.categoria);
-    expect(cats({ ...base, situacao: "Inventada" })).toEqual(["situacao"]);
-    expect(cats({ ...base, situacao: "Jurídico" })).toEqual([]);
-    expect(cats(base)).toEqual(["sem_taxa_adm"]);
-    expect(cats({ ...base, situacao: "Inventada", pago: 1 })).toEqual(["situacao", "liquido"]);
-  });
-
-  it("não repete o mesmo alerta", () => {
-    const r = repasse([["Aluguel", 100000, true]], { situacao: "Inventada" });
-    const c = conferir([recibo([["Aluguel", 100000, 0]])], [r]);
-    expect(alertasDe([...c, ...c])).toHaveLength(1);
+  it("acusa extrato que sumiu ou que aparece duas vezes", () => {
+    const casos = conferir([RECIBO_NORMAL], [REPASSE_NORMAL]);
+    const outro = { ...REPASSE_NORMAL, contrato: "200", numero: "9" };
+    expect(extratosSemDestino([REPASSE_NORMAL, outro], casos).perdidos).toEqual([{ contrato: "200", numero: "9" }]);
+    expect(extratosSemDestino([REPASSE_NORMAL], [...casos, ...casos]).repetidos).toEqual([{ contrato: "100", numero: "1" }]);
   });
 });
 

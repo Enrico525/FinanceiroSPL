@@ -24,7 +24,7 @@ OpenAI
 
 ## Endpoints
 
-- `POST /api/alerta`: manda ao Telegram (`worker/alerta.ts`) o alerta automático (`{ tipo: "automatico", itens }`, gerado por `alertasDe` em `src/nido/conferir.ts`: taxa ADM diferente ou ausente, partes ou líquido que não batem, situação nova; e, na leitura, PDF recusado pela contagem ou erro no leitor) ou o "Avisar um problema" (`{ tipo: "manual", contrato, texto }`). Cada tipo de alerta vai com um provável motivo fixo, sem IA.
+- `POST /api/alerta`: manda ao Telegram (`worker/alerta.ts`) o alerta automático de possível bug (`{ tipo: "automatico", itens }`, `src/alerta.ts`: extrato sem destino ou repetido — `extratosSemDestino` —, soma do NIDO sem explicação, PDF recusado pela contagem, erro no leitor, erro de JavaScript não tratado) ou o "Avisar um problema" (`{ tipo: "manual", contrato, texto }`). Cada tipo de alerta vai com um provável motivo fixo, sem IA.
 - `GET /api/represados`, `POST /api/represados` (guardar), `POST /api/represados/apagar` (`{ ids }`): represados no Supabase (`worker/represados.ts`, REST sem biblioteca). Cron a cada 3 dias faz uma leitura mínima para o projeto grátis não pausar.
 
 | Rota | Método | Descrição |

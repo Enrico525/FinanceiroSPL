@@ -1,14 +1,8 @@
 // Regras de conferência Recibo do Locatário × Extrato de Repasse, definidas com o financeiro.
 // Tudo em centavos inteiros. Nenhuma regra aqui depende de IA.
-import type { CategoriaAlerta, ItemAlerta } from "../../shared/contrato";
 import type { LinhaRepasse, Pagamento, Recibo, Repasse } from "./ler";
 
-/** `regra`: sinal de que a regra pode estar errada ou faltando; vai como alerta no Telegram (sem nome nem valor). */
-export type Apontamento = {
-  tipo: "divergencia" | "manual" | "aviso";
-  texto: string;
-  regra?: { categoria: CategoriaAlerta; extrato: string; detalhe: string };
-};
+export type Apontamento = { tipo: "divergencia" | "manual" | "aviso"; texto: string };
 export type Caso = {
   contrato: string;
   vencimento: string;
@@ -30,6 +24,8 @@ export type Caso = {
   conferidos: string[];
   /** Contrato partilhado sem o extrato de parte dos proprietários (sem motivo conhecido): valor estimado da parte que falta. */
   parteFaltando?: { valor: number; tolerancia: number };
+  /** Repasse em duplicidade (mesmo proprietário duas vezes no mesmo caso): os que ficaram fora da soma. */
+  duplicados?: { id: string; proprietario: string; numero: string; valor: number }[];
   /** Extrato que veio em duas versões diferentes: cada versão, fora da soma até sobrar só a certa. */
   versoes?: { id: string; proprietario: string; numero: string; valor: number; onde: string }[];
 };
@@ -93,7 +89,7 @@ export function taxaAdmEsperada(linhas: LinhaRepasse[], taxa: number): number {
 
 type Modo = "normal" | "special" | "pre-cadastro";
 
-function regraSituacao(situacao: string): { modo: Modo | null; manual: string | null; nova?: true } {
+function regraSituacao(situacao: string): { modo: Modo | null; manual: string | null } {
   const s = nomeSimples(situacao);
   if (s.includes("juridico")) return { modo: null, manual: "Situação Jurídico: analisar manualmente." };
   if (s === "normal" || s.includes("iptupginquilino") || s.includes("garantido")) return { modo: "normal", manual: null };
@@ -102,17 +98,11 @@ function regraSituacao(situacao: string): { modo: Modo | null; manual: string | 
   if (s.includes("contaspgspecial"))
     return { modo: "special", manual: "Situação Contas PG Special: conferir manualmente (valores checados abaixo)." };
   if (s.includes("precadastro")) return { modo: "pre-cadastro", manual: null };
-  return { modo: null, manual: `Situação "${situacao}" não prevista: analisar manualmente.`, nova: true };
+  return { modo: null, manual: `Situação "${situacao}" não prevista: analisar manualmente.` };
 }
 
 // Em Contas PG Special só aluguel, multa/juros, abono e IRRF vão ao proprietário; o resto fica retido.
 const repassaEmSpecial = (h: string) => ehAluguel(h) || ehMulta(h) || ehAbono(h) || ehIrrf(h);
-
-const historicos = (linhas: LinhaRepasse[]) => `linhas: ${[...new Set(linhas.map((l) => l.historico))].join("; ")}`;
-
-/** Alertas de regra de uma conferência: um por apontamento marcado, sem repetir. */
-export const alertasDe = (casos: Caso[]): ItemAlerta[] =>
-  [...new Map(casos.flatMap((c) => c.apontamentos.flatMap((a) => (a.regra ? [{ ...a.regra, contrato: c.contrato }] : []))).map((i) => [JSON.stringify(i), i])).values()];
 
 /** Cada lançamento com as partes de cada proprietário. A 2ª linha igual do mesmo extrato é outro lançamento. */
 function agruparLinhas(repasses: Repasse[]) {
@@ -151,12 +141,10 @@ export function parteQueFalta(repasses: Repasse[]): { valor: number; tolerancia:
 
 /** Confere um recibo contra os extratos (um por proprietário) do mesmo contrato e vencimento. */
 function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento[], ok: string[], faltaExplicada: boolean) {
-  const div = (texto: string, regra?: Apontamento["regra"]) => ap.push({ tipo: "divergencia", texto, ...(regra && { regra }) });
+  const div = (texto: string) => ap.push({ tipo: "divergencia", texto });
   const r0 = repasses[0];
-  // Para o alerta: só o texto das linhas, nunca o valor.
-  const regra = (categoria: CategoriaAlerta, detalhe = "", extrato = r0.numero) => ({ categoria, extrato, detalhe: detalhe.slice(0, 300) });
-  const { modo, manual, nova } = regraSituacao(r0.situacao);
-  if (manual) ap.push({ tipo: "manual", texto: manual, ...(nova && { regra: regra("situacao", r0.situacao) }) });
+  const { modo, manual } = regraSituacao(r0.situacao);
+  if (manual) ap.push({ tipo: "manual", texto: manual });
 
   // Junta os lançamentos de todos os proprietários (um item pode ir 100% para um só deles) e confere
   // se as partes somam o bruto. O NIDO arredonda cada parte: tolera 1 centavo por proprietário.
@@ -174,7 +162,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
       // Todos os proprietários nos arquivos: as partes devem somar o total.
       const soma = partes.reduce((n, x) => n + parte(x), 0);
       if (Math.abs(soma - bruto) > (partes.length > 1 ? partes.length : 0))
-        div(`"${partes[0].historico}": as partes dos proprietários somam ${reais(soma)}, mas o total é ${reais(bruto)}.`, regra("partes", partes[0].historico));
+        div(`"${partes[0].historico}": as partes dos proprietários somam ${reais(soma)}, mas o total é ${reais(bruto)}.`);
       else if (partes.length > 1) ok.push(`"${partes[0].historico}": partes dos proprietários somam o total de ${reais(bruto)}.`);
       continue;
     }
@@ -185,7 +173,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
     for (const x of partes) {
       const esperado = Math.round((bruto * participacao(x.participacao)) / 10_000);
       if (Math.abs(parte(x) - esperado) > tolerancia)
-        div(`"${x.historico}": parte de ${reais(parte(x))} não confere com ${x.participacao}% de ${reais(bruto)} (${reais(esperado)}).`, regra("partes", x.historico));
+        div(`"${x.historico}": parte de ${reais(parte(x))} não confere com ${x.participacao}% de ${reais(bruto)} (${reais(esperado)}).`);
       else ok.push(`"${x.historico}": parte de ${reais(parte(x))} = ${x.participacao}% de ${reais(bruto)}.`);
     }
   }
@@ -199,7 +187,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
   for (const r of repasses) {
     const liquido = r.linhas.reduce((n, l) => n + l.credito - l.debito, 0);
     if (liquido !== r.pago)
-      div(`${r.proprietario}: valor pago/a repassar ${reais(r.pago)} diferente do líquido do extrato ${reais(liquido)}.`, regra("liquido", "", r.numero));
+      div(`${r.proprietario}: valor pago/a repassar ${reais(r.pago)} diferente do líquido do extrato ${reais(liquido)}.`);
     else ok.push(`${r.proprietario}: valor pago/a repassar ${reais(r.pago)} igual ao líquido do extrato.`);
   }
   // Partes e líquido acima valem em qualquer situação (Sinistro, Jurídico…: 11403, 01/12/2026); o resto, só nas previstas.
@@ -236,13 +224,13 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
     // Ex.: "Acordo ref. aos boletos Alugueis": a base da taxa não é uma linha "Aluguel", então o código não calcula.
     ap.push({ tipo: "manual", texto: `Taxa ADM de ${reais(adm.bruto)} sem linha de aluguel (ex.: acordo): conferir manualmente o valor.` });
   } else if (modo !== "pre-cadastro" && aluguel > 0) {
-    if (!adm) div("Taxa ADM não descontada.", regra("sem_taxa_adm", historicos(linhas)));
+    if (!adm) div("Taxa ADM não descontada.");
     else if (r0.taxaAdm === null) ap.push({ tipo: "manual", texto: "Percentual da taxa ADM não encontrado no extrato." });
     else {
       const esperada = taxaAdmEsperada(linhas, r0.taxaAdm);
       const pct = `${(r0.taxaAdm / 10000).toLocaleString("pt-BR")}%`;
       if (adm.bruto !== esperada)
-        div(`Taxa ADM de ${reais(adm.bruto)}; o esperado é ${reais(esperada)} ((aluguel − abono + multa) × ${pct}).`, regra("taxa_adm", historicos(linhas)));
+        div(`Taxa ADM de ${reais(adm.bruto)}; o esperado é ${reais(esperada)} ((aluguel − abono + multa) × ${pct}).`);
       else ok.push(`Taxa ADM de ${reais(adm.bruto)} = (aluguel − abono + multa) × ${pct}.`);
     }
   }
@@ -440,6 +428,10 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
         texto: `Mais de um repasse na competência ${duplicados[0].competencia} para o mesmo contrato e proprietário (${[...new Set(duplicados.map((r) => r.proprietario))].join(", ")}).`,
       });
     const unicos = g.repasses.filter((r, i, a) => a.findIndex((x) => nomeSimples(x.proprietario) === nomeSimples(r.proprietario)) === i);
+    const naSoma = new Set(unicos.map(idRepasse));
+    const duplicadosFora = g.repasses
+      .filter((r, i, a) => !naSoma.has(idRepasse(r)) && !comVersoes.has(idRepasse(r)) && a.findIndex((x) => idRepasse(x) === idRepasse(r)) === i)
+      .map((r) => ({ id: idRepasse(r), proprietario: r.proprietario, numero: r.numero, valor: r.pago }));
 
     // Sem o outro lado nos arquivos enviados: separado das divergências, porque pode ser só arquivo faltando.
     let semPar: Caso["status"] | null = null;
@@ -480,6 +472,7 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
       conferidos: ok,
       ...(versoes.length ? { versoes } : {}),
       ...(parteFaltando ? { parteFaltando } : {}),
+      ...(duplicadosFora.length ? { duplicados: duplicadosFora } : {}),
     });
   }
   const ordem = { divergencia: 0, manual: 1, sem_extrato: 2, sem_recibo: 3, ok: 4 };
@@ -558,4 +551,18 @@ export function compararComNido(nido: number, app: number, faltam: Candidato[], 
     return g.length > 1 && perto(g);
   });
   return { diferenca, candidatos, explica: { itens, grupos } };
+}
+
+/**
+ * Conferência do próprio código (bug, não divergência de contrato): todo extrato que entrou na conferência tem de sair
+ * em um lugar só — na soma, em "duas versões" ou em "duplicidade". `perdidos`: não está em lugar nenhum (some da soma
+ * em silêncio); `repetidos`: está em mais de um (a soma pode ficar a mais). `entrada`: sem os excluídos/já pagos.
+ */
+export function extratosSemDestino(entrada: Repasse[], casos: Caso[]) {
+  const soma = casos.flatMap((c) => c.repasses.map((r) => r.id));
+  const fora = new Set(casos.flatMap((c) => [...(c.versoes ?? []), ...(c.duplicados ?? [])].map((x) => x.id)));
+  const ids = [...new Map(entrada.map((r) => [idRepasse(r), r])).values()];
+  const contagem = (id: string) => soma.filter((x) => x === id).length + (fora.has(id) ? 1 : 0);
+  const de = (r: Repasse) => ({ contrato: r.contrato, numero: r.numero });
+  return { perdidos: ids.filter((r) => contagem(idRepasse(r)) === 0).map(de), repetidos: ids.filter((r) => contagem(idRepasse(r)) > 1).map(de) };
 }

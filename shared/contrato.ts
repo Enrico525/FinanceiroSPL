@@ -114,8 +114,9 @@ export type Represado =
   | { id: number; tipo: "recibo"; dados: z.infer<typeof Recibo> }
   | { id: number; tipo: "repasse"; dados: z.infer<typeof Repasse> };
 
-// Alertas no Telegram (worker/alerta.ts). Nunca nome, CPF, conta nem valor: só categoria, números e texto de linha.
-export const CategoriaAlerta = z.enum(["taxa_adm", "sem_taxa_adm", "partes", "liquido", "situacao", "leitura", "inesperado"]);
+// Alertas no Telegram (worker/alerta.ts): sinais de bug no app, não divergência de contrato. Nunca nome, CPF, conta
+// nem valor: só categoria, números de contrato/extrato e um detalhe curto.
+export const CategoriaAlerta = z.enum(["extrato_perdido", "extrato_repetido", "soma_nido", "leitura", "inesperado", "erro_tela"]);
 export type CategoriaAlerta = z.infer<typeof CategoriaAlerta>;
 // Só números/códigos: o campo não serve para passar texto.
 const Numero = z.string().regex(/^[0-9A-Za-z./-]{0,20}$/);
