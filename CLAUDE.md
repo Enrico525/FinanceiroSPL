@@ -160,6 +160,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   das partes enviadas (`parteQueFalta`, folga de 1 centavo por lançamento; só quando a falta não tem motivo conhecido;
   lançamento 100% de quem falta não aparece e fica fora da estimativa). O app **não decide**
   o que o NIDO soma (ex.: se o lote inclui caução): só aponta. Nada fica guardado.
+- Visual (02/12/2026): continua só com bege, creme e vinho (`src/styles.css`); sombras e fundos de hover usam o
+  próprio vinho translúcido. Fontes servidas pelo app em `public/fontes` (CSP `font-src 'self'`): Source Sans 3 no
+  texto e Newsreader nos títulos e no "Total a repassar".
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
 - Testes usam só dados fictícios. **Nunca** versionar PDFs ou textos reais (têm CPF, nomes, contas).
