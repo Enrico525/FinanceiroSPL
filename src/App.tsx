@@ -399,7 +399,7 @@ export function App() {
                     Junte vários Extratos de Repasse em um PDF só e salve no seu computador. Depois, use esse PDF em
                     “Repasses juntados”. Nada é enviado nem salvo pelo app.
                   </p>
-                  <div className="seletores">
+                  <div className="seletores seletores--juntar">
                     <SeletorPdf
                       rotulo={LADOS.repasses.rotulo}
                       plural={LADOS.repasses.plural}
@@ -417,6 +417,7 @@ export function App() {
                     >
                       Juntar e salvar PDF
                     </button>
+                    {arquivos.repasses.length < 2 && <p className="caso__meta">Escolha pelo menos dois PDFs para juntar.</p>}
                   </div>
                 </>
               ) : (
