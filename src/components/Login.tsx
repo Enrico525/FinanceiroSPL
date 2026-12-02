@@ -21,6 +21,10 @@ export function Login({ aoEntrar }: { aoEntrar: (usuario: string) => void }) {
 
   return (
     <main className="login">
+      <aside className="login__marca">
+        <p className="login__marca-titulo">Recibos do Locatário × Extratos de Repasse</p>
+        <p>Os PDFs exportados do NIDO são lidos e conferidos no seu computador.</p>
+      </aside>
       <form className="login__cartao" onSubmit={enviar}>
         <img src="/marca/logo-login.png" alt="Special Imóveis" className="login__logo" />
         <h1>Conferência Financeira</h1>
