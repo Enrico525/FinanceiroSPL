@@ -23,6 +23,7 @@
   --diverge: #b3261e; --diverge-fundo: #fce8e5; --diverge-borda: #f1b8b1;
   --sombra: 0 1px 2px rgb(43 34 32 / 0.05), 0 2px 8px -4px rgb(43 34 32 / 0.08);
   --sombra-alta: 0 2px 4px rgb(43 34 32 / 0.06), 0 14px 32px -14px rgb(43 34 32 / 0.22);
+  --sobre-vinho: #fff; /* texto em cima do vinho (botão principal) */
   --raio: 8px;
   --suave: 160ms cubic-bezier(0.22, 1, 0.36, 1);
   --serifa: "Newsreader", Georgia, "Times New Roman", serif;
@@ -123,7 +124,7 @@ table, .placar, .totais, .pagamentos__valor { font-variant-numeric: tabular-nums
 
 .botao {
   display: inline-block; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
-  background: var(--vinho); color: #fff; border: 1px solid var(--vinho); border-radius: var(--raio);
+  background: var(--vinho); color: var(--sobre-vinho); border: 1px solid var(--vinho); border-radius: var(--raio);
   padding: 0.55rem 1.15rem; line-height: 1.3; box-shadow: 0 1px 2px rgb(108 21 17 / 0.25);
   transition: background-color var(--suave), color var(--suave), border-color var(--suave), box-shadow var(--suave);
 }
@@ -151,7 +152,7 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 /* Login: painel vinho com o que o app faz à esquerda, formulário à direita; no celular o painel vira faixa no topo. */
 .login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 .login__marca {
-  position: relative; overflow: hidden; background: var(--vinho); color: var(--creme);
+  position: relative; overflow: hidden; background: #8a1c17; color: #f3eee6;
   padding: clamp(2rem, 6vw, 5rem); display: flex; flex-direction: column; justify-content: flex-end; gap: 1.25rem;
 }
 /* Contornos em pílula, a forma do símbolo da marca. */
@@ -163,7 +164,7 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 .login__marca p { position: relative; margin: 0; max-width: 38ch; font-size: 1.1rem; color: rgb(243 238 230 / 0.88); }
 .login__marca .login__marca-titulo {
   font-family: var(--serifa); font-weight: 600; font-size: clamp(2.1rem, 3.6vw, 3.4rem); line-height: 1.08;
-  letter-spacing: -0.015em; max-width: 14ch; color: var(--creme); text-wrap: balance;
+  letter-spacing: -0.015em; max-width: 14ch; color: #f3eee6; text-wrap: balance;
 }
 .login__cartao {
   place-self: center; width: min(100% - 2.5rem, 400px); margin: 2.5rem 0; background: var(--creme); border: 1px solid var(--linha);
@@ -394,4 +395,40 @@ strong.represado__valor { font-size: 1.05rem; }
 .barrados h2 { color: var(--diverge); margin: 0 0 0.4rem; font-size: 1.15rem; }
 .barrados ul { list-style: none; padding: 0; margin: 0.5rem 0 0; }
 .barrados li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.25rem 1rem; padding: 0.4rem 0; border-top: 1px solid var(--diverge-borda); }
-.barrados__contrato { background: var(--diverge); color: #fff; padding: 0 0.4rem; border-radius: 4px; }
+.barrados__contrato { background: var(--diverge); color: var(--papel); padding: 0 0.4rem; border-radius: 4px; }
+
+/* Modo escuro (só na tela; a impressão continua clara). O tema vem de data-tema no <html> (Configuracoes.tsx). */
+@media screen {
+  :root[data-tema="escuro"] {
+    color-scheme: dark;
+    --bege: #181413; --creme: #241e1c; --papel: #1f1a19;
+    --vinho: #e8958b; --vinho-escuro: #f2b1a8; --sobre-vinho: #1a1110;
+    --texto: #ede5e0; --suave-texto: #b2a59f; --linha: #3a312e; --linha-forte: #554841;
+    --tinta: rgb(232 149 139 / 0.08);
+    --ok: #86c9a0; --ok-fundo: #1c2e23; --ok-borda: #2f4d3a;
+    --manual: #e3b25e; --manual-fundo: #33280f; --manual-borda: #5a4520;
+    --diverge: #f08c82; --diverge-fundo: #36191a; --diverge-borda: #6a302b;
+    --sombra: 0 1px 2px rgb(0 0 0 / 0.35), 0 2px 8px -4px rgb(0 0 0 / 0.4);
+    --sombra-alta: 0 2px 4px rgb(0 0 0 / 0.4), 0 14px 32px -14px rgb(0 0 0 / 0.6);
+    scrollbar-color: rgb(232 149 139 / 0.4) transparent;
+  }
+  /* Logo tem letras escuras: no tema escuro fica sobre uma plaquinha clara. */
+  :root[data-tema="escuro"] .topo__logo { background: #f3eee6; border-radius: 6px; padding: 3px 6px; }
+}
+
+/* Botão redondo de configurações no topo e o painel que ele abre. */
+.config { position: relative; }
+.config > summary {
+  list-style: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--linha-forte); background: var(--papel); color: var(--texto); transition: border-color var(--suave), color var(--suave);
+}
+.config > summary::-webkit-details-marker { display: none; }
+.config > summary:hover, .config[open] > summary { border-color: var(--vinho); color: var(--vinho); }
+.config__painel {
+  position: absolute; right: 0; top: calc(100% + 0.5rem); z-index: 10; width: 14rem; padding: 0.9rem 1rem;
+  background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); box-shadow: var(--sombra-alta); color: var(--texto);
+}
+.config__painel fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.config__painel legend { font-weight: 700; margin-bottom: 0.4rem; }
+.config__painel label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.config__nota { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--suave-texto); }
