@@ -215,6 +215,10 @@ export function lerRepasses(paginas: PaginaExtraida[], arquivo = ""): Repasse[] 
     else if ((m = linha.match(/^INQ\.: .*? - (.+?)(?:   Taxa Adm: ([\d,]+) %)?$/))) {
       atual.inquilino = m[1];
       if (m[2]) atual.taxaAdm = taxa(m[2]);
+    } else if (!atual.numero && atual.inquilino && (m = linha.match(/^(?:(.+?)\s+)?Taxa Adm: ([\d,]+) %$/))) {
+      // Inquilino com nome longo: o resto do nome e o "Taxa Adm" quebram para a linha de baixo (12655, 02/12/2026).
+      if (m[1]) atual.inquilino += ` ${m[1]}`;
+      if (atual.taxaAdm === null) atual.taxaAdm = taxa(m[2]);
     } else if ((m = linha.match(/^Repasse:   (\d+) - Competência: (\d{2}\/\d{4})/))) {
       atual.numero = m[1];
       atual.competencia = m[2];

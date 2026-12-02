@@ -83,6 +83,16 @@ describe("leitura NIDO", () => {
     expect(r.linhas[1]).toMatchObject({ historico: "Taxa ADM./Aluguel", bruto: 14886, debito: 14886 });
   });
 
+  it("inquilino com nome longo: resto do nome e Taxa Adm na linha de baixo", () => {
+    const texto = REPASSE.replace(
+      "INQ.: CPF: 000.000.000-00 - FULANO DE TAL INQ.: CPF: 000.000.000-00 - FULANO DE TAL   Taxa Adm: 6,0000 % Taxa Adm: 6,0000 %",
+      "INQ.: CNPJ: 00.000.000/0001-00 - EMPRESA DE TESTE COMERCIO, IMPORTACAO INQ.: CNPJ: 00.000.000/0001-00 - EMPRESA DE TESTE COMERCIO, IMPORTACAO\nE SERVICOS LTDA E SERVICOS LTDA   Taxa Adm: 5,0000 % Taxa Adm: 5,0000 %",
+    );
+    const [r] = lerRepasses([{ numero: 1, texto }]);
+    expect(r).toMatchObject({ inquilino: "EMPRESA DE TESTE COMERCIO, IMPORTACAO E SERVICOS LTDA", taxaAdm: 50000, numero: "360000" });
+    expect(r.linhas).toHaveLength(2);
+  });
+
   it("extrato com pagamento ainda aguardando efetivação", () => {
     const texto = REPASSE.replace(
       /^10\/11\/2026   PAGAMENTO EFETUADO.*$/m,
