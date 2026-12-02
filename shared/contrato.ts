@@ -118,6 +118,15 @@ export type Represado =
 // nem valor: só categoria, números de contrato/extrato e um detalhe curto.
 export const CategoriaAlerta = z.enum(["extrato_perdido", "extrato_repetido", "soma_nido", "leitura", "inesperado", "erro_tela"]);
 export type CategoriaAlerta = z.infer<typeof CategoriaAlerta>;
+/** O que aconteceu, no Telegram e no quadro "Possível erro no app" da tela. */
+export const O_QUE: Record<CategoriaAlerta, string> = {
+  extrato_perdido: "Extrato lido que não ficou na soma nem em nenhum quadro de fora da soma",
+  extrato_repetido: "Extrato contado em mais de um lugar",
+  soma_nido: "Total do lote no NIDO diferente da soma do app, sem nada que explique",
+  leitura: "PDF recusado: a contagem de extratos não bateu com a leitura",
+  inesperado: "O app deu erro ao ler um PDF",
+  erro_tela: "Erro inesperado na tela do app",
+};
 // Só números/códigos: o campo não serve para passar texto.
 const Numero = z.string().regex(/^[0-9A-Za-z./-]{0,20}$/);
 export const PedidoAlerta = z.discriminatedUnion("tipo", [

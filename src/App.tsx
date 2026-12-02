@@ -11,6 +11,7 @@ import { SeletorPdf, type ArquivoLido } from "./components/SeletorPdf";
 import { Resultado } from "./components/Resultado";
 import { Login } from "./components/Login";
 import { AvisarProblema } from "./components/AvisarProblema";
+import { AvisosDeErro } from "./components/AvisosDeErro";
 
 type Lado = "recibos" | "repasses" | "anteriores";
 /** geral: todos os extratos de uma vez. um: um extrato por vez, mantendo os recibos carregados. */
@@ -358,6 +359,7 @@ export function App() {
         </div>
       </header>
       <AvisoAtualizacao />
+      <AvisosDeErro />
       {avisoSair && (
         <p className="alerta aviso-topo" role="status">
           O login simulado de desenvolvimento (DEV_EMAIL) está ativo, então não há sessão para encerrar. Para testar o

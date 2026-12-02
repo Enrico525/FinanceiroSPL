@@ -147,7 +147,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   soma, duas versões ou duplicidade); total do NIDO digitado na comparação sem nada que explique (ao sair do campo);
   PDF recusado pela contagem; erro no leitor do NIDO; erro de JavaScript não tratado (só o tipo do erro, nunca a
   mensagem). Vai categoria, nº do contrato e do extrato e um detalhe curto; **nunca nome, CPF, conta nem valor**. Cada
-  categoria tem um "provável motivo" fixo no Worker, sem IA. Falha no envio não atrapalha a conferência. (2) **"Avisar
+  categoria tem um "provável motivo" fixo no Worker, sem IA. Falha no envio não atrapalha a conferência. Na tela, o mesmo alerta aparece no quadro vermelho "Possível erro no app"
+  no topo (`AvisosDeErro`, só na tela), com "Responsável avisado" ou "Não deu para avisar"; some ao começar outra
+  conferência. (2) **"Avisar
   um problema"** no topo: a pessoa escreve o que viu (até 1000 caracteres, com aviso para não pôr dados pessoais) e o
   contrato. Não é sistema de chamados: nada fica guardado no app. Texto puro no Telegram (sem `parse_mode`).
 - Total do NIDO × soma do app (02/12/2026): no relatório (só em "Todos", só na tela), a pessoa digita o total do lote
