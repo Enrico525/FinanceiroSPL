@@ -11,18 +11,22 @@ Cada regra tem teste em `src/nido/conferir.test.ts`. Qualquer mudança aqui prec
   O mesmo extrato (número e proprietário) em **duas versões diferentes** é divergência e **nenhuma versão
   entra na soma** (as duas aparecem em vermelho no topo do relatório): a pessoa usa "Adicionar ou trocar extratos"
   com a versão certa.
-- **Adicionar ou trocar extratos** (com o resultado na tela): os extratos enviados substituem tudo o que havia do
-  mesmo contrato e vencimento; os outros contratos e os outros vencimentos do mesmo contrato continuam.
+- **Adicionar ou trocar recibos e extratos** (com o resultado na tela; dois campos lado a lado): os recibos e
+  extratos enviados substituem tudo o que havia do mesmo contrato e vencimento; os outros contratos e os outros
+  vencimentos do mesmo contrato continuam. Serve para o que ficou esquecido e para a versão corrigida. Com dois
+  boletos no mesmo vencimento, mande os dois recibos. Recibo só de represado é separado como na conferência.
 - **Juntar PDF:** página que junta vários Extratos de Repasse num PDF só e baixa o arquivo. O PDF juntado é lido
   como qualquer outro, e o app mostra de qual arquivo original veio cada página.
 - Dois modos de conferência:
   - **Repasses juntados:** todos os recibos × todos os extratos de uma vez (ou o PDF juntado).
   - **Repasses únicos:** os recibos ficam carregados; envie um ou vários extratos (ex.: um PDF por contrato),
     confira e envie os próximos. "Recibos sem extrato" não aparece (seria todo o resto). Repasse em dobro só é
-    detectado entre os extratos da mesma conferência, porque nada é guardado entre conferências.
+    detectado entre os extratos da mesma conferência, porque esse modo não guarda nada.
+  - "Repasses juntados" é a **conferência do dia compartilhada**: fica guardada (só os dados lidos e as decisões)
+    até "Concluir conferência do dia" ou a meia-noite, e as escolhas abaixo valem para todas as usuárias.
 - Extrato com "PAGAMENTO AGUARDANDO EFETIVAÇÃO" (repasse ainda não pago) é conferido igual ao já pago.
-- Depois de conferir, dá para **adicionar ou trocar extratos** e analisar de novo: um extrato com o mesmo número e
-  proprietário substitui o anterior (versão corrigida).
+- **Leitura do cabeçalho do extrato:** o percentual "Taxa Adm: n %" fica na linha do inquilino; com nome de
+  inquilino longo, o resto do nome e o percentual quebram para a linha de baixo, e o app lê de lá também (12655).
 - **Dupla checagem da leitura:** ao ler um PDF de extratos, o app conta os extratos direto do texto (linha
   "Total Pendente Contrato N") e **recusa o arquivo** se a contagem não bater com os extratos lidos. Um extrato
   que ficasse sem ler sumiria da soma sem ninguém ver.
@@ -99,10 +103,11 @@ Em qualquer situação, contrato partilhado com extrato faltando de algum propri
 - Separada pela conta de onde sai a transferência: repasse para **Bradesco** sai do Bradesco; para **qualquer outro
   banco** (Itaú, Banco do Brasil, Inter, Santander…) sai do **Itaú**.
 - Extrato **sem banco**: fica em linha à parte, destacada, até a pessoa escolher no relatório "Somar no Itaú" ou
-  "Somar no Bradesco" para cada repasse. A escolha vale só para aquela conferência (nada é guardado).
+  "Somar no Bradesco" para cada repasse. A escolha vale só para aquela conferência.
 - **Troca de conta à mão:** na tabela de pagamentos, qualquer repasse (mesmo com banco no extrato) pode ser mudado
   com "Pagar pelo Itaú/Bradesco" (ex.: contrato dividido, uma metade em cada banco). A impressão mostra "Conta
-  trocada à mão". Vale só para aquela conferência.
+  trocada à mão" num quadro vinho, com "Voltar para o … (como veio no extrato)" para desfazer. Vale só para aquela
+  conferência.
 - **Relatório por conta**: no topo do relatório dá para escolher "Todos", "Só Bradesco" ou "Só Itaú". Com uma conta
   escolhida, totais, lançamentos manuais, contratos e impressão mostram só os repasses daquela conta. Repasse sem
   banco e sem conta escolhida, e recibo sem extrato, só aparecem em "Todos". Os botões "Salvar só do Itaú" e
@@ -113,6 +118,6 @@ Em qualquer situação, contrato partilhado com extrato faltando de algum propri
   agência, conta, tipo de conta e a descrição do cadastro (costuma indicar o titular da conta), como estão no extrato.
 - **Lançamento manual**: repasse feito por fora do NIDO, sem extrato. A pessoa digita o valor no relatório e escolhe
   a conta (Itaú ou Bradesco); ele soma no total da conta e no geral, não conta como extrato e não é conferido.
-  Vale só para aquela conferência (nada é guardado).
+  Vale só para aquela conferência.
 - **Pesquisa de contrato** acima das tabelas de pagamento: esconde na tela os contratos que não batem com o número
   digitado. Não muda totais nem impressão.

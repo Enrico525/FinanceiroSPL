@@ -2,9 +2,10 @@
 
 Ferramenta interna para conferir os **Recibos do Locatário** contra os **Extratos de Repasse** exportados do NIDO
 e somar o que deve ser repassado por conta (Itaú e Bradesco).
-Os PDFs são lidos e conferidos **no navegador**, com regras fixas e sem IA: nada é enviado nem armazenado.
+Os PDFs são lidos e conferidos **no navegador**, com regras fixas e sem IA. O PDF nunca sai do computador; só os
+dados lidos da conferência do dia (e dos represados) ficam guardados no Supabase até serem concluídos.
 
-**Endereço:** <https://financeirospl.specialimoveis.workers.dev> (acesso só com nome e senha cadastrados)
+**Endereço:** <https://financeirospl.specialimoveis.workers.dev> (acesso só com e-mail e senha cadastrados)
 
 > **Status:** em uso com lotes reais. Regras em [docs/REGRAS-CONFERENCIA.md](docs/REGRAS-CONFERENCIA.md);
 > perguntas em aberto com o financeiro em [CLAUDE.md](CLAUDE.md#pendências-aguardando-o-negócio).
@@ -17,7 +18,21 @@ Os PDFs são lidos e conferidos **no navegador**, com regras fixas e sem IA: nad
 |---|---|
 | **Juntar PDF** | Junta vários Extratos de Repasse num PDF só e baixa o arquivo para o computador |
 | **Repasses únicos** | Os recibos ficam carregados e você confere um ou vários extratos por vez |
-| **Repasses juntados** | Todos os recibos × todos os extratos de uma vez (ou o PDF juntado) |
+| **Repasses juntados** | Todos os recibos × todos os extratos de uma vez (ou o PDF juntado). É a **conferência do dia**, compartilhada |
+| **Represados** | Repasses que o proprietário pediu para segurar: separados sozinhos na conferência, conferidos e concluídos aqui |
+
+**Conferência do dia compartilhada** (Repasses juntados)
+
+- A conferência fica guardada no Supabase: só os dados lidos e o que vocês decidem na tela (excluídos, aceitos,
+  trocas de conta, lançamentos manuais), **nunca o PDF**. Fechar a janela ou abrir em outro computador mostra a mesma
+  conferência, para todas as usuárias.
+- A tela salva sozinha 1 s depois de cada mudança e busca o que a outra pessoa mudou a cada 30 s e ao voltar para a
+  aba. Se as duas salvarem ao mesmo tempo, aparece "A outra pessoa mudou a conferência ao mesmo tempo", a tela
+  atualiza e é só repetir o último clique.
+- **Concluir conferência do dia** apaga do banco. Se ninguém concluir, ela é apagada sozinha à meia-noite (horário de
+  Brasília). Os represados **não** são apagados por isso.
+- Cada ação (conferiu, excluiu, trocou conta, concluiu…) fica num log com quem e quando, só com números de
+  contrato e extrato (tabela `conferencia_log` no Supabase, 30 dias).
 
 **Conferência**
 
@@ -25,8 +40,9 @@ Os PDFs são lidos e conferidos **no navegador**, com regras fixas e sem IA: nad
 - Separa o resultado em: com divergência, conferir manualmente, recibo sem extrato, extrato sem recibo e sem divergência.
 - Mostra em qual arquivo e página está cada contrato (no PDF juntado, também o arquivo original).
 - “Conferi manualmente: marcar como certo” tira o contrato da lista de pendências; dá para desfazer.
-- Depois de conferir, dá para **adicionar ou trocar extratos** (a versão corrigida substitui a anterior) e
-  **remover um extrato** da análise, sem recomeçar.
+- Depois de conferir, dá para **adicionar ou trocar recibos e extratos** (dois campos lado a lado, ao lado do
+  "Analisar de novo"): o que for enviado substitui o que havia do mesmo contrato e vencimento (recibo esquecido ou
+  versão corrigida). Também dá para **remover um extrato** da análise, sem recomeçar.
 - **Dupla checagem:** o PDF de extratos é recusado se a contagem de extratos no texto não bater com a leitura, e
   extrato com valor diferente da soma das suas linhas aparece em vermelho no topo.
 - **Lotes anteriores já pagos** (opcional): extrato que já veio num lote pago sai da soma e aparece em vermelho no
@@ -44,8 +60,9 @@ Os PDFs são lidos e conferidos **no navegador**, com regras fixas e sem IA: nad
 - **Dados bancários** de cada proprietário, como estão no extrato: CPF/CNPJ, forma de pagamento, banco, agência,
   conta, tipo de conta e observação do cadastro (costuma indicar o titular da conta).
 - **Extrato sem banco:** fica destacado até você escolher em qual conta somar.
-- **Trocar a conta à mão:** “Pagar pelo Itaú/Bradesco” na tabela muda a conta de qualquer repasse; a impressão
-  mostra “Conta trocada à mão”.
+- **Trocar a conta à mão:** “Pagar pelo Itaú/Bradesco” na tabela muda a conta de qualquer repasse. O repasse trocado
+  ganha um quadro vinho “Conta trocada à mão: pagar pelo …” (tela e impressão) com o botão “Voltar para o …
+  (como veio no extrato)”.
 - **Lançamentos manuais:** valores de repasses feitos por fora do NIDO (sem extrato) podem ser digitados e somam
   no total da conta escolhida. Só somam; não são conferidos.
 - **Remover extrato:** botão em cada contrato, no quadro “sem banco” e numa lista com pesquisa por número do
@@ -53,35 +70,46 @@ Os PDFs são lidos e conferidos **no navegador**, com regras fixas e sem IA: nad
 - “Imprimir / salvar em PDF” gera a cópia do que está na tela; “Salvar só do Itaú” e “Salvar só do Bradesco”
   já abrem a impressão com o relatório daquela conta.
 
+**Avisos**
+
+- **Possível erro no app:** quando o app acha sinal de bug (extrato que sumiu ou foi contado duas vezes, PDF
+  recusado, erro na tela), o responsável recebe um alerta no Telegram, sem nome, CPF, conta nem valor.
+- **Avisar um problema** (topo da tela): a pessoa descreve o que viu e o contrato. Se o contrato está na
+  conferência aberta, vai junto um arquivo com a cópia dos recibos e extratos lidos dele, **sem nome, CPF/CNPJ,
+  conta nem endereço** (proprietários como "Proprietário A/B"), com os lançamentos e valores, para reproduzir o erro.
+
 ## Como funciona
 
-1. **Login.** Nome + senha gerada pelo administrador. O Worker da Cloudflare confere a senha e cria uma sessão de
-   8 horas num cookie assinado. Não há cadastro pelo site nem “esqueci a senha”.
+1. **Login.** E-mail + senha cadastrados no Supabase Auth pelo administrador. O Worker da Cloudflare confere a senha
+   e cria uma sessão de 8 horas num cookie assinado; em toda ação confere se a usuária ainda está ativa. Não há
+   cadastro pelo site nem “esqueci a senha”.
 2. **Leitura dos PDFs.** O navegador abre os PDFs com o PDF.js e extrai o texto de cada página. O arquivo e o
    texto **não saem do computador**.
 3. **Interpretação.** Como os relatórios do NIDO têm layout fixo, o app transforma o texto em registros (contrato,
    vencimento, lançamentos, valores, banco) com regras fixas (`src/nido/ler.ts`).
 4. **Conferência.** As regras de [docs/REGRAS-CONFERENCIA.md](docs/REGRAS-CONFERENCIA.md) são aplicadas em
    centavos inteiros (`src/nido/conferir.ts`). Não há IA em nenhuma etapa.
-5. **Resultado e relatório.** Ficam só na memória da página. “Nova conferência”, “Sair”, recarregar ou fechar a
-   página apagam tudo: não há histórico, banco de dados nem arquivo salvo pelo app.
+5. **Resultado e relatório.** Em **Repasses juntados**, os dados lidos e as decisões ficam no Supabase até
+   “Concluir conferência do dia” ou a meia-noite. Em **Repasses únicos**, ficam só na memória da página (sair,
+   recarregar ou fechar apaga). Não há histórico de dias anteriores.
 
-O servidor (Worker) só cuida do login e de entregar o site. Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md).
+O servidor (Worker) cuida do login, da conferência do dia, dos represados e dos alertas, e entrega o site. Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Como usar
 
-1. Entre com **nome + senha**.
+1. Entre com **e-mail + senha**.
 2. Exporte do NIDO o **Recibo do Locatário** e os **Extratos de Repasse**, em PDF.
    PDF feito por “Imprimir → Microsoft Print to PDF” não tem texto e é recusado.
 3. Se os extratos vieram em vários arquivos, use **Juntar PDF** para ter um só (opcional: o app também aceita
    vários arquivos de cada lado).
-4. Em **Repasses juntados** (ou **Repasses únicos**), adicione os PDFs e clique em **Conferir**.
+4. Em **Repasses juntados** (ou **Repasses únicos**), adicione os PDFs e clique em **Conferir**. Se outra pessoa já
+   conferiu hoje, a conferência dela aparece direto.
 5. Trate as pendências:
    - **Com divergência** e **Conferir manualmente:** confira no NIDO e marque “Conferi manualmente” quando estiver certo.
    - **Recibo sem extrato** e **Extrato sem recibo:** normalmente é arquivo que não foi enviado.
 6. Abra **Ver relatório de repasses**. Escolha a conta dos extratos sem banco, digite os lançamentos
    manuais, remova o que não entra no lote e escolha “Só Bradesco” ou “Só Itaú” para imprimir um relatório por conta.
-7. “Imprimir / salvar em PDF” guarda a cópia. Ao sair, tudo é apagado.
+7. “Imprimir / salvar em PDF” guarda a cópia. No fim do dia, clique em **Concluir conferência do dia**.
 
 ## Gerenciar acessos
 
@@ -139,19 +167,22 @@ npm run deploy
 
 O comando só publica se a checagem de tipos e os testes passarem. Passo a passo da primeira publicação em
 [docs/DEPLOY-TESTE.md](docs/DEPLOY-TESTE.md) e checklist em [SECURITY.md](SECURITY.md#checklist-de-implantação).
-Secrets na Cloudflare: `SESSION_SECRET`, `SUPABASE_URL` e `SUPABASE_KEY`.
+Secrets na Cloudflare: `SESSION_SECRET`, `SUPABASE_URL`, `SUPABASE_KEY`, `TELEGRAM_TOKEN` e `TELEGRAM_CHAT_ID`.
+Tabelas do Supabase: `supabase/represados.sql` e `supabase/conferencia.sql` (rodar no SQL Editor).
+Cron diário às 03:00 UTC (meia-noite de Brasília): apaga a conferência do dia e mantém o Supabase grátis ativo.
 A rota de IA (`OPENAI_API_KEY`) continua no Worker, mas o app não a usa hoje. Nenhum segredo vai para o Git.
 
 ## Estrutura do código
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/` | Site (React): `App.tsx` (páginas), `components/` (login, seletor de PDF, resultado e relatório) |
+| `src/` | Site (React): `App.tsx` (páginas e sincronização da conferência do dia), `components/` (login, seletor de PDF, resultado e relatório, avisos), `copia.ts` (cópia sem dados pessoais do "Avisar um problema") |
 | `src/pdf/` | `extrair.ts` (leitura do PDF no navegador) e `juntar.ts` (Juntar PDF) |
 | `src/nido/` | `ler.ts` (texto do NIDO → registros) e `conferir.ts` (regras e totais), com os testes ao lado |
-| `worker/` | Servidor na Cloudflare: login, sessão e rotas |
+| `worker/` | Servidor na Cloudflare: login, sessão, rotas, `conferencia.ts` (conferência do dia), `represados.ts`, `alerta.ts` (Telegram) |
+| `supabase/` | Tabelas e permissões do Supabase (`represados.sql`, `conferencia.sql`) |
 | `shared/` | Limites e contrato, usados pelo site e pelo Worker |
-| `docs/` | Regras da conferência e guia de publicação |
+| `docs/` | Regras da conferência, perguntas ao financeiro, guia de publicação e desenhos/planos (`docs/superpowers/`) |
 
 Limites por arquivo: 20 MB e 1.000 páginas (cabe um PDF juntado com ~400 extratos). Não há limite de quantidade de arquivos.
 

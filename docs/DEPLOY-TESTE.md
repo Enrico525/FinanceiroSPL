@@ -2,7 +2,7 @@
 
 App publicado em `https://financeirospl.specialimoveis.workers.dev`
 (Worker `financeirospl`, subdomínio da conta `specialimoveis`).
-Login: **nome + senha gerada** pelo administrador. Sem cartão, sem Zero Trust, sem serviços externos de login.
+Login: **e-mail + senha** cadastrados pelo administrador no Supabase Auth. Sem cartão, sem Zero Trust.
 Usar apenas documentos **fictícios ou anonimizados**.
 
 Todos os comandos rodam no terminal do VS Code, na pasta do projeto (já logado com `npx wrangler login`).
@@ -22,13 +22,19 @@ No painel do Supabase: **Authentication → Users → Add user → Create new us
 **Auto Confirm User** marcado. Entregue a senha por um canal privado. Antes, desligue o cadastro aberto em
 **Authentication → Sign In / Providers → Allow new users to sign up**.
 
-## 3. Publicar o app
+## 3. Tabelas do Supabase (uma vez só, ou quando o SQL mudar)
+
+No SQL Editor do projeto Supabase, rode `supabase/represados.sql` e `supabase/conferencia.sql` (podem rodar de novo
+sem apagar dados). O MCP do Supabase recusa sozinho comandos que troquem gatilhos de tabela existente: nesse caso,
+rode pelo SQL Editor.
+
+## 4. Publicar o app
 
 ```bash
 npm run deploy
 ```
 
-## 4. Verificar (janela anônima)
+## 5. Verificar (janela anônima)
 
 - [ ] `/` → tela de login com E-mail e Senha
 - [ ] `/api/eu` → `{"erro":"nao_autenticado"}`
@@ -36,6 +42,8 @@ npm run deploy
 - [ ] Senha errada → “E-mail ou senha incorretos.”
 - [ ] **Sair** → volta para a tela de login
 - [ ] Selecionar dois PDFs fictícios → páginas e situação exibidas
+- [ ] `/api/conferencia` sem login → `{"erro":"nao_autenticado"}`
+- [ ] Repasses juntados em dois computadores → a mesma conferência aparece nos dois (até 30 s)
 
 ## Gerenciar acessos
 
