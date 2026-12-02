@@ -86,6 +86,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   aluguel ou multa (15138: "Aluguel Salão de festas", "Multa check-in academia"; `ehDoCondominio`).
 - Extrato faltando em qualquer situação (01/12/2026): Sinistro, Jurídico e situações não previstas também conferem
   as partes dos proprietários e avisam a falta (11403 vinha só com uma metade, sem aviso).
+- Inquilino com nome longo (02/12/2026): o resto do nome e o "Taxa Adm: n %" do cabeçalho quebram para a linha de
+  baixo; o leitor junta o nome e pega o percentual de lá (12655 aparecia como "percentual da taxa ADM não encontrado").
 - Taxa ADM sem linha "Aluguel" (acordos, 11/2026): conferência manual, sem calcular a base.
 - Linha "Taxa Adm" (27/11/2026): além de "Taxa ADM./Aluguel", o NIDO às vezes escreve só "Taxa Adm" (15210, 13735);
   é a mesma taxa ADM (o NIDO soma no "Total Taxa Adm"). "Taxa Adm" seguida de outro texto não conta.
