@@ -1,18 +1,9 @@
 // Alertas no Telegram: possível bug no app (automático) e "Avisar um problema" (manual).
 // Texto puro (sem parse_mode): o conteúdo vem do PDF ou da usuária e não é confiável.
-import type { CategoriaAlerta, PedidoAlerta } from "../shared/contrato";
+import { O_QUE, type CategoriaAlerta, type PedidoAlerta } from "../shared/contrato";
 import type { Ambiente } from "./ambiente";
 
 export class ErroAlerta extends Error {}
-
-const O_QUE: Record<CategoriaAlerta, string> = {
-  extrato_perdido: "Extrato lido que não ficou na soma nem em nenhum quadro de fora da soma",
-  extrato_repetido: "Extrato contado em mais de um lugar",
-  soma_nido: "Total do lote no NIDO diferente da soma do app, sem nada que explique",
-  leitura: "PDF recusado: a contagem de extratos não bateu com a leitura",
-  inesperado: "O app deu erro ao ler um PDF",
-  erro_tela: "Erro inesperado na tela do app",
-};
 
 const MOTIVO: Record<CategoriaAlerta, string> = {
   extrato_perdido: "Bug na conferência: algum caminho do código descarta o extrato sem avisar, e ele não seria pago. Peça o PDF para reproduzir.",
