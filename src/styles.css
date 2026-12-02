@@ -166,13 +166,31 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 .campo input:focus, .campo textarea:focus { background: var(--creme); border-color: var(--vinho); }
 .campo input:focus-visible, .campo textarea:focus-visible { outline: 3px solid var(--vinho); outline-offset: 1px; }
 .campo textarea {
-  font: inherit; font-weight: 400; padding: 0.6rem 0.75rem; border: 1px solid var(--vinho);
-  border-radius: var(--raio); background: var(--bege); color: var(--vinho); resize: vertical;
+  font: inherit; font-weight: 400; padding: 0.6rem 0.8rem; border: 1px solid rgb(138 28 23 / 0.55);
+  border-radius: var(--raio); background: var(--bege); color: var(--vinho); resize: vertical; min-height: 7.5rem;
+  transition: border-color var(--suave), background-color var(--suave);
 }
-.janela { border: 1px solid var(--linha); border-radius: calc(var(--raio) + 4px); padding: 1.75rem; width: min(32rem, 92vw); color: var(--vinho); background: var(--creme); box-shadow: 0 24px 60px -20px rgb(60 10 8 / 0.5); }
+.campo--curto input { width: min(100%, 12rem); }
+/* "Avisar um problema" no topo: botão cheio, não só texto. */
+.botao--avisar { white-space: nowrap; }
+.janela {
+  border: 1px solid var(--linha); border-radius: calc(var(--raio) + 6px); padding: 2rem 2rem 1.75rem; width: min(34rem, calc(100vw - 2rem));
+  color: var(--vinho); background: var(--creme); box-shadow: 0 24px 60px -20px rgb(60 10 8 / 0.5);
+}
 .janela::backdrop { background: rgb(40 8 6 / 0.45); backdrop-filter: blur(2px); }
-.janela h2 { margin-top: 0; }
-.janela__form { display: flex; flex-direction: column; gap: 0.75rem; }
+.janela h2 { margin: 0; font-family: var(--serifa); font-weight: 600; font-size: 1.65rem; line-height: 1.15; letter-spacing: -0.01em; }
+.janela__form { display: flex; flex-direction: column; gap: 1rem; }
+.janela__nota { margin: -0.25rem 0 0.25rem; padding: 0.7rem 0.9rem; font-size: 0.9rem; line-height: 1.45; background: var(--tinta); border: 1px solid var(--linha); border-radius: var(--raio); }
+.janela__texto { margin: 0; font-size: 1.05rem; }
+.janela .acoes.janela__acoes { justify-content: flex-end; margin: 0.5rem 0 0; gap: 0.75rem; }
+/* Única animação da janela: entra subindo e aparecendo (sem animação para quem pediu menos movimento). */
+@media (prefers-reduced-motion: no-preference) {
+  .janela[open] { animation: janela-entra 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .janela[open]::backdrop { animation: fundo-entra 220ms ease-out; }
+}
+@keyframes janela-entra { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@keyframes fundo-entra { from { opacity: 0; } }
+@media (max-width: 760px) { .janela { padding: 1.5rem 1.25rem 1.25rem; } .janela h2 { font-size: 1.4rem; } }
 .login__nota { font-size: 0.9rem; margin: 0; text-align: center; }
 
 .resultado { display: flex; flex-direction: column; gap: 1.25rem; }
