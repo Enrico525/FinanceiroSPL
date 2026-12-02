@@ -20,7 +20,8 @@ const quando = () => new Date().toLocaleString("pt-BR", { timeZone: "America/Sao
 /** Uma mensagem por pedido: no automático, os itens agrupados por categoria, com o provável motivo uma vez. */
 export function montarMensagem(pedido: PedidoAlerta, usuario: string, agora = quando()): string {
   if (pedido.tipo === "manual")
-    return [`📝 Problema avisado por ${usuario} · ${agora}`, ...(pedido.contrato ? [`Contrato: ${pedido.contrato}`] : []), "", pedido.texto].join("\n");
+    return [`📝 Problema avisado por ${usuario} · ${agora}`, ...(pedido.contrato ? [`Contrato: ${pedido.contrato}`] : []), "", pedido.texto,
+      ...(pedido.copia ? ["", "📎 Cópia dos dados lidos do contrato no arquivo a seguir (sem nome, CPF nem conta; com valores)."] : [])].join("\n");
   const partes = [`⚠️ Possível erro no app · ${usuario} · ${agora}`];
   for (const categoria of [...new Set(pedido.itens.map((i) => i.categoria))]) {
     partes.push("", `${O_QUE[categoria]}:`);
@@ -44,4 +45,13 @@ export async function enviarAlerta(env: Ambiente, pedido: PedidoAlerta, usuario:
     throw new ErroAlerta();
   });
   if (!r.ok) throw new ErroAlerta();
+  if (pedido.tipo !== "manual" || !pedido.copia) return;
+  // Cópia sem dados pessoais (src/copia.ts) como arquivo JSON, para o responsável reproduzir o erro.
+  const form = new FormData();
+  form.append("chat_id", env.TELEGRAM_CHAT_ID);
+  form.append("document", new Blob([JSON.stringify(pedido.copia, null, 2)], { type: "application/json" }), `contrato-${pedido.copia.contrato.replace(/[^0-9A-Za-z]/g, "")}.json`);
+  const d = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendDocument`, { method: "POST", body: form }).catch(() => {
+    throw new ErroAlerta();
+  });
+  if (!d.ok) throw new ErroAlerta();
 }

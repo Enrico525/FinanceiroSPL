@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
 import { enviarAlerta } from "../api";
+import type { CopiaContrato } from "../../shared/contrato";
 
 /** "Avisar um problema": a pessoa descreve o que viu de errado e a mensagem vai para o Telegram do responsável. */
-export function AvisarProblema() {
+/** `copiar`: cópia sem dados pessoais do contrato na conferência em tela (null se ele não está nela). */
+export function AvisarProblema({ copiar }: { copiar: (contrato: string) => CopiaContrato | null }) {
   const janela = useRef<HTMLDialogElement>(null);
   const [contrato, setContrato] = useState("");
   const [texto, setTexto] = useState("");
@@ -12,11 +14,12 @@ export function AvisarProblema() {
     setEstado({});
     janela.current?.showModal();
   };
+  const copia = contrato.trim() ? copiar(contrato.trim()) : null;
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
     setEstado({ enviando: true });
     try {
-      await enviarAlerta({ tipo: "manual", contrato: contrato.trim(), texto });
+      await enviarAlerta({ tipo: "manual", contrato: contrato.trim(), texto, ...(copia && { copia }) });
       setContrato("");
       setTexto("");
       setEstado({ enviado: true });
@@ -56,6 +59,12 @@ export function AvisarProblema() {
               O que está errado
               <textarea value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={1000} rows={5} required placeholder="Ex.: o 14481 deveria ser pago pelo Itaú" />
             </label>
+            {copia && (
+              <p className="janela__nota">
+                Vai junto uma cópia dos dados lidos do contrato {copia.contrato} ({copia.recibos.length} recibo(s),{" "}
+                {copia.extratos.length} extrato(s)): lançamentos e valores, sem nome, CPF/CNPJ, conta nem endereço.
+              </p>
+            )}
             {estado.erro && (
               <p className="erro" role="alert">
                 {estado.erro}
