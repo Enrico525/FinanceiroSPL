@@ -301,6 +301,13 @@ strong.represado__valor { font-size: 1.05rem; }
 .pagamentos__tabela td > * { display: block; }
 .pagamentos__tabela tr { break-inside: avoid; }
 .pagamentos__tabela .selo { display: inline-block; margin-top: 0.15rem; }
+/* Conta trocada à mão: quadro vinho (tela e impressão), com o botão de voltar à conta do extrato. */
+.troca {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; margin-top: 0.4rem; padding: 0.45rem 0.65rem;
+  background: var(--vinho); color: var(--creme); border-radius: 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.troca .botao--texto, .troca .botao--texto:hover:not(:disabled) { color: var(--creme); }
+.troca :focus-visible { outline-color: var(--creme); }
 .pagamentos__valor { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pagamentos__valor .botao { display: inline; margin-top: 0.15rem; }
 .pagamentos__parte td:first-child { border-left: 4px solid var(--vinho); }
