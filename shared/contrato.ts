@@ -236,6 +236,8 @@ export type CodigoErro =
   | "falha_banco"
   | "usuaria_recusada"
   | "captcha_invalido"
+  | "codigo_invalido"
+  | "falha_email"
   | "conferencia_mudou"
   | "falha_alerta"
   | "nao_autenticado"

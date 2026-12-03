@@ -47,3 +47,29 @@ export const cookieSessao = (valor: string, maxAge = DURACAO_SESSAO_S) =>
   `${COOKIE_SESSAO}=${valor}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`;
 
 export const apagarSessao = () => cookieSessao("", 0);
+
+// Login em dois passos: depois da senha certa, um cookie curto guarda quem está esperando o código do e-mail.
+export const COOKIE_CODIGO = "__Host-codigo";
+export const DURACAO_CODIGO_S = 10 * 60;
+
+export const criarPendente = (id: string, email: string, env: AmbienteSessao) =>
+  new SignJWT({ usuario: id, email })
+    .setProtectedHeader({ alg: "HS256" })
+    .setAudience("codigo")
+    .setIssuedAt()
+    .setExpirationTime(`${DURACAO_CODIGO_S}s`)
+    .sign(chave(env));
+
+export async function lerPendente(request: Request, env: AmbienteSessao): Promise<{ id: string; email: string } | null> {
+  const token = lerCookie(request, COOKIE_CODIGO);
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, chave(env), { audience: "codigo", algorithms: ["HS256"] });
+    return typeof payload.usuario === "string" && typeof payload.email === "string" ? { id: payload.usuario, email: payload.email } : null;
+  } catch {
+    return null;
+  }
+}
+
+export const cookieCodigo = (valor: string, maxAge = DURACAO_CODIGO_S) =>
+  `${COOKIE_CODIGO}=${valor}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`;

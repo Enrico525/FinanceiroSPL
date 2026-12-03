@@ -1,5 +1,5 @@
 import type { Ambiente } from "./ambiente";
-import { cookieSessao, criarSessao } from "./sessao";
+import { cookieCodigo, cookieSessao, criarPendente, criarSessao, lerPendente } from "./sessao";
 import { erro, json } from "./resposta";
 
 type AmbienteSupabase = Pick<Ambiente, "SUPABASE_URL" | "SUPABASE_KEY">;
@@ -51,7 +51,44 @@ export async function entrar(request: Request, env: Ambiente): Promise<Response>
   const { user } = (await r.json()) as { user?: { id?: unknown; email?: unknown } };
   if (typeof user?.id !== "string") return erro("falha_banco");
 
+  const emailDela = typeof user.email === "string" ? user.email : email;
+
+  // Segundo passo (CODIGO_EMAIL = "ligado"): o Supabase manda um código para o e-mail cadastrado e a sessão só sai com ele.
+  if (env.CODIGO_EMAIL === "ligado") {
+    const envio = await supabaseAuth(env, "otp", { method: "POST", body: JSON.stringify({ email: emailDela, create_user: false }) });
+    if (envio.status === 429) return erro("limite_requisicoes");
+    if (!envio.ok) return erro("falha_email");
+    return json({ codigo: true }, 200, { "Set-Cookie": cookieCodigo(await criarPendente(user.id, emailDela, env)) });
+  }
+
   // A sessão do Supabase é descartada: o app usa o próprio cookie, com o id da usuária.
   const token = await criarSessao(user.id, env);
-  return json({ usuario: typeof user.email === "string" ? user.email : email }, 200, { "Set-Cookie": cookieSessao(token) });
+  return json({ usuario: emailDela }, 200, { "Set-Cookie": cookieSessao(token) });
+}
+
+/** POST /auth/codigo { codigo } → confere no Supabase o código enviado por e-mail e cria a sessão. */
+export async function confirmarCodigo(request: Request, env: Ambiente): Promise<Response> {
+  const pendente = await lerPendente(request, env);
+  if (!pendente) return erro("codigo_invalido");
+  let corpo: { codigo?: unknown };
+  try {
+    corpo = await request.json();
+  } catch {
+    return erro("requisicao_invalida");
+  }
+  const codigo = String(corpo?.codigo ?? "").replace(/\s/g, "");
+  if (!/^\d{6,10}$/.test(codigo)) return erro("codigo_invalido");
+  // Poucas tentativas por pessoa: o código tem só 6 dígitos.
+  if (!(await env.LIMITADOR.limit({ key: `codigo:${pendente.email}` })).success) return erro("limite_requisicoes");
+
+  const r = await supabaseAuth(env, "verify", { method: "POST", body: JSON.stringify({ type: "email", email: pendente.email, token: codigo }) });
+  if (r.status === 429) return erro("limite_requisicoes");
+  if (r.status >= 400 && r.status < 500) return erro("codigo_invalido");
+  if (!r.ok) return erro("falha_banco");
+  const { user } = (await r.json()) as { user?: { id?: unknown } };
+  if (user?.id !== pendente.id) return erro("codigo_invalido");
+
+  const resposta = json({ usuario: pendente.email }, 200, { "Set-Cookie": cookieSessao(await criarSessao(pendente.id, env)) });
+  resposta.headers.append("Set-Cookie", cookieCodigo("", 0));
+  return resposta;
 }

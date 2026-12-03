@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { entrar, ErroApi } from "../api";
+import { confirmarCodigo, entrar, ErroApi } from "../api";
 
 // Captcha do login (Cloudflare Turnstile). A chave do site é pública; a secreta fica no Worker (TURNSTILE_SECRET).
 // Local: chave de teste da Cloudflare, que sempre passa.
 const CHAVE_SITE = ["localhost", "127.0.0.1"].includes(location.hostname) ? "1x00000000000000000000AA" : "0x4AAAAAAGeq9j5jhElfbNno";
-type Turnstile = { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id: string) => void };
+type Turnstile = {
+  render: (el: HTMLElement, o: Record<string, unknown>) => string;
+  reset: (id: string) => void;
+};
 declare global {
   interface Window {
     turnstile?: Turnstile;
@@ -27,6 +30,8 @@ export function Login({ aoEntrar }: { aoEntrar: (usuario: string) => void }) {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [captcha, setCaptcha] = useState("");
+  // Segundo passo: a senha passou e o código foi mandado para o e-mail.
+  const [esperaCodigo, setEsperaCodigo] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   const widget = useRef<string | null>(null);
 
@@ -62,10 +67,13 @@ export function Login({ aoEntrar }: { aoEntrar: (usuario: string) => void }) {
     setEnviando(true);
     setErro(null);
     try {
-      const { usuario } = await entrar(String(dados.get("email")), String(dados.get("senha")), captcha);
-      aoEntrar(usuario);
+      if (esperaCodigo) return aoEntrar((await confirmarCodigo(String(dados.get("codigo")))).usuario);
+      const r = await entrar(String(dados.get("email")), String(dados.get("senha")), captcha);
+      if ("usuario" in r) return aoEntrar(r.usuario);
+      setEsperaCodigo(true);
+      setEnviando(false);
     } catch (err) {
-      novoCaptcha();
+      if (!esperaCodigo) novoCaptcha();
       setErro(err instanceof ErroApi ? err.message : "Não foi possível entrar. Tente novamente.");
       setEnviando(false);
     }
@@ -82,23 +90,36 @@ export function Login({ aoEntrar }: { aoEntrar: (usuario: string) => void }) {
         <h1>Conferência Financeira</h1>
         <p className="subtitulo">Acesso restrito a colaboradores autorizados.</p>
 
-        <label className="campo">
-          E-mail
-          <input name="email" type="email" autoComplete="username" required maxLength={200} disabled={enviando} />
-        </label>
-        <label className="campo">
-          Senha
-          <input
-            name="senha"
-            type="password"
-            autoComplete="current-password"
-            required
-            maxLength={200}
-            disabled={enviando}
-          />
-        </label>
-
-        <div ref={caixa} className="login__captcha" />
+        {esperaCodigo ? (
+          <>
+            <p>Mandamos um código para o seu e-mail. Digite-o abaixo (vale por poucos minutos; veja também o spam).</p>
+            <label className="campo">
+              Código do e-mail
+              <input
+                name="codigo"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+                pattern="[0-9 ]{6,12}"
+                maxLength={12}
+                disabled={enviando}
+                autoFocus
+              />
+            </label>
+          </>
+        ) : (
+          <>
+            <label className="campo">
+              E-mail
+              <input name="email" type="email" autoComplete="username" required maxLength={200} disabled={enviando} />
+            </label>
+            <label className="campo">
+              Senha
+              <input name="senha" type="password" autoComplete="current-password" required maxLength={200} disabled={enviando} />
+            </label>
+          </>
+        )}
+        <div ref={caixa} className="login__captcha" hidden={esperaCodigo} />
 
         {erro && (
           <p className="erro" role="alert">
@@ -106,10 +127,24 @@ export function Login({ aoEntrar }: { aoEntrar: (usuario: string) => void }) {
           </p>
         )}
 
-        <button type="submit" className="botao login__botao" disabled={enviando || !captcha}>
-          {enviando ? "Entrando…" : captcha ? "Entrar" : "Aguardando verificação…"}
+        <button type="submit" className="botao login__botao" disabled={enviando || (!esperaCodigo && !captcha)}>
+          {enviando ? "Entrando…" : esperaCodigo || captcha ? "Entrar" : "Aguardando verificação…"}
         </button>
-        <p className="login__nota">Esqueceu a senha? Peça uma nova ao administrador.</p>
+        {esperaCodigo ? (
+          <button
+            type="button"
+            className="botao botao--texto"
+            onClick={() => {
+              setEsperaCodigo(false);
+              setErro(null);
+              novoCaptcha();
+            }}
+          >
+            Voltar e mandar outro código
+          </button>
+        ) : (
+          <p className="login__nota">Esqueceu a senha? Peça uma nova ao administrador.</p>
+        )}
       </form>
     </main>
   );

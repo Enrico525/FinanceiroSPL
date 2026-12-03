@@ -10,6 +10,8 @@ const MENSAGENS: Record<CodigoErro, string> = {
   falha_ia: "O serviço de análise está indisponível no momento. Tente novamente mais tarde.",
   resposta_invalida: "A análise retornou um resultado inválido. Repita o procedimento.",
   falha_banco: "Não foi possível acessar o banco de dados. Tente novamente.",
+  codigo_invalido: "Código errado ou vencido. Confira o e-mail ou entre de novo para receber outro.",
+  falha_email: "Não foi possível mandar o código para o seu e-mail. Tente de novo em alguns minutos.",
   captcha_invalido: "A verificação de segurança (captcha) não passou. Espere o ✓ aparecer e tente de novo.",
   usuaria_recusada: "O Supabase recusou: e-mail já cadastrado ou senha fraca demais.",
   conferencia_mudou: "A outra pessoa mudou a conferência ao mesmo tempo. A tela foi atualizada: repita o último clique.",
@@ -44,7 +46,11 @@ async function chamar<T>(caminho: string, init?: RequestInit): Promise<T> {
 export const buscarUsuario = () => chamar<{ usuario: string; desenvolvimento: boolean; admin?: boolean }>("/api/eu");
 
 export const entrar = (email: string, senha: string, captcha: string) =>
-  chamar<{ usuario: string }>("/auth/entrar", { method: "POST", headers: DO_APP, body: JSON.stringify({ email, senha, captcha }) });
+  chamar<{ usuario: string } | { codigo: true }>("/auth/entrar", { method: "POST", headers: DO_APP, body: JSON.stringify({ email, senha, captcha }) });
+
+/** Segundo passo do login: o código que chegou no e-mail. */
+export const confirmarCodigo = (codigo: string) =>
+  chamar<{ usuario: string }>("/auth/codigo", { method: "POST", headers: DO_APP, body: JSON.stringify({ codigo }) });
 
 export const sair = () => chamar<{ ok: true }>("/auth/sair", { method: "POST", headers: DO_APP, body: "{}" });
 

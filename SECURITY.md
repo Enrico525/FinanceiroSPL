@@ -18,6 +18,7 @@
 | XSS | Conteúdo de PDF/IA renderizado só como texto pelo React | `src/components/` |
 | PDF.js | Versão 6 (sem caminho de `eval`), worker servido pelo próprio app, CSP sem `unsafe-eval` | `src/pdf/extrair.ts` |
 | Prompt injection | A conferência não usa IA (regras em `src/nido/conferir.ts`). A rota OpenAI, ainda existente, mantém documentos delimitados e não confiáveis, sem tools e com JSON estrito | `worker/openai.ts` |
+| Código por e-mail no login | Com `CODIGO_EMAIL` = "ligado": senha certa só gera um cookie curto (10 min) e o envio do código pelo Supabase; a sessão sai só com o código certo, com limite de tentativas por e-mail | `worker/login.ts`, `worker/sessao.ts` |
 | Captcha no login | Cloudflare Turnstile conferido no Worker antes da senha; sem `TURNSTILE_SECRET`, login recusado | `worker/login.ts`, `src/components/Login.tsx` |
 | Área do administrador | Só o e-mail de `ADMIN_EMAIL`, conferido no Worker; demais recebem 404. Senhas nunca lidas nem registradas; o administrador não apaga a si mesmo | `worker/admin.ts`, `worker/index.ts` |
 | Logs | Só `{evento, rota, codigo}`; invocation logs desligados | `worker/index.ts`, `wrangler.jsonc` |
