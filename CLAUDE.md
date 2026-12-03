@@ -30,6 +30,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   bloqueada perde o acesso na hora; Supabase fora do ar = sem acesso. Usuárias criadas pelo administrador no painel
   (senha definida por ele, hash bcrypt do Supabase); **cadastro aberto desligado** no Supabase. Sem Google, Auth0 ou
   Cloudflare Access (o usuário não pode usar Zero Trust). Substituiu o login nome + senha gerada do Secret `USUARIOS`.
+- Captcha no login (03/12/2026): Cloudflare Turnstile (widget "Conferencia Financeira - login", modo managed, domínios
+  do workers.dev e localhost). Chave do site pública em `src/components/Login.tsx`; a secreta no Secret
+  `TURNSTILE_SECRET`. O Worker confere o token em `/auth/entrar` antes de tentar a senha; sem Secret ou sem resposta da
+  Cloudflare, ninguém entra. Local: chaves de teste da Cloudflare (sempre passam). CSP libera challenges.cloudflare.com.
 - Área do administrador (03/12/2026, substitui "sem área admin no app"): página "Administrador", aberta pela rodinha de
   configurações, só para o e-mail do Secret `ADMIN_EMAIL` (o Worker confere em toda chamada; para as outras, as rotas
   `/api/admin/*` respondem 404; sem o Secret, ninguém é administrador). Lá: listar, criar (e-mail + senha, e-mail já

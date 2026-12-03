@@ -235,6 +235,7 @@ export type PedidoSenha = z.infer<typeof PedidoSenha>;
 export type CodigoErro =
   | "falha_banco"
   | "usuaria_recusada"
+  | "captcha_invalido"
   | "conferencia_mudou"
   | "falha_alerta"
   | "nao_autenticado"

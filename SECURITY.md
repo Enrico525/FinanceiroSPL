@@ -18,6 +18,7 @@
 | XSS | Conteúdo de PDF/IA renderizado só como texto pelo React | `src/components/` |
 | PDF.js | Versão 6 (sem caminho de `eval`), worker servido pelo próprio app, CSP sem `unsafe-eval` | `src/pdf/extrair.ts` |
 | Prompt injection | A conferência não usa IA (regras em `src/nido/conferir.ts`). A rota OpenAI, ainda existente, mantém documentos delimitados e não confiáveis, sem tools e com JSON estrito | `worker/openai.ts` |
+| Captcha no login | Cloudflare Turnstile conferido no Worker antes da senha; sem `TURNSTILE_SECRET`, login recusado | `worker/login.ts`, `src/components/Login.tsx` |
 | Área do administrador | Só o e-mail de `ADMIN_EMAIL`, conferido no Worker; demais recebem 404. Senhas nunca lidas nem registradas; o administrador não apaga a si mesmo | `worker/admin.ts`, `worker/index.ts` |
 | Logs | Só `{evento, rota, codigo}`; invocation logs desligados | `worker/index.ts`, `wrangler.jsonc` |
 
@@ -27,6 +28,7 @@
 
 - [ ] Alertas: criar o bot no @BotFather e gravar `TELEGRAM_TOKEN` e `TELEGRAM_CHAT_ID` com `npx wrangler secret put` (sem eles, os alertas falham em silêncio e o "Avisar um problema" mostra erro).
 
+- [ ] `TURNSTILE_SECRET` gravado com `npx wrangler secret put` (widget em Cloudflare → Turnstile, com o domínio do app).
 - [ ] `ADMIN_EMAIL` gravado com `npx wrangler secret put` (só esse e-mail vê a área do administrador e gerencia acessos).
 - [ ] Supabase → Authentication → Users mostra só as pessoas autorizadas, e *Allow new users to sign up* está desligado.
 - [ ] Senhas entregues por canal privado; ninguém compartilha a própria senha.

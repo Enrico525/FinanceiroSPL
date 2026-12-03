@@ -46,6 +46,7 @@
   //   TELEGRAM_TOKEN  → npx wrangler secret put TELEGRAM_TOKEN   (bot dos alertas, worker/alerta.ts)
   //   TELEGRAM_CHAT_ID → npx wrangler secret put TELEGRAM_CHAT_ID
   //   ADMIN_EMAIL     → npx wrangler secret put ADMIN_EMAIL   (área do administrador, worker/admin.ts)
+  //   TURNSTILE_SECRET → npx wrangler secret put TURNSTILE_SECRET   (captcha do login, widget no painel → Turnstile)
   "vars": {
     "AMBIENTE": "producao",
     "OPENAI_MODEL": ""
