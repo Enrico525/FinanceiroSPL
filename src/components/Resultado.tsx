@@ -507,9 +507,11 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
         const linhas = pagamentos.filter((p) => p.conta === conta);
         if (!linhas.length) return null;
         // Mesmo contrato e mesma conta de destino (ex.: dois boletos do 14682): linhas juntas e uma soma em destaque.
+        // Agência: só os 4 primeiros números (o NIDO traz "2423-6" num extrato e "2423" no outro: 11973).
         const mesmaConta = new Map<string, typeof linhas>();
         for (const p of linhas) {
-          const k = p.r.banco && p.r.pagamento.conta ? `${p.c.contrato}|${nomeSimples(p.r.banco)}|${p.r.pagamento.agencia}|${p.r.pagamento.conta}` : p.r.id;
+          const agencia = p.r.pagamento.agencia.replace(/\D/g, "").slice(0, 4);
+          const k = p.r.banco && p.r.pagamento.conta ? `${p.c.contrato}|${nomeSimples(p.r.banco)}|${agencia}|${p.r.pagamento.conta}` : p.r.id;
           mesmaConta.set(k, [...(mesmaConta.get(k) ?? []), p]);
         }
         return (
