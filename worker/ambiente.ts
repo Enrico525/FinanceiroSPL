@@ -18,6 +18,8 @@ export interface Ambiente {
   ADMIN_EMAIL?: string;
   /** Secret: chave secreta do widget Turnstile (captcha do login). Sem ela, ninguém entra. */
   TURNSTILE_SECRET?: string;
+  /** "ligado" = login pede o código enviado ao e-mail (Supabase Auth com SMTP próprio). Outro valor ou ausente = só senha. */
+  CODIGO_EMAIL?: string;
   DEV_EMAIL?: string;
   LIMITADOR: RateLimit;
   /** Salvamentos da conferência compartilhada (cada clique salva). */

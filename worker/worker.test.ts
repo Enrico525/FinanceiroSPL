@@ -33,6 +33,11 @@ beforeEach(() => {
         ? Response.json({ access_token: "x", user: { id: ID, email: EMAIL } })
         : Response.json({ error_code: "invalid_credentials" }, { status: 400 });
     }
+    if (url.includes("/auth/v1/otp")) return Response.json({});
+    if (url.includes("/auth/v1/verify")) {
+      const { email, token } = JSON.parse(init.body as string);
+      return email === EMAIL && token === "123456" ? Response.json({ user: { id: ID } }) : Response.json({ error_code: "otp_expired" }, { status: 403 });
+    }
     if (url.includes("/auth/v1/admin/users/")) return usuaria ? Response.json(usuaria) : new Response("{}", { status: 404 });
     return new Response(rest.corpo, { status: rest.status });
   }) as typeof fetch;
@@ -121,6 +126,48 @@ describe("login", () => {
       expect(r.headers.get("Set-Cookie")).toBeNull();
     }
     expect(chamadas.some((c) => c.url.includes("/auth/v1/token"))).toBe(false);
+  });
+
+  describe("código por e-mail (CODIGO_EMAIL = ligado)", () => {
+    const codigo = (corpo: unknown, cookie = "") =>
+      new Request(`${URL_APP}/auth/codigo`, {
+        method: "POST",
+        headers: { Origin: URL_APP, "X-Requested-With": "plataforma-financeira", "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify(corpo),
+      });
+    const pendente = (r: Response) => r.headers.get("Set-Cookie")!.split(";")[0];
+
+    it("senha certa manda o código e não cria sessão; código certo cria a sessão e apaga o pendente", async () => {
+      const env = await ambiente({ CODIGO_EMAIL: "ligado" });
+      const r = await worker.fetch(login({ email: EMAIL, senha: SENHA }), env);
+      expect(await r.json()).toEqual({ codigo: true });
+      expect(pendente(r)).toMatch(/^__Host-codigo=/);
+      expect(JSON.parse(chamadas.find((c) => c.url.includes("/auth/v1/otp"))!.init.body as string)).toEqual({ email: EMAIL, create_user: false });
+
+      const ok = await worker.fetch(codigo({ codigo: "123 456" }, pendente(r)), env);
+      expect(ok.status).toBe(200);
+      expect(await ok.json()).toEqual({ usuario: EMAIL });
+      const cookies = ok.headers.getSetCookie();
+      expect(cookies[0]).toMatch(/^__Host-sessao=.+; HttpOnly/);
+      expect(cookies[1]).toMatch(/^__Host-codigo=; Path=\/; Max-Age=0/);
+      // A sessão nova abre a API.
+      expect((await worker.fetch(comSessao(cookies[0].split(";")[0].split("=")[1]), env)).status).toBe(200);
+    });
+
+    it("recusa código errado, sem o cookie pendente ou com o cookie de sessão no lugar", async () => {
+      const env = await ambiente({ CODIGO_EMAIL: "ligado" });
+      const c = pendente(await worker.fetch(login({ email: EMAIL, senha: SENHA }), env));
+      expect((await worker.fetch(codigo({ codigo: "000000" }, c), env)).status).toBe(401);
+      expect((await worker.fetch(codigo({ codigo: "123456" }), env)).status).toBe(401);
+      const sessao = `__Host-codigo=${await criarSessao(ID, env)}`;
+      expect((await worker.fetch(codigo({ codigo: "123456" }, sessao), env)).status).toBe(401);
+    });
+
+    it("desligado, a senha certa entra direto (sem mandar e-mail)", async () => {
+      const r = await worker.fetch(login({ email: EMAIL, senha: SENHA }), await ambiente());
+      expect(await r.json()).toEqual({ usuario: EMAIL });
+      expect(chamadas.some((c) => c.url.includes("/auth/v1/otp"))).toBe(false);
+    });
   });
 
   it("bloqueia quando o limite de tentativas estoura", async () => {

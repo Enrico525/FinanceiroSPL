@@ -13,6 +13,8 @@ const STATUS: Record<CodigoErro, number> = {
   conferencia_mudou: 409,
   usuaria_recusada: 422,
   captcha_invalido: 403,
+  codigo_invalido: 401,
+  falha_email: 502,
   falha_alerta: 502,
   interno: 500,
 };

@@ -34,6 +34,13 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   do workers.dev e localhost). Chave do site pública em `src/components/Login.tsx`; a secreta no Secret
   `TURNSTILE_SECRET`. O Worker confere o token em `/auth/entrar` antes de tentar a senha; sem Secret ou sem resposta da
   Cloudflare, ninguém entra. Local: chaves de teste da Cloudflare (sempre passam). CSP libera challenges.cloudflare.com.
+- Código por e-mail no login (03/12/2026, 2FA pedido pelo usuário, para todas): depois do captcha e da senha, o Worker
+  pede ao Supabase Auth (`auth/v1/otp`, `create_user: false`) um código para o e-mail cadastrado e devolve só um cookie
+  curto `__Host-codigo` (JWT com id + e-mail, 10 min, audience "codigo"); `/auth/codigo` confere no Supabase
+  (`auth/v1/verify`, tipo "email", limite por e-mail) e só então cria a sessão. Liga com o Secret `CODIGO_EMAIL` =
+  "ligado" (sem ele, só senha). O envio usa SMTP próprio no Supabase: caixa da Universonet (@specialimoveis.com.br,
+  server9.universonet.com.br), escolhida pelo usuário; o SMTP padrão do Supabase só manda para membros do projeto.
+  Sem app autenticador (o usuário preferiu e-mail).
 - Área do administrador (03/12/2026, substitui "sem área admin no app"): página "Administrador", aberta pela rodinha de
   configurações, só para o e-mail do Secret `ADMIN_EMAIL` (o Worker confere em toda chamada; para as outras, as rotas
   `/api/admin/*` respondem 404; sem o Secret, ninguém é administrador). Lá: listar, criar (e-mail + senha, e-mail já
@@ -212,6 +219,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Testes usam só dados fictícios. **Nunca** versionar PDFs ou textos reais (têm CPF, nomes, contas).
 
 ## Pendências (aguardando o negócio)
+
+- Código por e-mail no login (03/12/2026): pronto no app, **desligado**. Falta o usuário configurar no Supabase o SMTP
+  da caixa da Universonet e o modelo "Magic Link" com `{{ .Token }}`; depois de um e-mail de teste chegar, gravar
+  `CODIGO_EMAIL` = "ligado".
 
 - Log dos represados com uma linha só por limpeza ("limpou", 02/12/2026): está em `supabase/represados.sql`, mas o
   MCP do Supabase recusa trocar gatilho de tabela existente. Falta o usuário rodar o arquivo no SQL Editor; até lá

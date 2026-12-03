@@ -39,7 +39,7 @@ Erros da API: `{ "erro": CodigoErro }` (ver `shared/contrato.ts`). O frontend tr
 
 ## Autenticação
 
-- **Credencial:** e-mail + senha no Supabase Auth, criados pelo administrador no app ou no painel (cadastro aberto desligado), com captcha (Cloudflare Turnstile) conferido no Worker antes da senha.
+- **Credencial:** e-mail + senha no Supabase Auth, criados pelo administrador no app ou no painel (cadastro aberto desligado), com captcha (Cloudflare Turnstile) conferido no Worker antes da senha e, com `CODIGO_EMAIL` ligado, um código mandado pelo Supabase ao e-mail cadastrado (`/auth/codigo`).
 - **Autorização:** em toda requisição o Worker confere no Supabase (`admin/users/<id>`) se a usuária existe e não está bloqueada.
 - **Sessão:** JWT HS256 com o id da usuária no cookie `__Host-sessao` (HttpOnly, Secure, SameSite=Strict), assinado com o Secret `SESSION_SECRET`. Expira em 8 h.
 - **Revogação:** apagar ou bloquear a usuária no painel (imediato) ou trocar `SESSION_SECRET` (derruba todos).

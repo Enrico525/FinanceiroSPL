@@ -4,7 +4,7 @@ import { enviarAlerta, ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticar } from "./auth";
 import { apagarConferencia, ErroConflito, lerConferencia, registrarConflito, salvarConferencia } from "./conferencia";
-import { entrar } from "./login";
+import { confirmarCodigo, entrar } from "./login";
 import { analisarComOpenAI, ErroAnalise } from "./openai";
 import { apagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
 import { erro, json, requisicaoDoApp } from "./resposta";
@@ -36,6 +36,7 @@ export default {
         if (!(await env.LIMITADOR.limit({ key: `auth:${ip}` })).success) return erro("limite_requisicoes");
 
         if (url.pathname === "/auth/entrar") return await entrar(request, env);
+        if (url.pathname === "/auth/codigo") return await confirmarCodigo(request, env);
         if (url.pathname === "/auth/sair") return json({ ok: true }, 200, { "Set-Cookie": apagarSessao() });
         return json({ erro: "requisicao_invalida" }, 404);
       }
