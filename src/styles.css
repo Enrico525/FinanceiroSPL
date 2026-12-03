@@ -383,8 +383,11 @@ strong.represado__valor { font-size: 1.05rem; }
 .totais__inclui { display: block; font-weight: 400; }
 .totais__sem-banco th, .totais__sem-banco td { background: var(--manual-fundo); color: var(--manual); }
 .sem-banco { margin-top: 0.75rem; padding: 0.75rem; border: 1px solid var(--linha); border-radius: var(--raio); }
-.sem-banco--pendente { border: 1px solid var(--manual-borda); border-left: 4px solid var(--manual); background: var(--manual-fundo); }
+/* Repasses sem conta no extrato: sempre em destaque âmbar, na tela e na impressão (pedido de 03/12/2026). */
+.sem-banco--destaque { border: 2px solid var(--manual); border-left-width: 6px; background: var(--manual-fundo); padding: 0.9rem 1rem; break-inside: avoid; }
+@media print { .sem-banco--destaque, .sem-banco--destaque .sem-banco__contrato { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .sem-banco__titulo { margin: 0 0 0.5rem; }
+.sem-banco__titulo--destaque { font-size: 1.15rem; color: var(--manual); }
 .sem-banco__contrato { font-size: 1.1rem; background: var(--papel); color: var(--texto); border: 1px solid var(--linha-forte); padding: 0 0.4rem; border-radius: 4px; }
 .relatorio .sem-banco li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.35rem 0; border-top: 1px solid var(--linha); margin: 0; }
 .sem-banco__opcoes { display: flex; gap: 1rem; }
