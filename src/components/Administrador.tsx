@@ -1,0 +1,187 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { apagarUsuaria, criarUsuaria, lerConferencia, lerLogs, listarUsuarias, trocarSenha, type LinhaLog, type Usuaria } from "../api";
+
+const data = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
+
+/**
+ * Área do administrador (aberta pela rodinha de configurações; o Worker recusa as outras usuárias).
+ * Senhas não podem ser lidas: o Supabase guarda só o hash. Dá para definir na criação e trocar.
+ */
+export function Administrador({ eu }: { eu: string }) {
+  const [usuarias, setUsuarias] = useState<Usuaria[] | null>(null);
+  const [logs, setLogs] = useState<{ conferencia: LinhaLog[]; represados: LinhaLog[] } | null>(null);
+  const [aviso, setAviso] = useState("");
+  const [erro, setErro] = useState("");
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+
+  const recarregar = () => listarUsuarias().then(setUsuarias, (e: Error) => setErro(e.message));
+  useEffect(() => {
+    recarregar();
+  }, []);
+
+  /** Roda a ação, mostra o resultado e recarrega a lista. */
+  const fazer = async (acao: () => Promise<unknown>, sucesso: string) => {
+    setOcupado(true);
+    setErro("");
+    setAviso("");
+    try {
+      await acao();
+      setAviso(sucesso);
+      await recarregar();
+      return true;
+    } catch (e) {
+      setErro((e as Error).message);
+      return false;
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const criar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await fazer(() => criarUsuaria(email.trim(), senha), `Acesso criado para ${email.trim()}.`)) {
+      setEmail("");
+      setSenha("");
+    }
+  };
+
+  const novaSenha = (u: Usuaria) => {
+    const s = prompt(`Nova senha para ${u.email} (mínimo 8 caracteres):`);
+    if (s === null) return;
+    if (s.length < 8) return setErro("A senha precisa de pelo menos 8 caracteres.");
+    fazer(() => trocarSenha(u.id, s), `Senha de ${u.email} trocada.`);
+  };
+
+  const apagar = (u: Usuaria) => {
+    if (!confirm(`Apagar o acesso de ${u.email}? A pessoa sai do app na hora e isso não pode ser desfeito.`)) return;
+    fazer(() => apagarUsuaria(u.id), `Acesso de ${u.email} apagado.`);
+  };
+
+  const copiarConferencia = () =>
+    fazer(async () => {
+      const r = await lerConferencia(null);
+      if (!("conferencia" in r) || !r.conferencia) throw new Error("Não há conferência do dia guardada agora.");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(r.conferencia, null, 2)], { type: "application/json" }));
+      link.download = `conferencia-do-dia-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }, "Cópia da conferência do dia salva no computador.");
+
+  return (
+    <>
+      <h1>Administrador</h1>
+      <p className="subtitulo">Só você vê esta página. Senhas não podem ser vistas (o Supabase guarda só um código embaralhado): dá para trocar.</p>
+      {erro && <p className="erro" role="alert">{erro}</p>}
+      {aviso && <p className="caso__meta" role="status">{aviso}</p>}
+
+      <section className="admin">
+        <h2>Usuárias</h2>
+        <form className="admin__form" onSubmit={criar}>
+          <label className="campo">
+            E-mail
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
+          </label>
+          <label className="campo">
+            Senha
+            <input type="text" required minLength={8} value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="new-password" />
+          </label>
+          <button type="submit" className="botao" disabled={ocupado}>
+            Criar acesso
+          </button>
+        </form>
+        {!usuarias ? (
+          <p className="caso__meta">Carregando…</p>
+        ) : (
+          <table className="admin__tabela">
+            <thead>
+              <tr>
+                <th scope="col">E-mail</th>
+                <th scope="col">Criada em</th>
+                <th scope="col">Último acesso</th>
+                <th scope="col">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {usuarias.map((u) => (
+                <tr key={u.id}>
+                  <td>
+                    {u.email} {u.bloqueada && <span className="selo selo--manual">Bloqueada</span>}
+                  </td>
+                  <td>{data(u.criada)}</td>
+                  <td>{data(u.ultimoAcesso)}</td>
+                  <td className="admin__acoes">
+                    <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => novaSenha(u)}>
+                      Trocar senha
+                    </button>
+                    {u.email.toLowerCase() !== eu.toLowerCase() && (
+                      <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => apagar(u)}>
+                        Apagar
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="admin">
+        <h2>Conferência do dia</h2>
+        <p className="caso__meta">Salva no computador um arquivo com os dados lidos e as decisões da conferência guardada agora (tem nomes, CPF e contas: guarde com cuidado).</p>
+        <button type="button" className="botao botao--secundario" disabled={ocupado} onClick={copiarConferencia}>
+          Baixar cópia da conferência do dia
+        </button>
+      </section>
+
+      <section className="admin">
+        <h2>Logs (últimos 30 dias)</h2>
+        {!logs ? (
+          <button type="button" className="botao botao--secundario" onClick={() => lerLogs().then(setLogs, (e: Error) => setErro(e.message))}>
+            Ver logs
+          </button>
+        ) : (
+          <>
+            <TabelaLog titulo="Conferência do dia" linhas={logs.conferencia} />
+            <TabelaLog titulo="Represados" linhas={logs.represados} />
+          </>
+        )}
+      </section>
+    </>
+  );
+}
+
+function TabelaLog({ titulo, linhas }: { titulo: string; linhas: LinhaLog[] }) {
+  return (
+    <details className="admin__log" open>
+      <summary>
+        {titulo} · {linhas.length} registro(s)
+      </summary>
+      <table className="admin__tabela">
+        <thead>
+          <tr>
+            <th scope="col">Quando</th>
+            <th scope="col">Ação</th>
+            <th scope="col">Contrato</th>
+            <th scope="col">Extrato</th>
+            <th scope="col">Quem</th>
+          </tr>
+        </thead>
+        <tbody>
+          {linhas.map((l, i) => (
+            <tr key={i}>
+              <td>{data(l.quando)}</td>
+              <td>{[l.acao, l.tipo].filter(Boolean).join(" · ")}</td>
+              <td>{l.contrato}</td>
+              <td>{l.extrato}</td>
+              <td>{l.feito_por || l.guardado_por}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}

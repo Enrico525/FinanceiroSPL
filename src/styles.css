@@ -434,3 +434,15 @@ strong.represado__valor { font-size: 1.05rem; }
 .config__painel legend { font-weight: 700; margin-bottom: 0.4rem; }
 .config__painel label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
 .config__nota { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--suave-texto); }
+/* Área do administrador (Administrador.tsx). */
+.config__admin { margin-top: 0.75rem; width: 100%; }
+.admin { margin: 1.25rem 0; }
+.admin h2 { font-size: 1.1rem; }
+.admin__form { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin-bottom: 1rem; }
+.admin__form .campo { width: auto; flex: 1 1 14rem; }
+.admin__tabela { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.admin__tabela th, .admin__tabela td { text-align: left; padding: 0.4rem 0.5rem; border-top: 1px solid var(--linha); }
+.admin__tabela thead th { font-size: 0.82rem; color: var(--suave-texto); border-top: none; }
+.admin__acoes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.admin__log { margin-top: 0.75rem; }
+.admin__log summary { cursor: pointer; font-weight: 700; }

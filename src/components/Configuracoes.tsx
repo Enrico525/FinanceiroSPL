@@ -7,8 +7,8 @@ const OPCOES: { valor: Tema; nome: string }[] = [
   { valor: "escuro", nome: "Escuro" },
 ];
 
-/** Botão redondo no topo com o tema claro/escuro. A escolha vale só até recarregar: o app não guarda nada no navegador. */
-export function Configuracoes() {
+/** Botão redondo no topo com o tema claro/escuro (e, para o administrador, o acesso à área dele). A escolha vale só até recarregar: o app não guarda nada no navegador. */
+export function Configuracoes({ aoAbrirAdmin }: { aoAbrirAdmin?: () => void }) {
   const [tema, setTema] = useState<Tema>("auto");
   useEffect(() => {
     const sistema = window.matchMedia("(prefers-color-scheme: dark)");
@@ -37,6 +37,18 @@ export function Configuracoes() {
           ))}
         </fieldset>
         <p className="config__nota">A impressão sai sempre no tema claro.</p>
+        {aoAbrirAdmin && (
+          <button
+            type="button"
+            className="botao botao--secundario botao--pequeno config__admin"
+            onClick={(e) => {
+              e.currentTarget.closest("details")?.removeAttribute("open");
+              aoAbrirAdmin();
+            }}
+          >
+            Administrador
+          </button>
+        )}
       </div>
     </details>
   );

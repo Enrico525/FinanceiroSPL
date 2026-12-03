@@ -113,7 +113,10 @@ O servidor (Worker) cuida do login, da conferência do dia, dos represados e dos
 
 ## Gerenciar acessos
 
-Pelo painel do Supabase (projeto dos represados), em **Authentication → Users**. Vale na hora, sem publicar o app.
+Pelo app: rodinha de configurações → **Administrador** (só aparece para o e-mail do Secret `ADMIN_EMAIL`). Lá dá para
+criar acesso (e-mail + senha), trocar senha e apagar; senhas não podem ser vistas, só trocadas. A mesma página mostra os
+logs e baixa uma cópia da conferência do dia. Ou pelo painel do Supabase (projeto dos represados), em
+**Authentication → Users**. Vale na hora, sem publicar o app.
 
 | Situação | Onde |
 |---|---|

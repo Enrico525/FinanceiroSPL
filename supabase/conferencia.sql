@@ -28,8 +28,8 @@ create table if not exists public.conferencia_log (
 );
 alter table public.conferencia_log enable row level security;
 revoke all on public.conferencia_log from anon, authenticated, service_role;
--- O Worker só acrescenta: não lê nem apaga o log.
-grant insert on public.conferencia_log to service_role;
+-- O Worker acrescenta e lê (área do administrador, 03/12/2026); não apaga o log.
+grant select, insert on public.conferencia_log to service_role;
 grant usage on sequence public.conferencia_log_id_seq to service_role;
 
 create or replace function public.conferencia_log_limpar() returns trigger
