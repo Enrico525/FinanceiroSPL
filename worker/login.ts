@@ -11,9 +11,24 @@ export const supabaseAuth = (env: AmbienteSupabase, caminho: string, init: Reque
     headers: { apikey: env.SUPABASE_KEY, "Content-Type": "application/json", ...init.headers },
   });
 
-/** POST /auth/entrar { email, senha } → confere no Supabase Auth e cria a sessão. Mensagem igual para e-mail ou senha errados. */
+/** Captcha do login (Cloudflare Turnstile). Sem Secret ou sem resposta da Cloudflare = recusado. */
+async function captchaValido(env: Ambiente, token: string, ip: string | null): Promise<boolean> {
+  if (!env.TURNSTILE_SECRET || !token) return false;
+  try {
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secret: env.TURNSTILE_SECRET, response: token, ...(ip && { remoteip: ip }) }),
+    });
+    return r.ok && ((await r.json()) as { success?: unknown }).success === true;
+  } catch {
+    return false;
+  }
+}
+
+/** POST /auth/entrar { email, senha, captcha } → confere o captcha e, no Supabase Auth, a senha; cria a sessão. Mensagem igual para e-mail ou senha errados. */
 export async function entrar(request: Request, env: Ambiente): Promise<Response> {
-  let corpo: { email?: unknown; senha?: unknown };
+  let corpo: { email?: unknown; senha?: unknown; captcha?: unknown };
   try {
     corpo = await request.json();
   } catch {
@@ -25,6 +40,7 @@ export async function entrar(request: Request, env: Ambiente): Promise<Response>
 
   // Limite também por e-mail: impede tentar muitas senhas contra a mesma pessoa a partir de vários IPs.
   if (!(await env.LIMITADOR.limit({ key: `login:${email}` })).success) return erro("limite_requisicoes");
+  if (!(await captchaValido(env, String(corpo?.captcha ?? "").slice(0, 2048), request.headers.get("CF-Connecting-IP")))) return erro("captcha_invalido");
   if (!env.SUPABASE_URL || !env.SUPABASE_KEY) return erro("falha_banco");
 
   const r = await supabaseAuth(env, "token?grant_type=password", { method: "POST", body: JSON.stringify({ email, password: senha }) });

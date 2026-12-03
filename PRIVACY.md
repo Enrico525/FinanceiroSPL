@@ -33,6 +33,7 @@ Logs técnicos contêm apenas categoria de erro e rota, sem conteúdo.
 ## Fornecedores
 
 - **Supabase**: guarda os represados, a conferência do dia e as contas de login (projeto Supabase separado). Acesso só pelo Worker, com chave secreta; RLS ligado sem políticas. ⚖️ contrato/DPA com o Supabase.
+- **Cloudflare Turnstile** (captcha do login): a página de login carrega o script da Cloudflare, que avalia o navegador (sem cookies de rastreamento, segundo a Cloudflare). Não recebe e-mail nem senha.
 
 - **Telegram**: recebe os alertas (bot do responsável). Conversa com bot não tem criptografia de ponta a ponta: o Telegram consegue ler. O texto livre do "Avisar um problema" pede para não escrever nome, CPF, conta nem valor, mas quem decide é a pessoa. ⚖️
 

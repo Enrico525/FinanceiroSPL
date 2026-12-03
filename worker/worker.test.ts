@@ -26,6 +26,7 @@ beforeEach(() => {
   rest = { status: 200, corpo: "[]" };
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
     chamadas.push({ url, init });
+    if (url.includes("challenges.cloudflare.com")) return Response.json({ success: JSON.parse(init.body as string).response === "ok" });
     if (url.includes("/auth/v1/token")) {
       const { email, password } = JSON.parse(init.body as string);
       return email === EMAIL && password === SENHA
@@ -47,6 +48,7 @@ async function ambiente(extra: Partial<Ambiente> = {}): Promise<Ambiente> {
     OPENAI_API_KEY: "",
     SUPABASE_URL: "https://banco.exemplo.supabase.co",
     SUPABASE_KEY: "sb_secret_teste",
+    TURNSTILE_SECRET: "turnstile_teste",
     LIMITADOR: { limit: async () => ({ success: true }) } as unknown as RateLimit,
     LIMITADOR_CONFERENCIA: { limit: async () => ({ success: true }) } as unknown as RateLimit,
     ...extra,
@@ -64,7 +66,7 @@ const login = (corpo: unknown, headers: Record<string, string> = {}) =>
       "Content-Type": "application/json",
       ...headers,
     },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify({ captcha: "ok", ...(corpo as object) }),
   });
 
 describe("normalizarNome", () => {
@@ -78,8 +80,9 @@ describe("login", () => {
     expect(await r.json()).toEqual({ usuario: EMAIL });
     expect(r.headers.get("Set-Cookie")).toMatch(/^__Host-sessao=.+; HttpOnly; Secure; SameSite=Strict$/);
     expect(r.headers.get("Cache-Control")).toBe("no-store");
-    expect(chamadas[0].url).toBe("https://banco.exemplo.supabase.co/auth/v1/token?grant_type=password");
-    const headers = chamadas[0].init.headers as Record<string, string>;
+    expect(JSON.parse(chamadas[0].init.body as string)).toMatchObject({ secret: "turnstile_teste", response: "ok" });
+    expect(chamadas[1].url).toBe("https://banco.exemplo.supabase.co/auth/v1/token?grant_type=password");
+    const headers = chamadas[1].init.headers as Record<string, string>;
     expect(headers.apikey).toBe("sb_secret_teste");
     expect(headers.Authorization).toBeUndefined();
   });
@@ -95,7 +98,8 @@ describe("login", () => {
   });
 
   it("Supabase fora do ar não cria sessão", async () => {
-    globalThis.fetch = (async () => new Response("x", { status: 500 })) as typeof fetch;
+    globalThis.fetch = (async (url: string) =>
+      url.includes("challenges.cloudflare.com") ? Response.json({ success: true }) : new Response("x", { status: 500 })) as typeof fetch;
     const r = await worker.fetch(login({ email: EMAIL, senha: SENHA }), await ambiente());
     expect(r.status).toBe(502);
     expect(r.headers.get("Set-Cookie")).toBeNull();
@@ -108,6 +112,15 @@ describe("login", () => {
     expect((await worker.fetch(login(certo, { "X-Requested-With": "" }), env)).status).toBe(400);
     expect((await worker.fetch(new Request(`${URL_APP}/auth/entrar`), env)).status).toBe(400);
     expect(chamadas).toHaveLength(0);
+  });
+
+  it("recusa sem captcha, com captcha errado ou sem o Secret, antes de tentar a senha", async () => {
+    for (const [corpo, extra] of [[{ captcha: "" }, {}], [{ captcha: "errado" }, {}], [{}, { TURNSTILE_SECRET: undefined }]] as const) {
+      const r = await worker.fetch(login({ email: EMAIL, senha: SENHA, ...corpo }), await ambiente(extra));
+      expect(r.status).toBe(403);
+      expect(r.headers.get("Set-Cookie")).toBeNull();
+    }
+    expect(chamadas.some((c) => c.url.includes("/auth/v1/token"))).toBe(false);
   });
 
   it("bloqueia quando o limite de tentativas estoura", async () => {

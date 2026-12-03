@@ -16,6 +16,8 @@ export interface Ambiente {
   TELEGRAM_CHAT_ID?: string;
   /** Secret: e-mail do administrador (área de usuárias e logs, worker/admin.ts). Sem ele, ninguém é administrador. */
   ADMIN_EMAIL?: string;
+  /** Secret: chave secreta do widget Turnstile (captcha do login). Sem ela, ninguém entra. */
+  TURNSTILE_SECRET?: string;
   DEV_EMAIL?: string;
   LIMITADOR: RateLimit;
   /** Salvamentos da conferência compartilhada (cada clique salva). */

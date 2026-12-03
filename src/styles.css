@@ -446,3 +446,4 @@ strong.represado__valor { font-size: 1.05rem; }
 .admin__acoes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .admin__log { margin-top: 0.75rem; }
 .admin__log summary { cursor: pointer; font-weight: 700; }
+.login__captcha { min-height: 65px; margin: 0.25rem 0; }
