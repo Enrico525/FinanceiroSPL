@@ -30,7 +30,14 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   bloqueada perde o acesso na hora; Supabase fora do ar = sem acesso. Usuárias criadas pelo administrador no painel
   (senha definida por ele, hash bcrypt do Supabase); **cadastro aberto desligado** no Supabase. Sem Google, Auth0 ou
   Cloudflare Access (o usuário não pode usar Zero Trust). Substituiu o login nome + senha gerada do Secret `USUARIOS`.
-- Sem área admin no app: acessos gerenciados no painel do Supabase (Authentication → Users, vale na hora). Sem “esqueci a senha” automático; sem 2FA (pode ser acrescentado com TOTP).
+- Área do administrador (03/12/2026, substitui "sem área admin no app"): página "Administrador", aberta pela rodinha de
+  configurações, só para o e-mail do Secret `ADMIN_EMAIL` (o Worker confere em toda chamada; para as outras, as rotas
+  `/api/admin/*` respondem 404; sem o Secret, ninguém é administrador). Lá: listar, criar (e-mail + senha, e-mail já
+  confirmado), trocar senha e apagar usuárias (`worker/admin.ts`, API admin do Supabase Auth); o administrador não apaga
+  a si mesmo. **Senhas não podem ser vistas** (o Supabase guarda só o hash), só definidas ou trocadas. Também: ver os
+  dois logs (`conferencia_log` e `represados_log`; `service_role` passou a ter `select` neles) e baixar um JSON com a
+  conferência do dia guardada (dados lidos + decisões, com nomes/CPF/contas; só vai para o computador dele). O painel do
+  Supabase continua valendo. Sem “esqueci a senha” automático; sem 2FA (pode ser acrescentado com TOTP).
 - Assets estáticos são públicos (não contêm dados); só a API exige login.
 - Contrato frontend↔Worker em `shared/contrato.ts` (zod). O mesmo schema vira o JSON Schema enviado à OpenAI.
 - Conferência de referências: todo `trecho_literal` citado pela IA é procurado na página indicada (`src/conferencia.ts`).
@@ -148,7 +155,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   02/12/2026, uma linha só por limpeza ("limpou": contratos e extratos juntos; antes era um "apagou" por documento):
   quando, tipo, contrato, nº do extrato, quem guardou e `feito_por` (no "limpou", quem concluiu: o Worker manda no
   header `X-Usuario`); sem nome nem valor. Cada gravação apaga o log com
-  mais de 30 dias. Ver no Table Editor do Supabase; o app não lê o log (sem permissão nem para `service_role`).
+  mais de 30 dias. Ver na página Administrador ou no Table Editor do Supabase (`service_role` só lê, desde 03/12/2026).
 - Alertas no Telegram (02/12/2026): o responsável recebe no Telegram (bot, Secrets `TELEGRAM_TOKEN` e
   `TELEGRAM_CHAT_ID`; `worker/alerta.ts`, rota `/api/alerta`). (1) **Automático** (`src/alerta.ts`, cada item uma vez
   por conferência): **só sinal de bug no app, nunca divergência de contrato** (decidido pelo usuário: divergência já
@@ -218,7 +225,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 ## Estrutura
 
 - `src/` frontend (`pdf/extrair.ts` leitura local, `pdf/juntar.ts` Juntar PDF, `nido/ler.ts` + `nido/conferir.ts` conferência e totais, `api.ts`, `copia.ts` cópia sem dados pessoais do chamado, `components/` com resultado e relatório em `Resultado.tsx`; `App.tsx` sincroniza a conferência do dia)
-- `worker/` API (`auth.ts` sessão + usuária ativa no Supabase Auth, `login.ts` e-mail/senha no Supabase Auth, `represados.ts`, `conferencia.ts` conferência do dia + log, `alerta.ts` Telegram, `sessao.ts` cookies assinados, `openai.ts`, `index.ts` rotas/validação/rate limit)
+- `worker/` API (`auth.ts` sessão + usuária ativa no Supabase Auth, `admin.ts` área do administrador, `login.ts` e-mail/senha no Supabase Auth, `represados.ts`, `conferencia.ts` conferência do dia + log, `alerta.ts` Telegram, `sessao.ts` cookies assinados, `openai.ts`, `index.ts` rotas/validação/rate limit)
 - `shared/` contrato, limites e `normalizarNome`
 - `supabase/represados.sql` e `supabase/conferencia.sql` tabelas e permissões do Supabase (rodar no SQL Editor; o MCP recusa trocar gatilhos)
 

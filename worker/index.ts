@@ -1,4 +1,5 @@
-import { PedidoAlerta, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, type CodigoErro } from "../shared/contrato";
+import { PedidoAlerta, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { apagarUsuaria, criarUsuaria, ehAdmin, ErroUsuaria, lerLogs, listarUsuarias, trocarSenha } from "./admin";
 import { enviarAlerta, ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticar } from "./auth";
@@ -43,7 +44,38 @@ export default {
       if (!usuario) return erro("nao_autenticado");
 
       if (url.pathname === "/api/eu" && request.method === "GET") {
-        return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento" });
+        return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin: ehAdmin(env, usuario) });
+      }
+
+      if (url.pathname.startsWith("/api/admin/")) {
+        // Quem não é administrador recebe 404, como se a rota não existisse.
+        if (!ehAdmin(env, usuario)) return json({ erro: "requisicao_invalida" }, 404);
+        if (request.method === "GET") {
+          if (url.pathname === "/api/admin/usuarias") return json(await listarUsuarias(env));
+          if (url.pathname === "/api/admin/logs") return json(await lerLogs(env));
+          return json({ erro: "requisicao_invalida" }, 404);
+        }
+        if (request.method !== "POST" || !requisicaoDoApp(request, url)) return erro("requisicao_invalida");
+        if (!(await env.LIMITADOR.limit({ key: `admin:${usuario}` })).success) return erro("limite_requisicoes");
+        const lido = await lerCorpo(request);
+        if ("codigo" in lido) return erro(lido.codigo);
+        if (url.pathname === "/api/admin/usuarias") {
+          const pedido = PedidoNovaUsuaria.safeParse(lido.corpo);
+          if (!pedido.success) return erro("requisicao_invalida");
+          await criarUsuaria(env, pedido.data);
+        } else if (url.pathname === "/api/admin/usuarias/senha") {
+          const pedido = PedidoSenha.safeParse(lido.corpo);
+          if (!pedido.success) return erro("requisicao_invalida");
+          await trocarSenha(env, pedido.data);
+        } else if (url.pathname === "/api/admin/usuarias/apagar") {
+          const pedido = PedidoUsuaria.safeParse(lido.corpo);
+          if (!pedido.success) return erro("requisicao_invalida");
+          // O administrador não apaga a si mesmo (ficaria trancado fora).
+          const alvo = (await listarUsuarias(env)).find((u) => u.id === pedido.data.id);
+          if (!alvo || ehAdmin(env, alvo.email)) return erro("requisicao_invalida");
+          await apagarUsuaria(env, pedido.data);
+        } else return json({ erro: "requisicao_invalida" }, 404);
+        return json({ ok: true });
       }
 
       if (url.pathname === "/api/analisar" && request.method === "POST") {
@@ -125,7 +157,7 @@ export default {
       return json({ erro: "requisicao_invalida" }, 404);
     } catch (e) {
       const codigo =
-        e instanceof ErroAnalise ? e.codigo : e instanceof ErroBanco ? "falha_banco" : e instanceof ErroAlerta ? "falha_alerta" : "interno";
+        e instanceof ErroAnalise ? e.codigo : e instanceof ErroUsuaria ? "usuaria_recusada" : e instanceof ErroBanco ? "falha_banco" : e instanceof ErroAlerta ? "falha_alerta" : "interno";
       // Somente a categoria. Nunca registrar corpo, texto, senha, resposta da IA ou mensagens de exceção.
       console.error(JSON.stringify({ evento: "erro_api", rota: url.pathname, codigo }));
       return erro(codigo);

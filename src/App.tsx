@@ -13,12 +13,13 @@ import { Login } from "./components/Login";
 import { AvisarProblema } from "./components/AvisarProblema";
 import { copiaDoContrato } from "./copia";
 import { AvisosDeErro } from "./components/AvisosDeErro";
+import { Administrador } from "./components/Administrador";
 import { Configuracoes } from "./components/Configuracoes";
 
 type Lado = "recibos" | "repasses" | "anteriores";
 /** geral: todos os extratos de uma vez. um: um extrato por vez, mantendo os recibos carregados. */
 export type Modo = "geral" | "um";
-type Pagina = Modo | "juntar" | "represados";
+type Pagina = Modo | "juntar" | "represados" | "admin";
 const PAGINAS: { id: Pagina; nome: string; descricao: string }[] = [
   { id: "juntar", nome: "Juntar PDF", descricao: "Vários extratos de repasse em um PDF só" },
   { id: "um", nome: "Repasses únicos", descricao: "Recibos ficam carregados; confira um ou vários extratos por vez" },
@@ -38,6 +39,8 @@ const LADOS = {
 export function App() {
   const [usuario, setUsuario] = useState<string | null>(null);
   const [desenvolvimento, setDesenvolvimento] = useState(false);
+  // Só para mostrar a rodinha "Administrador": quem decide é o Worker (ADMIN_EMAIL).
+  const [admin, setAdmin] = useState(false);
   const [avisoSair, setAvisoSair] = useState(false);
   const [erroSessao, setErroSessao] = useState<string | null>(null);
   const [naoLogado, setNaoLogado] = useState(false);
@@ -120,6 +123,7 @@ export function App() {
       .then((u) => {
         setUsuario(u.usuario);
         setDesenvolvimento(u.desenvolvimento);
+        setAdmin(!!u.admin);
       })
       .catch((e: Error) => {
         if (e instanceof ErroApi && e.codigo === "nao_autenticado") setNaoLogado(true);
@@ -498,6 +502,7 @@ export function App() {
     limparTudo();
     await sair().catch(() => undefined); // mesmo se falhar, a tela volta ao login; o cookie expira sozinho
     setUsuario(null);
+    setAdmin(false);
     setNaoLogado(true);
   };
 
@@ -507,7 +512,10 @@ export function App() {
         aoEntrar={(u) => {
           setUsuario(u);
           setNaoLogado(false);
-          buscarUsuario().then((d) => setDesenvolvimento(d.desenvolvimento), () => undefined);
+          buscarUsuario().then((d) => {
+            setDesenvolvimento(d.desenvolvimento);
+            setAdmin(!!d.admin);
+          }, () => undefined);
         }}
       />
     );
@@ -522,7 +530,7 @@ export function App() {
         <div className="topo__usuario">
           {desenvolvimento && <span className="selo">Desenvolvimento</span>}
           {usuario && <span>{usuario}</span>}
-          <Configuracoes />
+          <Configuracoes aoAbrirAdmin={admin ? () => trocarPagina("admin") : undefined} />
           {usuario && <AvisarProblema copiar={(c) => (base ? copiaDoContrato(c, base, separados, removidos) : null)} />}
           <button type="button" className="botao botao--texto" onClick={encerrar}>
             Sair
@@ -563,7 +571,9 @@ export function App() {
             </p>
           ) : (
             <>
-              {pagina === "juntar" ? (
+              {pagina === "admin" ? (
+                <Administrador eu={usuario ?? ""} />
+              ) : pagina === "juntar" ? (
                 <>
                   <h1>Juntar PDF</h1>
                   <p className="subtitulo">

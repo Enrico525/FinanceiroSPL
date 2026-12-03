@@ -11,6 +11,7 @@ const STATUS: Record<CodigoErro, number> = {
   resposta_invalida: 502,
   falha_banco: 502,
   conferencia_mudou: 409,
+  usuaria_recusada: 422,
   falha_alerta: 502,
   interno: 500,
 };

@@ -51,6 +51,8 @@ create table if not exists public.represados_log (
 );
 alter table public.represados_log enable row level security;
 revoke all on public.represados_log from anon, authenticated, service_role;
+-- Só leitura pelo Worker, na área do administrador (03/12/2026); quem grava é o gatilho.
+grant select on public.represados_log to service_role;
 
 -- "Concluir e apagar do banco" (02/12/2026): uma linha só por limpeza, "limpou", com os contratos e extratos juntos.
 alter table public.represados_log alter column represado_id drop not null;

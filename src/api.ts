@@ -10,6 +10,7 @@ const MENSAGENS: Record<CodigoErro, string> = {
   falha_ia: "O serviço de análise está indisponível no momento. Tente novamente mais tarde.",
   resposta_invalida: "A análise retornou um resultado inválido. Repita o procedimento.",
   falha_banco: "Não foi possível acessar o banco de dados. Tente novamente.",
+  usuaria_recusada: "O Supabase recusou: e-mail já cadastrado ou senha fraca demais.",
   conferencia_mudou: "A outra pessoa mudou a conferência ao mesmo tempo. A tela foi atualizada: repita o último clique.",
   falha_alerta: "Não foi possível enviar o aviso. Tente novamente em alguns minutos.",
   interno: "Ocorreu um erro inesperado. Tente novamente.",
@@ -39,7 +40,7 @@ async function chamar<T>(caminho: string, init?: RequestInit): Promise<T> {
   throw new ErroApi(MENSAGENS[corpo?.erro ?? "interno"] ?? MENSAGENS.interno, corpo?.erro);
 }
 
-export const buscarUsuario = () => chamar<{ usuario: string; desenvolvimento: boolean }>("/api/eu");
+export const buscarUsuario = () => chamar<{ usuario: string; desenvolvimento: boolean; admin?: boolean }>("/api/eu");
 
 export const entrar = (email: string, senha: string) =>
   chamar<{ usuario: string }>("/auth/entrar", { method: "POST", headers: DO_APP, body: JSON.stringify({ email, senha }) });
@@ -69,3 +70,15 @@ export const salvarConferencia = (pedido: PedidoConferencia) =>
 
 export const concluirConferencia = () =>
   chamar<{ ok: true }>("/api/conferencia/apagar", { method: "POST", headers: DO_APP, body: "{}" });
+
+// Área do administrador (só o e-mail do Secret ADMIN_EMAIL; para as outras, o Worker responde 404).
+export type Usuaria = { id: string; email: string; criada: string | null; ultimoAcesso: string | null; bloqueada: boolean };
+export type LinhaLog = { quando: string; acao: string; contrato: string | null; extrato: string | null; feito_por: string | null; tipo?: string | null; guardado_por?: string | null };
+export const listarUsuarias = () => chamar<Usuaria[]>("/api/admin/usuarias");
+export const criarUsuaria = (email: string, senha: string) =>
+  chamar<{ ok: true }>("/api/admin/usuarias", { method: "POST", headers: DO_APP, body: JSON.stringify({ email, senha }) });
+export const trocarSenha = (id: string, senha: string) =>
+  chamar<{ ok: true }>("/api/admin/usuarias/senha", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, senha }) });
+export const apagarUsuaria = (id: string) =>
+  chamar<{ ok: true }>("/api/admin/usuarias/apagar", { method: "POST", headers: DO_APP, body: JSON.stringify({ id }) });
+export const lerLogs = () => chamar<{ conferencia: LinhaLog[]; represados: LinhaLog[] }>("/api/admin/logs");

@@ -14,6 +14,8 @@ export interface Ambiente {
   TELEGRAM_TOKEN?: string;
   /** Secret: id do chat do Telegram que recebe os alertas. */
   TELEGRAM_CHAT_ID?: string;
+  /** Secret: e-mail do administrador (área de usuárias e logs, worker/admin.ts). Sem ele, ninguém é administrador. */
+  ADMIN_EMAIL?: string;
   DEV_EMAIL?: string;
   LIMITADOR: RateLimit;
   /** Salvamentos da conferência compartilhada (cada clique salva). */

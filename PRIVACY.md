@@ -46,5 +46,6 @@ Logs técnicos contêm apenas categoria de erro e rota, sem conteúdo.
 - Transferência internacional (art. 33) e contratos (DPA) com Cloudflare e OpenAI.
 - Transparência aos titulares e canal de atendimento aos direitos (art. 18).
 - Encarregado (DPO) e canal de contato: **a definir**.
-- Registro de auditoria: logs dos represados (`represados_log`) e da conferência do dia (`conferencia_log`), 30 dias.
+- Registro de auditoria: logs dos represados (`represados_log`) e da conferência do dia (`conferencia_log`), 30 dias, visíveis ao administrador no app.
+- O administrador pode baixar um JSON com a conferência do dia (dados lidos, com nomes, CPF e contas) para o próprio computador; o app não guarda essa cópia.
 - Guarda e descarte dos relatórios impressos ou salvos em PDF, que trazem CPF/CNPJ e dados bancários.

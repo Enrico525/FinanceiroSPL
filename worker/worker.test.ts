@@ -424,3 +424,39 @@ describe("alertas no Telegram", () => {
     );
   });
 });
+
+describe("área do administrador", () => {
+  const OUTRA = "1b7c2f4e-1111-4222-8333-944445555666";
+  async function chamar(caminho: string, corpo?: unknown, extra: Partial<Ambiente> = { ADMIN_EMAIL: EMAIL }) {
+    const env = await ambiente(extra);
+    const token = await criarSessao(ID, env);
+    const headers = { Cookie: `${COOKIE_SESSAO}=${token}`, Origin: URL_APP, "X-Requested-With": "plataforma-financeira", "Content-Type": "application/json" };
+    const init: RequestInit = corpo === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(corpo) };
+    return worker.fetch(new Request(`${URL_APP}${caminho}`, init), env);
+  }
+  const doAuth = () => chamadas.filter((c) => c.url.includes("/auth/v1/admin/users") && c.init.method);
+
+  it("só o ADMIN_EMAIL vê a área; sem o Secret, ninguém", async () => {
+    expect(await (await chamar("/api/eu")).json()).toMatchObject({ admin: true });
+    expect(await (await chamar("/api/eu", undefined, {})).json()).toMatchObject({ admin: false });
+    expect((await chamar("/api/admin/usuarias", undefined, { ADMIN_EMAIL: "outra@exemplo.com" })).status).toBe(404);
+    expect((await chamar("/api/admin/usuarias", { email: "nova@exemplo.com", senha: "12345678" }, {})).status).toBe(404);
+    expect(doAuth()).toHaveLength(0);
+  });
+
+  it("cria com e-mail confirmado, troca senha e recusa senha curta", async () => {
+    expect((await chamar("/api/admin/usuarias", { email: "Nova@Exemplo.com", senha: "12345678" })).status).toBe(200);
+    expect(JSON.parse(doAuth()[0].init.body as string)).toEqual({ email: "nova@exemplo.com", password: "12345678", email_confirm: true });
+    expect((await chamar("/api/admin/usuarias/senha", { id: OUTRA, senha: "abcdefgh" })).status).toBe(200);
+    expect(doAuth()[1]).toMatchObject({ init: { method: "PUT" } });
+    expect((await chamar("/api/admin/usuarias", { email: "x@exemplo.com", senha: "1234" })).status).toBe(400);
+  });
+
+  it("apaga outra usuária, mas não o próprio administrador", async () => {
+    rest = { status: 200, corpo: JSON.stringify({ users: [{ id: ID, email: EMAIL }, { id: OUTRA, email: "outra@exemplo.com" }] }) };
+    expect((await chamar("/api/admin/usuarias/apagar", { id: ID })).status).toBe(400);
+    expect(doAuth().some((c) => c.init.method === "DELETE")).toBe(false);
+    expect((await chamar("/api/admin/usuarias/apagar", { id: OUTRA })).status).toBe(200);
+    expect(doAuth().find((c) => c.init.method === "DELETE")?.url).toContain(OUTRA);
+  });
+});

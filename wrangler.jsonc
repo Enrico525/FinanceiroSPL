@@ -38,13 +38,14 @@
 
   // Valores de produção. Em desenvolvimento local são sobrescritos por .dev.vars.
   // Secrets (nunca aqui):
-  //   (acessos: usuárias criadas no Supabase → Authentication → Users)
+  //   (acessos: usuárias criadas pelo administrador no app ou no Supabase → Authentication → Users)
   //   SESSION_SECRET  → npx wrangler secret put SESSION_SECRET
   //   OPENAI_API_KEY  → npx wrangler secret put OPENAI_API_KEY
   //   SUPABASE_URL    → npx wrangler secret put SUPABASE_URL   (represados; tabela em supabase/represados.sql)
   //   SUPABASE_KEY    → npx wrangler secret put SUPABASE_KEY   (chave secreta do Supabase)
   //   TELEGRAM_TOKEN  → npx wrangler secret put TELEGRAM_TOKEN   (bot dos alertas, worker/alerta.ts)
   //   TELEGRAM_CHAT_ID → npx wrangler secret put TELEGRAM_CHAT_ID
+  //   ADMIN_EMAIL     → npx wrangler secret put ADMIN_EMAIL   (área do administrador, worker/admin.ts)
   "vars": {
     "AMBIENTE": "producao",
     "OPENAI_MODEL": ""

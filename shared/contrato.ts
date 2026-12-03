@@ -222,8 +222,19 @@ export const PedidoAlerta = z.discriminatedUnion("tipo", [
 export type PedidoAlerta = z.infer<typeof PedidoAlerta>;
 export type ItemAlerta = Extract<PedidoAlerta, { tipo: "automatico" }>["itens"][number];
 
+// Área do administrador (worker/admin.ts). Senha: mínimo 8 caracteres (o Supabase pode exigir mais).
+const IdUsuaria = z.uuid();
+const Senha = z.string().min(8).max(72);
+export const PedidoNovaUsuaria = z.strictObject({ email: z.email().max(200).transform((e) => e.toLowerCase()), senha: Senha });
+export type PedidoNovaUsuaria = z.infer<typeof PedidoNovaUsuaria>;
+export const PedidoUsuaria = z.strictObject({ id: IdUsuaria });
+export type PedidoUsuaria = z.infer<typeof PedidoUsuaria>;
+export const PedidoSenha = z.strictObject({ id: IdUsuaria, senha: Senha });
+export type PedidoSenha = z.infer<typeof PedidoSenha>;
+
 export type CodigoErro =
   | "falha_banco"
+  | "usuaria_recusada"
   | "conferencia_mudou"
   | "falha_alerta"
   | "nao_autenticado"
