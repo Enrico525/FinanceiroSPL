@@ -453,8 +453,8 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
           </ul>
         </div>}
         {t.semBanco.length > 0 && (
-          <div className={`sem-banco ${faltam ? "sem-banco--pendente" : ""}`}>
-            <p className="sem-banco__titulo">
+          <div className="sem-banco sem-banco--destaque">
+            <p className="sem-banco__titulo sem-banco__titulo--destaque">
               <strong>
                 {faltam
                   ? `Atenção: ${faltam} repasse(s) sem banco no extrato. Escolha em qual conta somar.`
