@@ -356,7 +356,6 @@ strong.represado__valor { font-size: 1.05rem; }
   body, .relatorio { background: #fff; color: #000; }
   .relatorio { border: none; padding: 0; box-shadow: none; }
   * { box-shadow: none !important; }
-  .pagamentos__secundario { font-size: 0.85rem; font-weight: 400; }
 }
 .resultado summary { cursor: pointer; }
 .resultado summary h2 { display: inline; font-size: 1.1rem; }

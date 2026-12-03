@@ -541,9 +541,9 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
                         {c.status !== "ok" && !c.aceito && <span className={`selo selo--${c.status === "divergencia" ? "divergencia" : "manual"}`}>{titulo[c.status]}</span>}
                       </td>
                       <td>
-                        {/* Na impressão, o titular da conta (Descrição do extrato) vem em destaque; sem Descrição, o titular é o proprietário. */}
+                        {/* Na impressão, só o titular da conta (Descrição do extrato); sem Descrição, o titular é o proprietário. */}
                         {titular && <strong className="pagamentos__destaque so-impressao">{titular}</strong>}
-                        <strong className={`pagamentos__destaque ${titular ? "pagamentos__secundario" : ""}`}>{r.proprietario}</strong>
+                        <strong className={`pagamentos__destaque ${titular ? "nao-imprimir" : ""}`}>{r.proprietario}</strong>
                         {r.pagamento.documento && <span className="caso__meta">{r.pagamento.documento}</span>}
                       </td>
                       <td>
