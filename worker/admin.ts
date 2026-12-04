@@ -31,6 +31,8 @@ export type Usuaria = {
   bloqueada: boolean;
   /** Administradora nomeada pelo principal. */
   admin: boolean;
+  /** Adm master: tudo o que o principal faz, menos criar ou tirar outro master (só o principal). */
+  master: boolean;
   /** Ids dos grupos de acesso. */
   grupos: string[];
   /** O administrador principal (ADMIN_EMAIL): ninguém mexe na conta dele. */
@@ -45,7 +47,9 @@ const comoUsuaria = (u: Record<string, unknown>): Usuaria => {
     criada: texto(u.created_at),
     ultimoAcesso: texto(u.last_sign_in_at),
     bloqueada: typeof u.banned_until === "string" && Date.parse(u.banned_until) > Date.now(),
-    admin: (u.app_metadata as { admin?: unknown } | undefined)?.admin === true,
+    // Master é sempre administrador também.
+    admin: ["admin", "master"].some((k) => (u.app_metadata as Record<string, unknown> | undefined)?.[k] === true),
+    master: (u.app_metadata as { master?: unknown } | undefined)?.master === true,
     grupos: ((g) => (Array.isArray(g) ? g.filter((x): x is string => typeof x === "string") : []))((u.app_metadata as { grupos?: unknown } | undefined)?.grupos),
   };
 };
@@ -80,7 +84,11 @@ export const deslogar = (env: AmbienteAdmin, id: string) => mudarAppMetadata(env
 export const definirGrupos = (env: AmbienteAdmin, id: string, grupos: string[]) => mudarAppMetadata(env, id, { grupos });
 
 /** Dá ou tira a permissão de administradora (só o principal chama; o Worker confere). */
-export const definirAdmin = (env: AmbienteAdmin, { id, admin }: PedidoAdmin) => mudarAppMetadata(env, id, { admin });
+export const definirAdmin = (env: AmbienteAdmin, { id, admin }: PedidoAdmin) => mudarAppMetadata(env, id, admin ? { admin } : { admin, master: false });
+
+/** Dá ou tira o adm master (só o principal chama). Dar também torna administrador. */
+export const definirMaster = (env: AmbienteAdmin, { id, admin: master }: PedidoAdmin) =>
+  mudarAppMetadata(env, id, master ? { admin: true, master } : { master });
 
 /** E-mail confirmado na hora: não há envio de e-mail (cadastro aberto desligado). No primeiro acesso, a pessoa troca a senha. */
 export const criarUsuaria = (env: AmbienteAdmin, { email, senha }: PedidoNovaUsuaria) =>

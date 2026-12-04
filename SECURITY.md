@@ -19,6 +19,7 @@
 | PDF.js | Versão 6 (sem caminho de `eval`), worker servido pelo próprio app, CSP sem `unsafe-eval` | `src/pdf/extrair.ts` |
 | Prompt injection | A conferência não usa IA (regras em `src/nido/conferir.ts`). A rota OpenAI, ainda existente, mantém documentos delimitados e não confiáveis, sem tools e com JSON estrito | `worker/openai.ts` |
 | Código por e-mail no login | Com `CODIGO_EMAIL` = "ligado": senha certa só gera um cookie curto (10 min) e o envio do código pelo Supabase; a sessão sai só com o código certo, com limite de tentativas por e-mail | `worker/login.ts`, `worker/sessao.ts` |
+| Adm master | `app_metadata.master`, só o principal dá e tira; poderes do principal sobre contas comuns e de administrador comum, nunca sobre o principal ou outro master | `worker/index.ts`, `worker/admin.ts` |
 | Grupos de acesso | Páginas liberadas por grupo (`grupos_acesso` + `app_metadata.grupos`); o Worker recusa com `sem_permissao` as rotas de página não liberada; administradores veem tudo | `worker/grupos.ts`, `worker/index.ts` |
 | Troca de senha no primeiro acesso | `app_metadata.trocar_senha` na criação e na troca pelo administrador; pop-up obrigatório; `/api/minha-senha` só mexe na própria conta | `worker/admin.ts`, `worker/index.ts`, `src/components/TrocarSenha.tsx` |
 | Deslogar | Só o principal; grava `app_metadata.sair_antes` e o Worker recusa sessão criada antes disso na próxima requisição | `worker/admin.ts`, `worker/auth.ts` |

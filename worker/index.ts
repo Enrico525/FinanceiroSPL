@@ -1,6 +1,6 @@
 import { PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoAlerta, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
 import { apagarGrupo, criarGrupo, ErroNomeRepetido, listarGrupos, mudarGrupo, paginasDosGrupos } from "./grupos";
-import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
+import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, definirMaster, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
 import { enviarAlerta, ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
@@ -46,14 +46,16 @@ export default {
       if (!quem) return erro("nao_autenticado");
       const usuario = quem.email;
       const principal = ehPrincipal(env, usuario);
-      const admin = principal || quem.nomeada;
+      // Adm master: os poderes do principal (só não cria nem tira outro master, e não mexe no principal nem em outro master).
+      const chefe = principal || quem.master;
+      const admin = chefe || quem.nomeada;
       // Páginas liberadas: administradores veem todas; as outras pessoas, as dos grupos de acesso (lidas só quando precisa).
       let liberadas: Pagina[] | null = null;
       const paginas = async () => (liberadas ??= admin ? [...PAGINAS] : await paginasDosGrupos(env, quem.grupos));
       const libera = async (...ps: Pagina[]) => (await paginas()).some((p) => ps.includes(p));
 
       if (url.pathname === "/api/eu" && request.method === "GET") {
-        return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin, principal, trocarSenha: quem.trocarSenha, paginas: await paginas() });
+        return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin, principal, master: quem.master && !principal, trocarSenha: quem.trocarSenha, paginas: await paginas() });
       }
 
       // A própria pessoa troca a senha (obrigatório depois de uma senha definida pelo administrador).
@@ -103,13 +105,16 @@ export default {
           await criarUsuaria(env, pedido.data);
           return json({ ok: true, email: await mandarBoasVindas(env, pedido.data.email) });
         } else {
-          // Conta de administrador só o principal mexe; a do principal, ninguém. Cada um troca a própria senha.
-          const conferir = async (id: string) => {
-            const alvo = await buscarUsuaria(env, id);
-            if (!alvo) return null;
+          // A conta do principal, ninguém mexe; a de um master, só o principal; a de administrador comum, o principal e os
+          // masters. Cada um troca a própria senha.
+          const podeMexerEm = (alvo: { email: string; admin: boolean; master: boolean }) => {
             const alvoPrincipal = ehPrincipal(env, alvo.email);
             const propria = alvo.email.toLowerCase() === usuario.toLowerCase();
-            return { alvoPrincipal, propria, podeMexer: propria || (!alvoPrincipal && (principal || !alvo.admin)) };
+            return { alvoPrincipal, propria, podeMexer: propria || (!alvoPrincipal && (principal || (chefe && !alvo.master) || !alvo.admin)) };
+          };
+          const conferir = async (id: string) => {
+            const alvo = await buscarUsuaria(env, id);
+            return alvo ? podeMexerEm(alvo) : null;
           };
           if (url.pathname === "/api/admin/usuarias/senha") {
             const pedido = PedidoSenha.safeParse(lido.corpo);
@@ -123,14 +128,17 @@ export default {
             if (!pedido.success || !alvo?.podeMexer || alvo.propria) return erro("requisicao_invalida");
             await apagarUsuaria(env, pedido.data);
           } else if (url.pathname === "/api/admin/usuarias/deslogar") {
-            // Só o principal; ele não desloga a si mesmo por aqui (tem o "Sair").
+            // Só o principal e os masters; ninguém desloga a si mesmo por aqui (tem o "Sair").
             const pedido = PedidoUsuaria.safeParse(lido.corpo);
             const alvo = pedido.success ? await conferir(pedido.data.id) : null;
-            if (!pedido.success || !principal || !alvo || alvo.propria) return erro("requisicao_invalida");
+            if (!pedido.success || !chefe || !alvo?.podeMexer || alvo.propria) return erro("requisicao_invalida");
             await deslogar(env, pedido.data.id);
           } else if (url.pathname === "/api/admin/usuarias/deslogar-todas") {
-            if (!principal) return erro("requisicao_invalida");
-            const contas = (await listarUsuarias(env)).filter((u) => u.email.toLowerCase() !== usuario.toLowerCase());
+            if (!chefe) return erro("requisicao_invalida");
+            const contas = (await listarUsuarias(env)).filter((u) => {
+              const alvo = podeMexerEm(u);
+              return alvo.podeMexer && !alvo.propria;
+            });
             await Promise.all(contas.map((u) => deslogar(env, u.id)));
           } else if (url.pathname === "/api/admin/usuarias/grupos") {
             const pedido = PedidoGruposDaUsuaria.safeParse(lido.corpo);
@@ -140,8 +148,14 @@ export default {
           } else if (url.pathname === "/api/admin/usuarias/admin") {
             const pedido = PedidoAdmin.safeParse(lido.corpo);
             const alvo = pedido.success ? await conferir(pedido.data.id) : null;
-            if (!pedido.success || !principal || !alvo || alvo.alvoPrincipal) return erro("requisicao_invalida");
+            if (!pedido.success || !chefe || !alvo?.podeMexer || alvo.propria) return erro("requisicao_invalida");
             await definirAdmin(env, pedido.data);
+          } else if (url.pathname === "/api/admin/usuarias/master") {
+            // Só o principal cria ou tira um master.
+            const pedido = PedidoAdmin.safeParse(lido.corpo);
+            const alvo = pedido.success ? await conferir(pedido.data.id) : null;
+            if (!pedido.success || !principal || !alvo || alvo.alvoPrincipal || alvo.propria) return erro("requisicao_invalida");
+            await definirMaster(env, pedido.data);
           } else return json({ erro: "requisicao_invalida" }, 404);
         }
         return json({ ok: true });

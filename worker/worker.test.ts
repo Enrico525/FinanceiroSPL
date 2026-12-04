@@ -619,6 +619,53 @@ describe("área do administrador", () => {
       outras[PRINCIPAL] = { id: PRINCIPAL, email: "chefe@exemplo.com" };
     });
 
+    it("adm master: faz o que o principal faz, menos criar master e mexer no principal ou em outro master", async () => {
+      const OUTRO_MASTER = "3c8d3f5e-1111-4222-8333-944445555666";
+      usuaria = { id: ID, email: EMAIL, app_metadata: { master: true } };
+      outras[OUTRO_MASTER] = { id: OUTRO_MASTER, email: "master2@exemplo.com", app_metadata: { master: true } };
+      expect(await (await chamar("/api/eu", undefined, NOMEADA)).json()).toMatchObject({ admin: true, principal: false, master: true });
+      expect((await chamar("/api/admin/usuarias/admin", { id: OUTRA, admin: true }, NOMEADA)).status).toBe(200);
+      expect((await chamar("/api/admin/usuarias/deslogar", { id: OUTRA }, NOMEADA)).status).toBe(200);
+      const antes = doAuth().length;
+      for (const [rota, corpo] of [
+        ["/api/admin/usuarias/master", { id: OUTRA, admin: true }],
+        ["/api/admin/usuarias/senha", { id: PRINCIPAL, senha: "abcdefgh" }],
+        ["/api/admin/usuarias/deslogar", { id: PRINCIPAL }],
+        ["/api/admin/usuarias/senha", { id: OUTRO_MASTER, senha: "abcdefgh" }],
+        ["/api/admin/usuarias/admin", { id: OUTRO_MASTER, admin: false }],
+      ] as const)
+        expect((await chamar(rota, corpo, NOMEADA)).status, rota).toBe(400);
+      expect(doAuth().length).toBe(antes);
+    });
+
+    it("deslogar todos do master pula ele, o principal e outro master; só o principal cria master", async () => {
+      const OUTRO_MASTER = "3c8d3f5e-1111-4222-8333-944445555666";
+      usuaria = { id: ID, email: EMAIL, app_metadata: { master: true } };
+      rest = {
+        status: 200,
+        corpo: "[]",
+      };
+      const lista = [
+        { id: ID, email: EMAIL, app_metadata: { master: true } },
+        { id: PRINCIPAL, email: "chefe@exemplo.com" },
+        { id: OUTRO_MASTER, email: "master2@exemplo.com", app_metadata: { master: true } },
+        { id: OUTRA, email: "outra@exemplo.com" },
+      ];
+      const fetchAntes = globalThis.fetch;
+      globalThis.fetch = (async (url: string, init: RequestInit = {}) =>
+        url.includes("admin/users?per_page") ? Response.json({ users: lista }) : fetchAntes(url, init)) as typeof fetch;
+      expect((await chamar("/api/admin/usuarias/deslogar-todas", {}, NOMEADA)).status).toBe(200);
+      globalThis.fetch = fetchAntes;
+      const alvos = doAuth().filter((c) => c.init.method === "PUT").map((c) => c.url.split("/admin/users/")[1]);
+      expect(alvos).toEqual([OUTRA]);
+      // O principal cria e tira master; tirar o administrador também tira o master.
+      usuaria = { id: ID, email: EMAIL };
+      expect((await chamar("/api/admin/usuarias/master", { id: OUTRA, admin: true })).status).toBe(200);
+      expect(JSON.parse(doAuth().at(-1)!.init.body as string)).toEqual({ app_metadata: { admin: true, master: true } });
+      expect((await chamar("/api/admin/usuarias/admin", { id: OUTRA, admin: false })).status).toBe(200);
+      expect(JSON.parse(doAuth().at(-1)!.init.body as string)).toEqual({ app_metadata: { admin: false, master: false } });
+    });
+
     it("o principal dá e tira a permissão; não pode mudar a dele", async () => {
       expect((await chamar("/api/admin/usuarias/admin", { id: OUTRA, admin: true })).status).toBe(200);
       expect(JSON.parse(doAuth()[0].init.body as string)).toEqual({ app_metadata: { admin: true } });

@@ -49,7 +49,7 @@ async function chamar<T>(caminho: string, init?: RequestInit): Promise<T> {
   throw new ErroApi(MENSAGENS[corpo?.erro ?? "interno"] ?? MENSAGENS.interno, corpo?.erro);
 }
 
-export const buscarUsuario = () => chamar<{ usuario: string; desenvolvimento: boolean; admin?: boolean; principal?: boolean; trocarSenha?: boolean; paginas: Pagina[] }>("/api/eu");
+export const buscarUsuario = () => chamar<{ usuario: string; desenvolvimento: boolean; admin?: boolean; principal?: boolean; master?: boolean; trocarSenha?: boolean; paginas: Pagina[] }>("/api/eu");
 /** A própria pessoa troca a senha (obrigatório no primeiro acesso). */
 export const trocarMinhaSenha = (senha: string) =>
   chamar<{ ok: true }>("/api/minha-senha", { method: "POST", headers: DO_APP, body: JSON.stringify({ senha }) });
@@ -88,7 +88,7 @@ export const concluirConferencia = () =>
   chamar<{ ok: true }>("/api/conferencia/apagar", { method: "POST", headers: DO_APP, body: "{}" });
 
 // Área do administrador (o principal do Secret ADMIN_EMAIL e as administradoras que ele nomeia; para as outras, o Worker responde 404).
-export type Usuaria = { id: string; email: string; criada: string | null; ultimoAcesso: string | null; bloqueada: boolean; admin: boolean; principal?: boolean; grupos: string[] };
+export type Usuaria = { id: string; email: string; criada: string | null; ultimoAcesso: string | null; bloqueada: boolean; admin: boolean; master: boolean; principal?: boolean; grupos: string[] };
 export type Grupo = { id: string; nome: string; paginas: Pagina[] };
 export const listarGrupos = () => chamar<Grupo[]>("/api/admin/grupos");
 export const criarGrupo = (nome: string, paginas: Pagina[]) =>
@@ -113,4 +113,7 @@ export const deslogarTodas = () => chamar<{ ok: true }>("/api/admin/usuarias/des
 /** Só o administrador principal: dá ou tira a permissão de administradora. */
 export const definirAdmin = (id: string, admin: boolean) =>
   chamar<{ ok: true }>("/api/admin/usuarias/admin", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, admin }) });
+/** Só o administrador principal: dá ou tira o adm master. */
+export const definirMaster = (id: string, master: boolean) =>
+  chamar<{ ok: true }>("/api/admin/usuarias/master", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, admin: master }) });
 export const lerLogs = () => chamar<{ conferencia: LinhaLog[]; represados: LinhaLog[] }>("/api/admin/logs");

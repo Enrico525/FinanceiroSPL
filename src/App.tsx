@@ -38,6 +38,7 @@ export function App() {
   // Só para mostrar a rodinha "Administrador": quem decide é o Worker (ADMIN_EMAIL).
   const [admin, setAdmin] = useState(false);
   const [principal, setPrincipal] = useState(false);
+  const [master, setMaster] = useState(false);
   const [trocarSenha, setTrocarSenha] = useState(false);
   // Páginas que os grupos de acesso liberam (o Worker confere de novo em cada chamada).
   const [liberadas, setLiberadas] = useState<PaginaLiberavel[] | null>(null);
@@ -125,6 +126,7 @@ export function App() {
         setDesenvolvimento(u.desenvolvimento);
         setAdmin(!!u.admin);
         setPrincipal(!!u.principal);
+        setMaster(!!u.master);
         setTrocarSenha(!!u.trocarSenha);
         setLiberadas(u.paginas);
       })
@@ -510,6 +512,7 @@ export function App() {
     setUsuario(null);
     setAdmin(false);
     setPrincipal(false);
+    setMaster(false);
     setTrocarSenha(false);
     setLiberadas(null);
     setNaoLogado(true);
@@ -554,6 +557,7 @@ export function App() {
             setDesenvolvimento(d.desenvolvimento);
             setAdmin(!!d.admin);
             setPrincipal(!!d.principal);
+            setMaster(!!d.master);
             setTrocarSenha(!!d.trocarSenha);
             setLiberadas(d.paginas);
           }, () => undefined);
@@ -614,7 +618,7 @@ export function App() {
           ) : (
             <>
               {pagina === "admin" ? (
-                <Administrador eu={usuario ?? ""} principal={principal} />
+                <Administrador eu={usuario ?? ""} principal={principal} master={master} />
               ) : !liberadas?.includes(pagina) ? (
                 liberadas && (
                   <>
