@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { buscarRespostas, enviarAlerta } from "../api";
-import type { CopiaContrato } from "../../shared/contrato";
+import { buscarRespostas, encerrarChamado, enviarAlerta } from "../api";
+import type { CopiaContrato, Selado } from "../../shared/contrato";
 
 type Mensagem = { id: number; minha: boolean; texto: string; quando: number };
 
@@ -20,12 +20,16 @@ export function AvisarProblema({ copiar }: { copiar: (contrato: string) => Copia
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<{ enviando?: boolean; erro?: string }>({});
   const [conversa, setConversa] = useState<Mensagem[]>([]);
+  // Assinaturas das mensagens no Telegram: com elas o Worker apaga a conversa ao encerrar.
+  const selados = useRef<Selado[]>([]);
+  const [encerrado, setEncerrado] = useState("");
   // Ids das mensagens desta aba no Telegram: só as respostas a elas aparecem aqui.
   const ids = conversa.filter((m) => m.minha && m.id > 0).map((m) => m.id);
   const chave = ids.join(",");
 
   const abrir = () => {
     setEstado({});
+    setEncerrado("");
     setAberta(true);
     janela.current?.showModal();
   };
@@ -39,12 +43,30 @@ export function AvisarProblema({ copiar }: { copiar: (contrato: string) => Copia
     e.preventDefault();
     setEstado({ enviando: true });
     try {
-      const { mensagem } = await enviarAlerta(
+      const { mensagem, selado } = await enviarAlerta(
         conversa.length ? { tipo: "chat", texto } : { tipo: "manual", contrato: contrato.trim(), texto, ...(copia && { copia }) },
       );
       const inicio = !conversa.length && contrato.trim() ? `Contrato ${contrato.trim()}\n\n` : "";
+      if (selado) selados.current.push(selado);
       setConversa((c) => [...c, { id: mensagem ?? -Date.now(), minha: true, texto: inicio + texto.trim(), quando: Date.now() }]);
       setTexto("");
+      setEstado({});
+    } catch (e) {
+      setEstado({ erro: (e as Error).message });
+    }
+  };
+
+  /** Encerra: apaga as mensagens no Telegram e a conversa desta aba. `fechado`: veio do "/fechar" do responsável. */
+  const encerrar = async (fechado: Selado | null, aviso: string) => {
+    if (!fechado && !confirm("Encerrar o chamado? A conversa é apagada aqui e no Telegram do responsável.")) return;
+    setEstado({ enviando: true });
+    try {
+      if (selados.current.length || fechado) await encerrarChamado([...selados.current, ...(fechado ? [fechado] : [])], !fechado);
+      selados.current = [];
+      setConversa([]);
+      setContrato("");
+      setTexto("");
+      setEncerrado(aviso);
       setEstado({});
     } catch (e) {
       setEstado({ erro: (e as Error).message });
@@ -57,14 +79,15 @@ export function AvisarProblema({ copiar }: { copiar: (contrato: string) => Copia
     const lista = chave.split(",").map(Number);
     const buscar = () =>
       document.visibilityState === "visible" &&
-      buscarRespostas(lista).then(
-        (rs) =>
-          setConversa((c) => {
-            const novas = rs.filter((r) => !c.some((m) => !m.minha && m.id === r.id));
-            return novas.length ? [...c, ...novas.map((r) => ({ ...r, minha: false }))].sort((a, b) => a.quando - b.quando) : c;
-          }),
-        () => undefined,
-      );
+      buscarRespostas(lista).then(({ respostas, fechado }) => {
+        for (const r of respostas) if (!selados.current.some((s) => s.ids.includes(r.id))) selados.current.push(r.selado);
+        // O responsável respondeu "/fechar" no Telegram: apaga lá e limpa aqui.
+        if (fechado) return encerrar(fechado, "O responsável encerrou o chamado. A conversa foi apagada.");
+        setConversa((c) => {
+          const novas = respostas.filter((r) => !c.some((m) => !m.minha && m.id === r.id));
+          return novas.length ? [...c, ...novas.map(({ id, texto, quando }) => ({ id, texto, quando, minha: false }))].sort((a, b) => a.quando - b.quando) : c;
+        });
+      }, () => undefined);
     buscar();
     const timer = window.setInterval(buscar, 5_000);
     return () => clearInterval(timer);
@@ -87,6 +110,7 @@ export function AvisarProblema({ copiar }: { copiar: (contrato: string) => Copia
             Não escreva nome, CPF, conta nem valor: o número do contrato basta. As mensagens vão para o Telegram do
             responsável e a resposta aparece aqui. Nada fica guardado no app: fechar ou recarregar a aba apaga a conversa.
           </p>
+          {encerrado && <p className="janela__texto" role="status">{encerrado}</p>}
           {conversa.length > 0 && (
             <div className="chat" aria-live="polite">
               {conversa.map((m) => (
@@ -133,6 +157,11 @@ export function AvisarProblema({ copiar }: { copiar: (contrato: string) => Copia
             <button type="submit" className="botao" disabled={estado.enviando || !texto.trim()}>
               {estado.enviando ? "Enviando…" : "Enviar"}
             </button>
+            {conversa.length > 0 && (
+              <button type="button" className="botao botao--secundario" disabled={estado.enviando} onClick={() => encerrar(null, "Chamado encerrado. A conversa foi apagada.")}>
+                Encerrar chamado
+              </button>
+            )}
             <button type="button" className="botao botao--secundario" onClick={fechar}>
               Fechar
             </button>
