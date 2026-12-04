@@ -28,6 +28,8 @@ export class ErroApi extends Error {
   }
 }
 
+export const SESSAO_ENCERRADA = "sessao-encerrada";
+
 const DO_APP = { "Content-Type": "application/json", "X-Requested-With": "plataforma-financeira" };
 
 async function chamar<T>(caminho: string, init?: RequestInit): Promise<T> {
@@ -40,6 +42,8 @@ async function chamar<T>(caminho: string, init?: RequestInit): Promise<T> {
   }
   if (resposta.ok) return resposta.json() as Promise<T>;
   const corpo = (await resposta.json().catch(() => null)) as { erro?: CodigoErro } | null;
+  // Sessão caiu no meio do uso (expirou, "Deslogar" do administrador, conta apagada): o App volta para o login.
+  if (corpo?.erro === "nao_autenticado") window.dispatchEvent(new Event(SESSAO_ENCERRADA));
   throw new ErroApi(MENSAGENS[corpo?.erro ?? "interno"] ?? MENSAGENS.interno, corpo?.erro);
 }
 
