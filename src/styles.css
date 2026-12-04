@@ -464,3 +464,7 @@ strong.represado__valor { font-size: 1.05rem; }
 .admin__grupos { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; border: none; padding: 0; margin: 0; }
 .admin__grupos legend { font-weight: 600; font-size: 0.9rem; margin-bottom: 0.3rem; }
 .admin__marca { display: inline-flex; gap: 0.35rem; align-items: center; font-weight: 400; }
+.janela--larga { width: min(94vw, 52rem); max-height: 88vh; }
+.janela__topo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
+.janela__topo h2 { margin: 0; }
+.janela__lista { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.5rem 0 1rem; }
