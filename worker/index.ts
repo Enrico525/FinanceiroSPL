@@ -1,4 +1,4 @@
-import { PedidoAdmin, PedidoAlerta, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { PedidoAdmin, PedidoAlerta, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
 import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, trocarSenha } from "./admin";
 import { enviarAlerta, ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
@@ -48,7 +48,19 @@ export default {
       const admin = principal || quem.nomeada;
 
       if (url.pathname === "/api/eu" && request.method === "GET") {
-        return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin, principal });
+        return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin, principal, trocarSenha: quem.trocarSenha });
+      }
+
+      // A própria pessoa troca a senha (obrigatório depois de uma senha definida pelo administrador).
+      if (url.pathname === "/api/minha-senha" && request.method === "POST") {
+        if (!requisicaoDoApp(request, url) || !quem.id) return erro("requisicao_invalida");
+        if (!(await env.LIMITADOR.limit({ key: `senha:${usuario}` })).success) return erro("limite_requisicoes");
+        const lido = await lerCorpo(request);
+        if ("codigo" in lido) return erro(lido.codigo);
+        const pedido = PedidoMinhaSenha.safeParse(lido.corpo);
+        if (!pedido.success) return erro("requisicao_invalida");
+        await trocarSenha(env, { id: quem.id, senha: pedido.data.senha }, false);
+        return json({ ok: true });
       }
 
       if (url.pathname.startsWith("/api/admin/")) {
@@ -78,8 +90,9 @@ export default {
           };
           if (url.pathname === "/api/admin/usuarias/senha") {
             const pedido = PedidoSenha.safeParse(lido.corpo);
-            if (!pedido.success || !(await conferir(pedido.data.id))?.podeMexer) return erro("requisicao_invalida");
-            await trocarSenha(env, pedido.data);
+            const alvo = pedido.success ? await conferir(pedido.data.id) : null;
+            if (!pedido.success || !alvo?.podeMexer) return erro("requisicao_invalida");
+            await trocarSenha(env, pedido.data, !alvo.propria);
           } else if (url.pathname === "/api/admin/usuarias/apagar") {
             const pedido = PedidoUsuaria.safeParse(lido.corpo);
             const alvo = pedido.success ? await conferir(pedido.data.id) : null;

@@ -41,7 +41,7 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
 
   const criar = async (e: FormEvent) => {
     e.preventDefault();
-    if (await fazer(() => criarUsuaria(email.trim(), senha), `Acesso criado para ${email.trim()}.`)) {
+    if (await fazer(() => criarUsuaria(email.trim(), senha), `Acesso criado para ${email.trim()}. No primeiro acesso, ela troca a senha.`)) {
       setEmail("");
       setSenha("");
     }
@@ -51,7 +51,7 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
     const s = prompt(`Nova senha para ${u.email} (mínimo 8 caracteres):`);
     if (s === null) return;
     if (s.length < 8) return setErro("A senha precisa de pelo menos 8 caracteres.");
-    fazer(() => trocarSenha(u.id, s), `Senha de ${u.email} trocada.`);
+    fazer(() => trocarSenha(u.id, s), ehEu(u) ? "Sua senha foi trocada." : `Senha de ${u.email} trocada. No próximo acesso, ela escolhe uma senha nova.`);
   };
 
   const apagar = (u: Usuaria) => {

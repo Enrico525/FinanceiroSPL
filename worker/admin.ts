@@ -65,9 +65,9 @@ export async function buscarUsuaria(env: AmbienteAdmin, id: string): Promise<Usu
 }
 
 /** Muda campos do app_metadata guardando os outros (lê a conta e grava tudo junto: admin e sair_antes convivem). */
-async function mudarAppMetadata(env: AmbienteAdmin, id: string, mudanca: Record<string, unknown>) {
+async function mudarAppMetadata(env: AmbienteAdmin, id: string, mudanca: Record<string, unknown>, outros: Record<string, unknown> = {}) {
   const conta = (await (await auth(env, `admin/users/${encodeURIComponent(id)}`)).json()) as { app_metadata?: Record<string, unknown> };
-  await auth(env, `admin/users/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ app_metadata: { ...conta.app_metadata, ...mudanca } }) });
+  await auth(env, `admin/users/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ ...outros, app_metadata: { ...conta.app_metadata, ...mudanca } }) });
 }
 
 /** Derruba as sessões abertas: as criadas até agora deixam de valer (worker/auth.ts). */
@@ -76,12 +76,13 @@ export const deslogar = (env: AmbienteAdmin, id: string) => mudarAppMetadata(env
 /** Dá ou tira a permissão de administradora (só o principal chama; o Worker confere). */
 export const definirAdmin = (env: AmbienteAdmin, { id, admin }: PedidoAdmin) => mudarAppMetadata(env, id, { admin });
 
-/** E-mail confirmado na hora: não há envio de e-mail (cadastro aberto desligado). */
+/** E-mail confirmado na hora: não há envio de e-mail (cadastro aberto desligado). No primeiro acesso, a pessoa troca a senha. */
 export const criarUsuaria = (env: AmbienteAdmin, { email, senha }: PedidoNovaUsuaria) =>
-  auth(env, "admin/users", { method: "POST", body: JSON.stringify({ email, password: senha, email_confirm: true }) });
+  auth(env, "admin/users", { method: "POST", body: JSON.stringify({ email, password: senha, email_confirm: true, app_metadata: { trocar_senha: true } }) });
 
-export const trocarSenha = (env: AmbienteAdmin, { id, senha }: PedidoSenha) =>
-  auth(env, `admin/users/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ password: senha }) });
+/** Senha definida por um administrador para outra pessoa: ela troca no próximo acesso (`obrigarTroca`). A própria, não. */
+export const trocarSenha = (env: AmbienteAdmin, { id, senha }: PedidoSenha, obrigarTroca: boolean) =>
+  mudarAppMetadata(env, id, { trocar_senha: obrigarTroca }, { password: senha });
 
 export const apagarUsuaria = (env: AmbienteAdmin, { id }: PedidoUsuaria) =>
   auth(env, `admin/users/${encodeURIComponent(id)}`, { method: "DELETE" });

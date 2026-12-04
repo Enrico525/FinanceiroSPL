@@ -15,6 +15,7 @@ import { copiaDoContrato } from "./copia";
 import { AvisosDeErro } from "./components/AvisosDeErro";
 import { Administrador } from "./components/Administrador";
 import { Configuracoes } from "./components/Configuracoes";
+import { TrocarSenha } from "./components/TrocarSenha";
 
 type Lado = "recibos" | "repasses" | "anteriores";
 /** geral: todos os extratos de uma vez. um: um extrato por vez, mantendo os recibos carregados. */
@@ -42,6 +43,7 @@ export function App() {
   // Só para mostrar a rodinha "Administrador": quem decide é o Worker (ADMIN_EMAIL).
   const [admin, setAdmin] = useState(false);
   const [principal, setPrincipal] = useState(false);
+  const [trocarSenha, setTrocarSenha] = useState(false);
   const [avisoSair, setAvisoSair] = useState(false);
   const [erroSessao, setErroSessao] = useState<string | null>(null);
   const [naoLogado, setNaoLogado] = useState(false);
@@ -126,6 +128,7 @@ export function App() {
         setDesenvolvimento(u.desenvolvimento);
         setAdmin(!!u.admin);
         setPrincipal(!!u.principal);
+        setTrocarSenha(!!u.trocarSenha);
       })
       .catch((e: Error) => {
         if (e instanceof ErroApi && e.codigo === "nao_autenticado") setNaoLogado(true);
@@ -506,6 +509,7 @@ export function App() {
     setUsuario(null);
     setAdmin(false);
     setPrincipal(false);
+    setTrocarSenha(false);
     setNaoLogado(true);
   };
 
@@ -519,6 +523,7 @@ export function App() {
             setDesenvolvimento(d.desenvolvimento);
             setAdmin(!!d.admin);
             setPrincipal(!!d.principal);
+            setTrocarSenha(!!d.trocarSenha);
           }, () => undefined);
         }}
       />
@@ -541,6 +546,7 @@ export function App() {
           </button>
         </div>
       </header>
+      {trocarSenha && <TrocarSenha aoTrocar={() => setTrocarSenha(false)} aoSair={encerrar} />}
       <AvisoAtualizacao />
       <AvisosDeErro />
       {avisoSair && (
