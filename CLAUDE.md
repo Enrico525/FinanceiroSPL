@@ -55,6 +55,11 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   Worker a lê em toda requisição (`autenticarComPapel`), então tirar vale na hora. Nomeada vê a mesma página, mas só
   mexe (senha, apagar) em usuárias comuns e na própria senha; conta de administradora só o principal mexe; a conta do
   principal ninguém mexe (só ele troca a própria senha); ninguém apaga a si mesmo. Pedido do usuário.
+- E-mail ao criar conta (04/12/2026, pedido do usuário): o administrador continua criando a conta no app; logo
+  depois o Worker pede ao Supabase o envio de "redefinir senha" (`auth/v1/recover`, `mandarBoasVindas`), cujo modelo
+  "Reset password" foi trocado por **só o link do app** (`docs/email-boas-vindas.html`, colado pelo usuário no
+  painel; sem senha nem link de redefinição; o app não tem "esqueci a senha"). Falha no envio não desfaz a conta: a
+  tela avisa para passar o endereço à mão.
 - Troca de senha obrigatória (04/12/2026, pedido do usuário): conta criada pelo administrador, ou com a senha trocada
   por ele (menos a própria), ganha `app_metadata.trocar_senha`; `/api/eu` avisa e o app abre um pop-up na frente de
   tudo (`TrocarSenha.tsx`, `<dialog>` modal, sem fechar com Esc; só "Trocar senha" ou "Sair"). A pessoa troca em

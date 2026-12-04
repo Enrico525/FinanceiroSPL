@@ -80,6 +80,19 @@ export const definirAdmin = (env: AmbienteAdmin, { id, admin }: PedidoAdmin) => 
 export const criarUsuaria = (env: AmbienteAdmin, { email, senha }: PedidoNovaUsuaria) =>
   auth(env, "admin/users", { method: "POST", body: JSON.stringify({ email, password: senha, email_confirm: true, app_metadata: { trocar_senha: true } }) });
 
+/**
+ * Boas-vindas com o link do app para a conta recém-criada. Usa o envio de "redefinir senha" do Supabase (o app não tem
+ * "esqueci a senha"), com o modelo "Reset password" trocado por um texto de boas-vindas, sem link de redefinição.
+ * Falha no envio não desfaz a conta: só avisa o administrador.
+ */
+export async function mandarBoasVindas(env: AmbienteAdmin, email: string): Promise<boolean> {
+  try {
+    return (await supabaseAuth(env, "recover", { method: "POST", body: JSON.stringify({ email }) })).ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Senha definida por um administrador para outra pessoa: ela troca no próximo acesso (`obrigarTroca`). A própria, não. */
 export const trocarSenha = (env: AmbienteAdmin, { id, senha }: PedidoSenha, obrigarTroca: boolean) =>
   mudarAppMetadata(env, id, { trocar_senha: obrigarTroca }, { password: senha });

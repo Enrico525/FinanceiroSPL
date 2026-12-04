@@ -22,13 +22,13 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
   }, []);
 
   /** Roda a ação, mostra o resultado e recarrega a lista. */
-  const fazer = async (acao: () => Promise<unknown>, sucesso: string) => {
+  const fazer = async <T,>(acao: () => Promise<T>, sucesso: string | ((r: T) => string)) => {
     setOcupado(true);
     setErro("");
     setAviso("");
     try {
-      await acao();
-      setAviso(sucesso);
+      const r = await acao();
+      setAviso(typeof sucesso === "string" ? sucesso : sucesso(r));
       await recarregar();
       return true;
     } catch (e) {
@@ -41,7 +41,13 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
 
   const criar = async (e: FormEvent) => {
     e.preventDefault();
-    if (await fazer(() => criarUsuaria(email.trim(), senha), `Acesso criado para ${email.trim()}. No primeiro acesso, ela troca a senha.`)) {
+    if (await fazer(
+        () => criarUsuaria(email.trim(), senha),
+        (r) =>
+          `Acesso criado para ${email.trim()}. ` +
+          (r.email ? "Ela vai receber um e-mail com o link do app (a senha você passa para ela)." : "Não deu para mandar o e-mail com o link: passe o endereço do app para ela.") +
+          " No primeiro acesso, ela troca a senha.",
+      )) {
       setEmail("");
       setSenha("");
     }
