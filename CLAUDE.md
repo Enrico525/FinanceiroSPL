@@ -38,9 +38,11 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   pede ao Supabase Auth (`auth/v1/otp`, `create_user: false`) um código para o e-mail cadastrado e devolve só um cookie
   curto `__Host-codigo` (JWT com id + e-mail, 10 min, audience "codigo"); `/auth/codigo` confere no Supabase
   (`auth/v1/verify`, tipo "email", limite por e-mail) e só então cria a sessão. Liga com o Secret `CODIGO_EMAIL` =
-  "ligado" (sem ele, só senha). O envio usa SMTP próprio no Supabase: caixa da Universonet (@specialimoveis.com.br,
-  server9.universonet.com.br), escolhida pelo usuário; o SMTP padrão do Supabase só manda para membros do projeto.
-  Sem app autenticador (o usuário preferiu e-mail).
+  "ligado" (ligado em 04/12/2026; sem ele, só senha). Envio por SMTP próprio no Supabase: uma **conta Gmail criada só
+  para isso** (smtp.gmail.com:465, senha de app do Google, configurada pelo usuário no painel); a caixa da Universonet
+  não funcionou (servidor do site × servidor de e-mail, erro 535) e o SMTP padrão do Supabase só manda para membros do
+  projeto. Modelo "Magic Link" do Supabase com `{{ .Token }}` (sem link) e a logo do app; código vale 3 min (Email OTP
+  Expiration = 180). Sem app autenticador (o usuário preferiu e-mail).
 - Área do administrador (03/12/2026, substitui "sem área admin no app"): página "Administrador", aberta pela rodinha de
   configurações, só para o e-mail do Secret `ADMIN_EMAIL` (o Worker confere em toda chamada; para as outras, as rotas
   `/api/admin/*` respondem 404; sem o Secret, ninguém é administrador). Lá: listar, criar (e-mail + senha, e-mail já
@@ -48,7 +50,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   a si mesmo. **Senhas não podem ser vistas** (o Supabase guarda só o hash), só definidas ou trocadas. Também: ver os
   dois logs (`conferencia_log` e `represados_log`; `service_role` passou a ter `select` neles) e baixar um JSON com a
   conferência do dia guardada (dados lidos + decisões, com nomes/CPF/contas; só vai para o computador dele). O painel do
-  Supabase continua valendo. Sem “esqueci a senha” automático; sem 2FA (pode ser acrescentado com TOTP).
+  Supabase continua valendo. Sem “esqueci a senha” automático.
 - Assets estáticos são públicos (não contêm dados); só a API exige login.
 - Contrato frontend↔Worker em `shared/contrato.ts` (zod). O mesmo schema vira o JSON Schema enviado à OpenAI.
 - Conferência de referências: todo `trecho_literal` citado pela IA é procurado na página indicada (`src/conferencia.ts`).
@@ -219,10 +221,6 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Testes usam só dados fictícios. **Nunca** versionar PDFs ou textos reais (têm CPF, nomes, contas).
 
 ## Pendências (aguardando o negócio)
-
-- Código por e-mail no login (03/12/2026): pronto no app, **desligado**. Falta o usuário configurar no Supabase o SMTP
-  da caixa da Universonet e o modelo "Magic Link" com `{{ .Token }}`; depois de um e-mail de teste chegar, gravar
-  `CODIGO_EMAIL` = "ligado".
 
 - Log dos represados com uma linha só por limpeza ("limpou", 02/12/2026): está em `supabase/represados.sql`, mas o
   MCP do Supabase recusa trocar gatilho de tabela existente. Falta o usuário rodar o arquivo no SQL Editor; até lá
