@@ -95,10 +95,12 @@ export function Login({ aoEntrar }: { aoEntrar: (usuario: string) => void }) {
             <p>Mandamos um código para o seu e-mail. Digite-o abaixo (vale por poucos minutos; veja também o spam).</p>
             <label className="campo">
               Código do e-mail
+              {/* key: campo novo, sem herdar o e-mail digitado antes; sem sugestões do navegador. */}
               <input
+                key="codigo"
                 name="codigo"
                 inputMode="numeric"
-                autoComplete="one-time-code"
+                autoComplete="off"
                 required
                 pattern="[0-9 ]{6,12}"
                 maxLength={12}
