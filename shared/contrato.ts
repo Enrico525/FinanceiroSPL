@@ -232,7 +232,7 @@ export type PedidoUsuaria = z.infer<typeof PedidoUsuaria>;
 export const PedidoSenha = z.strictObject({ id: IdUsuaria, senha: Senha });
 export type PedidoSenha = z.infer<typeof PedidoSenha>;
 /** Páginas que os grupos de acesso liberam (a página Administrador é só dos administradores). */
-export const PAGINAS = ["juntar", "um", "geral", "represados"] as const;
+export const PAGINAS = ["juntar", "um", "geral", "represados", "calendario"] as const;
 export type Pagina = (typeof PAGINAS)[number];
 const Paginas = z.array(z.enum(PAGINAS)).max(PAGINAS.length).transform((l) => [...new Set(l)]);
 const NomeGrupo = z.string().trim().min(1).max(60);

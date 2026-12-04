@@ -626,6 +626,11 @@ export function App() {
                     <p className="subtitulo">Seu acesso ainda não libera nenhuma página. Fale com o administrador para entrar num grupo.</p>
                   </>
                 )
+              ) : pagina === "calendario" ? (
+                <>
+                  <h1>Calendário de contas</h1>
+                  <p className="subtitulo">Em construção.</p>
+                </>
               ) : pagina === "juntar" ? (
                 <>
                   <h1>Juntar PDF</h1>
