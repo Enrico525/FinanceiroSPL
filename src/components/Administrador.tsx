@@ -1,7 +1,26 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { PAGINAS } from "../paginas";
+import { Janela } from "./Janela";
 import type { Pagina } from "../../shared/contrato";
-import { apagarGrupo, criarGrupo, definirGrupos, listarGrupos, mudarGrupo, type Grupo, apagarUsuaria, criarUsuaria, definirAdmin, deslogarTodas, deslogarUsuaria, lerConferencia, lerLogs, listarUsuarias, trocarSenha, type LinhaLog, type Usuaria } from "../api";
+import {
+  apagarGrupo,
+  criarGrupo,
+  definirGrupos,
+  listarGrupos,
+  mudarGrupo,
+  type Grupo,
+  apagarUsuaria,
+  criarUsuaria,
+  definirAdmin,
+  deslogarTodas,
+  deslogarUsuaria,
+  lerConferencia,
+  lerLogs,
+  listarUsuarias,
+  trocarSenha,
+  type LinhaLog,
+  type Usuaria,
+} from "../api";
 
 const data = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
 
@@ -47,13 +66,17 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
 
   const criar = async (e: FormEvent) => {
     e.preventDefault();
-    if (await fazer(
+    if (
+      await fazer(
         () => criarUsuaria(email.trim(), senha),
         (r) =>
           `Acesso criado para ${email.trim()}. ` +
-          (r.email ? "A pessoa vai receber um e-mail com o link do app (a senha você passa em mãos)." : "Não deu para mandar o e-mail com o link: passe o endereço do app à pessoa.") +
+          (r.email
+            ? "A pessoa vai receber um e-mail com o link do app (a senha você passa em mãos)."
+            : "Não deu para mandar o e-mail com o link: passe o endereço do app à pessoa.") +
           " No primeiro acesso, a senha precisa ser trocada.",
-      )) {
+      )
+    ) {
       setEmail("");
       setSenha("");
     }
@@ -68,7 +91,8 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
       setPaginasGrupo([]);
     }
   };
-  const mudarPaginaDoGrupo = (g: Grupo, p: Pagina) => fazer(() => mudarGrupo({ ...g, paginas: alternar(g.paginas, p) }), `Páginas do grupo ${g.nome} atualizadas.`);
+  const mudarPaginaDoGrupo = (g: Grupo, p: Pagina) =>
+    fazer(() => mudarGrupo({ ...g, paginas: alternar(g.paginas, p) }), `Páginas do grupo ${g.nome} atualizadas.`);
   const renomearGrupo = (g: Grupo) => {
     const nome = prompt("Novo nome do grupo:", g.nome)?.trim();
     if (nome && nome !== g.nome) fazer(() => mudarGrupo({ ...g, nome }), `Grupo renomeado para ${nome}.`);
@@ -77,14 +101,27 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
     if (!confirm(`Apagar o grupo ${g.nome}? Quem está nele perde as páginas que só ele libera.`)) return;
     fazer(() => apagarGrupo(g.id), `Grupo ${g.nome} apagado.`);
   };
-  const mudarGrupoDaPessoa = (u: Usuaria, g: Grupo) =>
-    fazer(() => definirGrupos(u.id, alternar(u.grupos.filter((id) => grupos.some((x) => x.id === id)), g.id)), `Grupos de ${u.email} atualizados.`);
+  const [janelaGrupos, setJanelaGrupos] = useState(false);
+  const [gruposDe, setGruposDe] = useState<Usuaria | null>(null);
+  const [escolhidos, setEscolhidos] = useState<string[]>([]);
+  const abrirGruposDe = (u: Usuaria) => {
+    setErro("");
+    setEscolhidos(u.grupos.filter((id) => grupos.some((g) => g.id === id)));
+    setGruposDe(u);
+  };
+  const salvarGruposDe = async () => {
+    if (gruposDe && (await fazer(() => definirGrupos(gruposDe.id, escolhidos), `Grupos de ${gruposDe.email} atualizados.`)))
+      setGruposDe(null);
+  };
 
   const novaSenha = (u: Usuaria) => {
     const s = prompt(`Nova senha para ${u.email} (mínimo 8 caracteres):`);
     if (s === null) return;
     if (s.length < 8) return setErro("A senha precisa de pelo menos 8 caracteres.");
-    fazer(() => trocarSenha(u.id, s), ehEu(u) ? "Sua senha foi trocada." : `Senha de ${u.email} trocada. No próximo acesso, a pessoa escolhe uma senha nova.`);
+    fazer(
+      () => trocarSenha(u.id, s),
+      ehEu(u) ? "Sua senha foi trocada." : `Senha de ${u.email} trocada. No próximo acesso, a pessoa escolhe uma senha nova.`,
+    );
   };
 
   const apagar = (u: Usuaria) => {
@@ -98,7 +135,10 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
       ? `Dar permissão de administrador a ${u.email}? Com ela, a pessoa poderá criar e apagar acessos, trocar senhas, ver os logs e baixar a conferência do dia.`
       : `Tirar a permissão de administrador de ${u.email}?`;
     if (!confirm(texto)) return;
-    fazer(() => definirAdmin(u.id, dar), dar ? `${u.email} agora tem permissão de administrador.` : `${u.email} não tem mais permissão de administrador.`);
+    fazer(
+      () => definirAdmin(u.id, dar),
+      dar ? `${u.email} agora tem permissão de administrador.` : `${u.email} não tem mais permissão de administrador.`,
+    );
   };
 
   const deslogar = (u: Usuaria) => {
@@ -128,9 +168,20 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
   return (
     <>
       <h1>Administrador</h1>
-      <p className="subtitulo">Só administradores veem esta página{principal ? " (você é o principal: só você dá e tira a permissão de administrador)" : ""}. Senhas não podem ser vistas (o Supabase guarda só um código embaralhado): dá para trocar.</p>
-      {erro && <p className="erro" role="alert">{erro}</p>}
-      {aviso && <p className="caso__meta" role="status">{aviso}</p>}
+      <p className="subtitulo">
+        Só administradores veem esta página{principal ? " (você é o principal: só você dá e tira a permissão de administrador)" : ""}.
+        Senhas não podem ser vistas (o Supabase guarda só um código embaralhado): dá para trocar.
+      </p>
+      {erro && (
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+      )}
+      {aviso && (
+        <p className="caso__meta" role="status">
+          {aviso}
+        </p>
+      )}
 
       <section className="admin">
         <h2>Acessos</h2>
@@ -141,7 +192,14 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
           </label>
           <label className="campo">
             Senha
-            <input type="text" required minLength={8} value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="new-password" />
+            <input
+              type="text"
+              required
+              minLength={8}
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+              autoComplete="new-password"
+            />
           </label>
           <button type="submit" className="botao" disabled={ocupado}>
             Criar acesso
@@ -179,18 +237,16 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
                   <td>{data(u.ultimoAcesso)}</td>
                   <td>
                     {u.admin || u.principal ? (
-                      <span className="caso__meta">Todas as páginas (administrador)</span>
-                    ) : !grupos.length ? (
-                      <span className="caso__meta">Crie um grupo abaixo</span>
+                      <span className="caso__meta">Todas (administrador)</span>
                     ) : (
-                      <div className="admin__grupos">
-                        {grupos.map((g) => (
-                          <label key={g.id} className="admin__marca">
-                            <input type="checkbox" checked={u.grupos.includes(g.id)} disabled={ocupado || !podeMexer(u)} onChange={() => mudarGrupoDaPessoa(u, g)} />
-                            {g.nome}
-                          </label>
-                        ))}
-                      </div>
+                      <button
+                        type="button"
+                        className="botao botao--pequeno botao--secundario"
+                        disabled={ocupado || !podeMexer(u)}
+                        onClick={() => abrirGruposDe(u)}
+                      >
+                        Grupos ({u.grupos.filter((id) => grupos.some((g) => g.id === id)).length})
+                      </button>
                     )}
                   </td>
                   <td className="admin__acoes">
@@ -225,73 +281,128 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
       <section className="admin">
         <h2>Grupos de acesso</h2>
         <p className="caso__meta">
-          Cada grupo libera páginas. A pessoa vê as páginas de todos os grupos em que está; sem grupo, não vê nenhuma.
-          Administradores veem todas.
+          Cada grupo libera páginas. A pessoa vê as páginas de todos os grupos em que está; sem grupo, não vê nenhuma. Administradores veem
+          todas.
         </p>
-        <form className="admin__form" onSubmit={novoGrupo}>
-          <label className="campo">
-            Nome do grupo
-            <input required maxLength={60} value={nomeGrupo} onChange={(e) => setNomeGrupo(e.target.value)} />
-          </label>
-          <fieldset className="admin__grupos">
-            <legend>Páginas</legend>
-            {PAGINAS.map((p) => (
-              <label key={p.id} className="admin__marca">
-                <input type="checkbox" checked={paginasGrupo.includes(p.id)} onChange={() => setPaginasGrupo(alternar(paginasGrupo, p.id))} />
-                {p.nome}
+        <button type="button" className="botao botao--secundario" onClick={() => setJanelaGrupos(true)}>
+          Grupos de acesso ({grupos.length})
+        </button>
+        {janelaGrupos && (
+          <Janela titulo="Grupos de acesso" aoFechar={() => setJanelaGrupos(false)}>
+            {erro && (
+              <p className="erro" role="alert">
+                {erro}
+              </p>
+            )}
+            <form className="admin__form" onSubmit={novoGrupo}>
+              <label className="campo">
+                Nome do grupo
+                <input required maxLength={60} value={nomeGrupo} onChange={(e) => setNomeGrupo(e.target.value)} />
               </label>
-            ))}
-          </fieldset>
-          <button type="submit" className="botao" disabled={ocupado}>
-            Criar grupo
-          </button>
-        </form>
-        {grupos.length > 0 && (
-          <table className="admin__tabela">
-            <thead>
-              <tr>
-                <th scope="col">Grupo</th>
+              <fieldset className="admin__grupos">
+                <legend>Páginas</legend>
                 {PAGINAS.map((p) => (
-                  <th key={p.id} scope="col">
+                  <label key={p.id} className="admin__marca">
+                    <input
+                      type="checkbox"
+                      checked={paginasGrupo.includes(p.id)}
+                      onChange={() => setPaginasGrupo(alternar(paginasGrupo, p.id))}
+                    />
                     {p.nome}
-                  </th>
+                  </label>
                 ))}
-                <th scope="col">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {grupos.map((g) => (
-                <tr key={g.id}>
-                  <td>{g.nome}</td>
-                  {PAGINAS.map((p) => (
-                    <td key={p.id}>
-                      <input
-                        type="checkbox"
-                        aria-label={`${p.nome} no grupo ${g.nome}`}
-                        checked={g.paginas.includes(p.id)}
-                        disabled={ocupado}
-                        onChange={() => mudarPaginaDoGrupo(g, p.id)}
-                      />
-                    </td>
+              </fieldset>
+              <button type="submit" className="botao" disabled={ocupado}>
+                Criar grupo
+              </button>
+            </form>
+            {grupos.length > 0 && (
+              <table className="admin__tabela">
+                <thead>
+                  <tr>
+                    <th scope="col">Grupo</th>
+                    {PAGINAS.map((p) => (
+                      <th key={p.id} scope="col">
+                        {p.nome}
+                      </th>
+                    ))}
+                    <th scope="col">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {grupos.map((g) => (
+                    <tr key={g.id}>
+                      <td>{g.nome}</td>
+                      {PAGINAS.map((p) => (
+                        <td key={p.id}>
+                          <input
+                            type="checkbox"
+                            aria-label={`${p.nome} no grupo ${g.nome}`}
+                            checked={g.paginas.includes(p.id)}
+                            disabled={ocupado}
+                            onChange={() => mudarPaginaDoGrupo(g, p.id)}
+                          />
+                        </td>
+                      ))}
+                      <td className="admin__acoes">
+                        <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => renomearGrupo(g)}>
+                          Renomear
+                        </button>
+                        <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => tirarGrupo(g)}>
+                          Apagar
+                        </button>
+                      </td>
+                    </tr>
                   ))}
-                  <td className="admin__acoes">
-                    <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => renomearGrupo(g)}>
-                      Renomear
-                    </button>
-                    <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => tirarGrupo(g)}>
-                      Apagar
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                </tbody>
+              </table>
+            )}
+          </Janela>
         )}
       </section>
 
+      {gruposDe && (
+        <Janela titulo={`Grupos de ${gruposDe.email}`} aoFechar={() => setGruposDe(null)}>
+          {!grupos.length ? (
+            <p className="caso__meta">Ainda não há grupos. Crie em "Grupos de acesso".</p>
+          ) : (
+            <div className="janela__lista">
+              {grupos.map((g) => (
+                <label key={g.id} className="admin__marca">
+                  <input type="checkbox" checked={escolhidos.includes(g.id)} onChange={() => setEscolhidos(alternar(escolhidos, g.id))} />
+                  <span>
+                    <strong>{g.nome}</strong>
+                    <span className="caso__meta">
+                      {" "}
+                      ·{" "}
+                      {g.paginas.length
+                        ? PAGINAS.filter((p) => g.paginas.includes(p.id))
+                            .map((p) => p.nome)
+                            .join(", ")
+                        : "nenhuma página"}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+          {erro && (
+            <p className="erro" role="alert">
+              {erro}
+            </p>
+          )}
+          <button type="button" className="botao" disabled={ocupado || !grupos.length} onClick={salvarGruposDe}>
+            Salvar
+          </button>
+        </Janela>
+      )}
+
       <section className="admin">
         <h2>Conferência do dia</h2>
-        <p className="caso__meta">Salva no computador um arquivo com os dados lidos e as decisões da conferência guardada agora (tem nomes, CPF e contas: guarde com cuidado).</p>
+        <p className="caso__meta">
+          Salva no computador um arquivo com os dados lidos e as decisões da conferência guardada agora (tem nomes, CPF e contas: guarde com
+          cuidado).
+        </p>
         <button type="button" className="botao botao--secundario" disabled={ocupado} onClick={copiarConferencia}>
           Baixar cópia da conferência do dia
         </button>
@@ -300,7 +411,11 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
       <section className="admin">
         <h2>Logs (últimos 30 dias)</h2>
         {!logs ? (
-          <button type="button" className="botao botao--secundario" onClick={() => lerLogs().then(setLogs, (e: Error) => setErro(e.message))}>
+          <button
+            type="button"
+            className="botao botao--secundario"
+            onClick={() => lerLogs().then(setLogs, (e: Error) => setErro(e.message))}
+          >
             Ver logs
           </button>
         ) : (
