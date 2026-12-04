@@ -22,13 +22,13 @@ export function criarSessao(usuario: string, env: AmbienteSessao, segundos = DUR
     .sign(chave(env));
 }
 
-/** Usuário da sessão se assinatura e validade conferem; senão null. */
-export async function lerSessao(request: Request, env: AmbienteSessao): Promise<string | null> {
+/** Id da usuária e quando a sessão foi criada (segundos), se assinatura e validade conferem; senão null. */
+export async function lerSessao(request: Request, env: AmbienteSessao): Promise<{ id: string; criada: number } | null> {
   const token = lerCookie(request, COOKIE_SESSAO);
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, chave(env), { audience: "sessao", algorithms: ["HS256"] });
-    return typeof payload.usuario === "string" ? payload.usuario : null;
+    return typeof payload.usuario === "string" && typeof payload.iat === "number" ? { id: payload.usuario, criada: payload.iat } : null;
   } catch {
     return null;
   }

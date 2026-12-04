@@ -64,9 +64,17 @@ export async function buscarUsuaria(env: AmbienteAdmin, id: string): Promise<Usu
   return comoUsuaria((await r.json()) as Record<string, unknown>);
 }
 
+/** Muda campos do app_metadata guardando os outros (lê a conta e grava tudo junto: admin e sair_antes convivem). */
+async function mudarAppMetadata(env: AmbienteAdmin, id: string, mudanca: Record<string, unknown>) {
+  const conta = (await (await auth(env, `admin/users/${encodeURIComponent(id)}`)).json()) as { app_metadata?: Record<string, unknown> };
+  await auth(env, `admin/users/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ app_metadata: { ...conta.app_metadata, ...mudanca } }) });
+}
+
+/** Derruba as sessões abertas: as criadas até agora deixam de valer (worker/auth.ts). */
+export const deslogar = (env: AmbienteAdmin, id: string) => mudarAppMetadata(env, id, { sair_antes: Math.floor(Date.now() / 1000) });
+
 /** Dá ou tira a permissão de administradora (só o principal chama; o Worker confere). */
-export const definirAdmin = (env: AmbienteAdmin, { id, admin }: PedidoAdmin) =>
-  auth(env, `admin/users/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ app_metadata: { admin } }) });
+export const definirAdmin = (env: AmbienteAdmin, { id, admin }: PedidoAdmin) => mudarAppMetadata(env, id, { admin });
 
 /** E-mail confirmado na hora: não há envio de e-mail (cadastro aberto desligado). */
 export const criarUsuaria = (env: AmbienteAdmin, { email, senha }: PedidoNovaUsuaria) =>

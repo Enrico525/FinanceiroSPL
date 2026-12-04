@@ -55,6 +55,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   Worker a lê em toda requisição (`autenticarComPapel`), então tirar vale na hora. Nomeada vê a mesma página, mas só
   mexe (senha, apagar) em usuárias comuns e na própria senha; conta de administradora só o principal mexe; a conta do
   principal ninguém mexe (só ele troca a própria senha); ninguém apaga a si mesmo. Pedido do usuário.
+- Deslogar (04/12/2026, pedido do usuário): na página Administrador, **só o principal** tem "Deslogar" em cada usuária
+  (menos ele) e "Deslogar todas (menos você)". O Worker grava `app_metadata.sair_antes` (segundos) na conta, lendo e
+  regravando o app_metadata inteiro para não perder `admin`; em toda requisição, sessão com `iat` até esse instante não
+  vale (`autenticarComPapel`). Não desfaz o "Confiar neste computador" (para isso, trocar o `SESSION_SECRET`).
 - Área do administrador (03/12/2026, substitui "sem área admin no app"): página "Administrador", aberta pela rodinha de
   configurações, só para o e-mail do Secret `ADMIN_EMAIL` (o Worker confere em toda chamada; para as outras, as rotas
   `/api/admin/*` respondem 404; sem o Secret, ninguém é administrador). Lá: listar, criar (e-mail + senha, e-mail já

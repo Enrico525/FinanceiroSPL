@@ -582,6 +582,35 @@ describe("área do administrador", () => {
       expect(doAuth().filter((c) => c.init.method === "DELETE")).toHaveLength(0);
     });
 
+    it("deslogar: sessão criada antes do corte cai, a nova vale; a permissão de admin da conta continua", async () => {
+      const env = await ambiente(NOMEADA);
+      const token = await criarSessao(ID, env);
+      usuaria = { id: ID, email: EMAIL, app_metadata: { admin: true, sair_antes: Math.floor(Date.now() / 1000) } };
+      expect(await autenticar(comSessao(token), env)).toBeNull();
+      usuaria = { id: ID, email: EMAIL, app_metadata: { admin: true, sair_antes: Math.floor(Date.now() / 1000) - 60 } };
+      expect(await autenticar(comSessao(token), env)).toBe(EMAIL);
+
+      outras[OUTRA] = { id: OUTRA, email: "outra@exemplo.com", app_metadata: { provider: "email", admin: true } };
+      expect((await chamar("/api/admin/usuarias/deslogar", { id: OUTRA })).status).toBe(200);
+      const put = JSON.parse(doAuth().find((c) => c.init.method === "PUT")!.init.body as string);
+      expect(put.app_metadata).toMatchObject({ provider: "email", admin: true });
+      expect(typeof put.app_metadata.sair_antes).toBe("number");
+    });
+
+    it("deslogar é só do principal; deslogar todas pula o próprio principal", async () => {
+      expect((await chamar("/api/admin/usuarias/deslogar", { id: ID })).status).toBe(400); // a si mesmo, não
+      usuaria = { id: ID, email: EMAIL, app_metadata: { admin: true } };
+      expect((await chamar("/api/admin/usuarias/deslogar", { id: OUTRA }, NOMEADA)).status).toBe(400);
+      expect((await chamar("/api/admin/usuarias/deslogar-todas", {}, NOMEADA)).status).toBe(400);
+      expect(doAuth().filter((c) => c.init.method === "PUT")).toHaveLength(0);
+
+      usuaria = { id: ID, email: EMAIL };
+      rest = { status: 200, corpo: JSON.stringify({ users: [{ id: ID, email: EMAIL }, { id: OUTRA, email: "outra@exemplo.com" }, { id: PRINCIPAL, email: "chefe@exemplo.com" }] }) };
+      expect((await chamar("/api/admin/usuarias/deslogar-todas", {})).status).toBe(200);
+      const alvos = doAuth().filter((c) => c.init.method === "PUT").map((c) => c.url.split("/admin/users/")[1]);
+      expect(alvos.sort()).toEqual([OUTRA, PRINCIPAL].sort());
+    });
+
     it("sem a permissão (ou tirada), volta a não ver a área", async () => {
       usuaria = { id: ID, email: EMAIL, app_metadata: { admin: false } };
       expect((await chamar("/api/admin/usuarias", undefined, NOMEADA)).status).toBe(404);

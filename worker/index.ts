@@ -1,5 +1,5 @@
 import { PedidoAdmin, PedidoAlerta, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
-import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, trocarSenha } from "./admin";
+import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, trocarSenha } from "./admin";
 import { enviarAlerta, ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
@@ -86,6 +86,16 @@ export default {
             // Ninguém apaga a si mesmo (ficaria trancado fora).
             if (!pedido.success || !alvo?.podeMexer || alvo.propria) return erro("requisicao_invalida");
             await apagarUsuaria(env, pedido.data);
+          } else if (url.pathname === "/api/admin/usuarias/deslogar") {
+            // Só o principal; ele não desloga a si mesmo por aqui (tem o "Sair").
+            const pedido = PedidoUsuaria.safeParse(lido.corpo);
+            const alvo = pedido.success ? await conferir(pedido.data.id) : null;
+            if (!pedido.success || !principal || !alvo || alvo.propria) return erro("requisicao_invalida");
+            await deslogar(env, pedido.data.id);
+          } else if (url.pathname === "/api/admin/usuarias/deslogar-todas") {
+            if (!principal) return erro("requisicao_invalida");
+            const contas = (await listarUsuarias(env)).filter((u) => u.email.toLowerCase() !== usuario.toLowerCase());
+            await Promise.all(contas.map((u) => deslogar(env, u.id)));
           } else if (url.pathname === "/api/admin/usuarias/admin") {
             const pedido = PedidoAdmin.safeParse(lido.corpo);
             const alvo = pedido.success ? await conferir(pedido.data.id) : null;
