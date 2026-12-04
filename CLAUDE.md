@@ -232,6 +232,11 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   (02/12/2026) um arquivo JSON no Telegram com a cópia dos recibos e extratos lidos dele (`src/copia.ts`): lançamentos
   e **valores** (liberados pelo usuário só nessa cópia), sem nome, CPF/CNPJ, conta, endereço nem nome de arquivo;
   proprietários viram "Proprietário A/B" (mesmo apelido = mesma pessoa). O Worker recusa cópia com nome ou campo a mais. Texto puro no Telegram (sem `parse_mode`).
+  Chat (04/12/2026, pedido do usuário): depois de enviar, a janela vira conversa; a pessoa manda mais mensagens e o
+  responsável responde no Telegram com "Responder" em cima da mensagem dela. O Worker lê as pendentes do bot
+  (`getUpdates` sem confirmar, `/api/alerta/respostas`) e devolve só respostas do chat do responsável a mensagens daquela
+  aba cujo cabeçalho traz o e-mail da pessoa. **Nada fica guardado no app**: a conversa vive na memória da aba (fechar
+  apaga); o Telegram segura as pendentes por 24 h (até 100). Busca a cada 5 s só com a janela aberta e a aba à vista.
 - Total do NIDO × soma do app (02/12/2026): no relatório (só em "Todos", só na tela), a pessoa digita o total do lote
   no NIDO e o app compara com o "Total a repassar" (`compararComNido`). Bate: ✓. Não bate: mostra a diferença e o que
   tem exatamente esse valor entre o que ficou fora da soma (duas versões, duplicidade, já pago antes, represado da

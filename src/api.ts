@@ -1,4 +1,4 @@
-import type { Pagina, CodigoErro, Conferencia, PedidoAlerta, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
+import type { Pagina, CodigoErro, Conferencia, PedidoAlerta, RespostaChat, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
 
 const MENSAGENS: Record<CodigoErro, string> = {
   nao_autenticado: "Sua sessão terminou. Recarregue a página para entrar novamente.",
@@ -75,7 +75,10 @@ export const apagarRepresados = (ids: number[]) =>
 
 /** Alerta no Telegram do responsável (automático, de regra, ou "Avisar um problema"). */
 export const enviarAlerta = (pedido: PedidoAlerta) =>
-  chamar<{ ok: true }>("/api/alerta", { method: "POST", headers: DO_APP, body: JSON.stringify(pedido) });
+  chamar<{ ok: true; mensagem: number | null }>("/api/alerta", { method: "POST", headers: DO_APP, body: JSON.stringify(pedido) });
+/** Respostas do responsável (Telegram) às mensagens desta aba no chat do "Avisar um problema". */
+export const buscarRespostas = (ids: number[]) =>
+  chamar<RespostaChat[]>("/api/alerta/respostas", { method: "POST", headers: DO_APP, body: JSON.stringify({ ids }) });
 
 /** Conferência do dia compartilhada. Com `versao`, o Worker responde `{ mesma: true }` se nada mudou. */
 export const lerConferencia = (versao: number | null) =>

@@ -508,6 +508,31 @@ describe("alertas no Telegram", () => {
     expect(await (await pedir({ tipo: "manual", contrato: "", texto: "oi" }, {})).json()).toEqual({ erro: "falha_alerta" });
   });
 
+  it("chat: devolve o id da mensagem e só as respostas do responsável às mensagens desta pessoa", async () => {
+    const msg = (id: number, chat: number, texto: string, responde: number, original: string) => ({
+      message: { message_id: id, date: 1, chat: { id: chat }, text: texto, reply_to_message: { message_id: responde, text: original } },
+    });
+    const meu = `💬 ${EMAIL} · 04/12/2026 10:00`;
+    globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+      chamadas.push({ url, init });
+      if (url.includes("/auth/v1/admin/users/")) return Response.json(usuaria);
+      if (url.endsWith("/sendMessage")) return Response.json({ ok: true, result: { message_id: 7 } });
+      if (url.includes("/getUpdates"))
+        return Response.json({ ok: true, result: [
+          msg(100, 42, "Já vejo", 7, meu),
+          msg(101, 99, "de outro chat", 7, meu),
+          msg(102, 42, "outra mensagem", 8, meu),
+          msg(103, 42, "chamado de outra pessoa", 7, "💬 outra@exemplo.com · 04/12/2026 10:00"),
+        ] });
+      return new Response("{}");
+    }) as typeof fetch;
+    expect(await (await pedir({ tipo: "chat", texto: "oi" })).json()).toEqual({ ok: true, mensagem: 7 });
+    const env = await ambiente({ TELEGRAM_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" });
+    const headers = { Cookie: `${COOKIE_SESSAO}=${await criarSessao(ID, env)}`, Origin: URL_APP, "X-Requested-With": "plataforma-financeira", "Content-Type": "application/json" };
+    const r = await worker.fetch(new Request(`${URL_APP}/api/alerta/respostas`, { method: "POST", headers, body: JSON.stringify({ ids: [7] }) }), env);
+    expect(await r.json()).toEqual([{ id: 100, texto: "Já vejo", quando: 1000 }]);
+  });
+
   it("exige login", async () => {
     const r = await worker.fetch(new Request(`${URL_APP}/api/alerta`, { method: "POST", body: "{}" }), await ambiente());
     expect(r.status).toBe(401);
@@ -517,7 +542,7 @@ describe("alertas no Telegram", () => {
     const auto = montarMensagem({ tipo: "automatico", itens: [item, { ...item, extrato: "2" }] }, "a@b", "02/12/2026 14:32");
     expect(auto.match(/Provável motivo/g)).toHaveLength(1);
     expect(montarMensagem({ tipo: "manual", contrato: "14481", texto: "deveria ser Itaú" }, "a@b", "02/12/2026 14:32")).toBe(
-      "📝 Problema avisado por a@b · 02/12/2026 14:32\nContrato: 14481\n\ndeveria ser Itaú",
+      "📝 Problema avisado por a@b · 02/12/2026 14:32\nContrato: 14481\n\ndeveria ser Itaú\n\n↩️ Responda a esta mensagem para a pessoa ver no app.",
     );
   });
 });
