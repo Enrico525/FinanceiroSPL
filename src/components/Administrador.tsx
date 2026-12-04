@@ -12,6 +12,7 @@ import {
   apagarUsuaria,
   criarUsuaria,
   definirAdmin,
+  definirMaster,
   deslogarTodas,
   deslogarUsuaria,
   lerConferencia,
@@ -28,7 +29,9 @@ const data = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR"
  * Área do administrador (aberta pela rodinha de configurações; o Worker recusa as outras usuárias).
  * Senhas não podem ser lidas: o Supabase guarda só o hash. Dá para definir na criação e trocar.
  */
-export function Administrador({ eu, principal }: { eu: string; principal: boolean }) {
+export function Administrador({ eu, principal, master }: { eu: string; principal: boolean; master: boolean }) {
+  // Adm master: os poderes do principal, menos criar ou tirar outro master e mexer no principal ou em outro master.
+  const chefe = principal || master;
   const [usuarias, setUsuarias] = useState<Usuaria[] | null>(null);
   const [logs, setLogs] = useState<{ conferencia: LinhaLog[]; represados: LinhaLog[] } | null>(null);
   const [aviso, setAviso] = useState("");
@@ -141,6 +144,15 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
     );
   };
 
+  const mudarMaster = (u: Usuaria) => {
+    const dar = !u.master;
+    const texto = dar
+      ? `Tornar ${u.email} adm master? A pessoa poderá fazer tudo o que você faz, menos criar ou tirar outro adm master e mexer na sua conta.`
+      : `Tirar o adm master de ${u.email}? A pessoa continua administrador comum.`;
+    if (!confirm(texto)) return;
+    fazer(() => definirMaster(u.id, dar), dar ? `${u.email} agora é adm master.` : `${u.email} não é mais adm master.`);
+  };
+
   const deslogar = (u: Usuaria) => {
     if (!confirm(`Deslogar ${u.email}? Na próxima ação, a pessoa volta para a tela de login.`)) return;
     fazer(() => deslogarUsuaria(u.id), `Sessão de ${u.email} encerrada.`);
@@ -152,10 +164,10 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
 
   /** O Worker confere de novo; aqui só esconde o que não dá para fazer. */
   const ehEu = (u: Usuaria) => u.email.toLowerCase() === eu.toLowerCase();
-  const podeMexer = (u: Usuaria) => ehEu(u) || (!u.principal && (principal || !u.admin));
+  const podeMexer = (u: Usuaria) => ehEu(u) || (!u.principal && (principal || (chefe && !u.master) || !u.admin));
 
   const [acoesDe, setAcoesDe] = useState<Usuaria | null>(null);
-  const temAcoes = (u: Usuaria) => podeMexer(u) || (principal && (!ehEu(u) || !u.principal));
+  const temAcoes = (u: Usuaria) => podeMexer(u) || (principal && !ehEu(u) && !u.principal);
   /** Fecha o pop-up e segue para a ação (que pede confirmação ou a senha nova). */
   const fazerAcao = (acao: (u: Usuaria) => void) => {
     const u = acoesDe;
@@ -178,7 +190,7 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
     <>
       <h1>Administrador</h1>
       <p className="subtitulo">
-        Só administradores veem esta página{principal ? " (você é o principal: só você dá e tira a permissão de administrador)" : ""}.
+        Só administradores veem esta página{principal ? " (você é o principal: só você cria e tira o adm master)" : master ? " (você é adm master)" : ""}.
         Senhas não podem ser vistas (o Supabase guarda só um código embaralhado): dá para trocar.
       </p>
       {erro && (
@@ -214,7 +226,7 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
             Criar acesso
           </button>
         </form>
-        {principal && (
+        {chefe && (
           <p>
             <button type="button" className="botao botao--secundario botao--pequeno" disabled={ocupado} onClick={deslogarTodos}>
               Deslogar todos (menos você)
@@ -239,7 +251,7 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
                 <tr key={u.id}>
                   <td>
                     {u.email} {u.principal && <span className="selo">Administrador principal</span>}
-                    {u.admin && <span className="selo">Administrador</span>}{" "}
+                    {u.master ? <span className="selo">Adm master</span> : u.admin && <span className="selo">Administrador</span>}{" "}
                     {u.bloqueada && <span className="selo selo--manual">Bloqueado</span>}
                   </td>
                   <td>{data(u.criada)}</td>
@@ -368,14 +380,19 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
                 Trocar senha
               </button>
             )}
-            {principal && !ehEu(acoesDe) && (
+            {chefe && podeMexer(acoesDe) && !ehEu(acoesDe) && (
               <button type="button" className="botao botao--secundario" onClick={() => fazerAcao(deslogar)}>
                 Deslogar
               </button>
             )}
-            {principal && !acoesDe.principal && (
+            {chefe && podeMexer(acoesDe) && !ehEu(acoesDe) && (
               <button type="button" className="botao botao--secundario" onClick={() => fazerAcao(mudarAdmin)}>
                 {acoesDe.admin ? "Tirar permissão de administrador" : "Dar permissão de administrador"}
+              </button>
+            )}
+            {principal && !acoesDe.principal && !ehEu(acoesDe) && (
+              <button type="button" className="botao botao--secundario" onClick={() => fazerAcao(mudarMaster)}>
+                {acoesDe.master ? "Tirar adm master" : "Tornar adm master"}
               </button>
             )}
             {podeMexer(acoesDe) && !ehEu(acoesDe) && (

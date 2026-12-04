@@ -78,6 +78,12 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   tudo (`TrocarSenha.tsx`, `<dialog>` modal, sem fechar com Esc; só "Trocar senha" ou "Sair"). A pessoa troca em
   `/api/minha-senha` (só a própria conta), que desliga a marca. O Worker não bloqueia as outras rotas: a pessoa já
   passou por captcha, senha e código.
+- Adm master (04/12/2026, pedido do usuário): nível acima do administrador comum, com **os mesmos poderes do
+  principal** (deslogar uma pessoa ou todas, dar e tirar administrador comum, mexer em contas de administrador comum),
+  menos: criar ou tirar outro master (**só o principal**, "Tornar adm master" no pop-up de Ações) e mexer na conta do
+  principal ou de outro master. Fica em `app_metadata.master` (master é sempre administrador; tirar o administrador
+  tira o master). "Deslogar todos" do master pula ele, o principal e os outros masters. O Worker confere em toda
+  requisição (`chefe` em `worker/index.ts`).
 - Deslogar (04/12/2026, pedido do usuário): na página Administrador, **só o principal** tem "Deslogar" em cada usuária
   (menos ele) e "Deslogar todas (menos você)". O Worker grava `app_metadata.sair_antes` (segundos) na conta, lendo e
   regravando o app_metadata inteiro para não perder `admin`; em toda requisição, sessão com `iat` até esse instante não
