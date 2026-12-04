@@ -1,4 +1,4 @@
-import type { CodigoErro, Conferencia, PedidoAlerta, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
+import type { Pagina, CodigoErro, Conferencia, PedidoAlerta, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
 
 const MENSAGENS: Record<CodigoErro, string> = {
   nao_autenticado: "Sua sessão terminou. Recarregue a página para entrar novamente.",
@@ -14,6 +14,8 @@ const MENSAGENS: Record<CodigoErro, string> = {
   falha_email: "Não foi possível mandar o código para o seu e-mail. Tente de novo em alguns minutos.",
   captcha_invalido: "A verificação de segurança (captcha) não passou. Espere o ✓ aparecer e tente de novo.",
   usuaria_recusada: "O Supabase recusou: e-mail já cadastrado ou senha fraca demais.",
+  nome_repetido: "Já existe um grupo com esse nome.",
+  sem_permissao: "Seu acesso não libera esta página. Fale com o administrador.",
   conferencia_mudou: "A outra pessoa mudou a conferência ao mesmo tempo. A tela foi atualizada: repita o último clique.",
   falha_alerta: "Não foi possível enviar o aviso. Tente novamente em alguns minutos.",
   interno: "Ocorreu um erro inesperado. Tente novamente.",
@@ -47,7 +49,7 @@ async function chamar<T>(caminho: string, init?: RequestInit): Promise<T> {
   throw new ErroApi(MENSAGENS[corpo?.erro ?? "interno"] ?? MENSAGENS.interno, corpo?.erro);
 }
 
-export const buscarUsuario = () => chamar<{ usuario: string; desenvolvimento: boolean; admin?: boolean; principal?: boolean; trocarSenha?: boolean }>("/api/eu");
+export const buscarUsuario = () => chamar<{ usuario: string; desenvolvimento: boolean; admin?: boolean; principal?: boolean; trocarSenha?: boolean; paginas: Pagina[] }>("/api/eu");
 /** A própria pessoa troca a senha (obrigatório no primeiro acesso). */
 export const trocarMinhaSenha = (senha: string) =>
   chamar<{ ok: true }>("/api/minha-senha", { method: "POST", headers: DO_APP, body: JSON.stringify({ senha }) });
@@ -86,7 +88,16 @@ export const concluirConferencia = () =>
   chamar<{ ok: true }>("/api/conferencia/apagar", { method: "POST", headers: DO_APP, body: "{}" });
 
 // Área do administrador (o principal do Secret ADMIN_EMAIL e as administradoras que ele nomeia; para as outras, o Worker responde 404).
-export type Usuaria = { id: string; email: string; criada: string | null; ultimoAcesso: string | null; bloqueada: boolean; admin: boolean; principal?: boolean };
+export type Usuaria = { id: string; email: string; criada: string | null; ultimoAcesso: string | null; bloqueada: boolean; admin: boolean; principal?: boolean; grupos: string[] };
+export type Grupo = { id: string; nome: string; paginas: Pagina[] };
+export const listarGrupos = () => chamar<Grupo[]>("/api/admin/grupos");
+export const criarGrupo = (nome: string, paginas: Pagina[]) =>
+  chamar<{ ok: true }>("/api/admin/grupos", { method: "POST", headers: DO_APP, body: JSON.stringify({ nome, paginas }) });
+export const mudarGrupo = (g: Grupo) =>
+  chamar<{ ok: true }>("/api/admin/grupos/mudar", { method: "POST", headers: DO_APP, body: JSON.stringify(g) });
+export const apagarGrupo = (id: string) => chamar<{ ok: true }>("/api/admin/grupos/apagar", { method: "POST", headers: DO_APP, body: JSON.stringify({ id }) });
+export const definirGrupos = (id: string, grupos: string[]) =>
+  chamar<{ ok: true }>("/api/admin/usuarias/grupos", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, grupos }) });
 export type LinhaLog = { quando: string; acao: string; contrato: string | null; extrato: string | null; feito_por: string | null; tipo?: string | null; guardado_por?: string | null };
 export const listarUsuarias = () => chamar<Usuaria[]>("/api/admin/usuarias");
 export const criarUsuaria = (email: string, senha: string) =>

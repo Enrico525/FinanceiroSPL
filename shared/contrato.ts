@@ -231,6 +231,17 @@ export const PedidoUsuaria = z.strictObject({ id: IdUsuaria });
 export type PedidoUsuaria = z.infer<typeof PedidoUsuaria>;
 export const PedidoSenha = z.strictObject({ id: IdUsuaria, senha: Senha });
 export type PedidoSenha = z.infer<typeof PedidoSenha>;
+/** Páginas que os grupos de acesso liberam (a página Administrador é só dos administradores). */
+export const PAGINAS = ["juntar", "um", "geral", "represados"] as const;
+export type Pagina = (typeof PAGINAS)[number];
+const Paginas = z.array(z.enum(PAGINAS)).max(PAGINAS.length).transform((l) => [...new Set(l)]);
+const NomeGrupo = z.string().trim().min(1).max(60);
+export const PedidoGrupo = z.strictObject({ nome: NomeGrupo, paginas: Paginas });
+export type PedidoGrupo = z.infer<typeof PedidoGrupo>;
+export const PedidoMudarGrupo = z.strictObject({ id: z.uuid(), nome: NomeGrupo, paginas: Paginas });
+export type PedidoMudarGrupo = z.infer<typeof PedidoMudarGrupo>;
+export const PedidoGruposDaUsuaria = z.strictObject({ id: IdUsuaria, grupos: z.array(z.uuid()).max(50).transform((l) => [...new Set(l)]) });
+export type PedidoGruposDaUsuaria = z.infer<typeof PedidoGruposDaUsuaria>;
 export const PedidoMinhaSenha = z.strictObject({ senha: Senha });
 export const PedidoAdmin = z.strictObject({ id: IdUsuaria, admin: z.boolean() });
 export type PedidoAdmin = z.infer<typeof PedidoAdmin>;
@@ -238,6 +249,8 @@ export type PedidoAdmin = z.infer<typeof PedidoAdmin>;
 export type CodigoErro =
   | "falha_banco"
   | "usuaria_recusada"
+  | "nome_repetido"
+  | "sem_permissao"
   | "captcha_invalido"
   | "codigo_invalido"
   | "falha_email"

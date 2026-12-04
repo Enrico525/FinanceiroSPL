@@ -21,13 +21,18 @@ const fetchOriginal = globalThis.fetch;
 let usuaria: Record<string, unknown> | null = null;
 // Outras contas do Supabase falso, por id (área do administrador).
 let outras: Record<string, Record<string, unknown>> = {};
+// Grupo de acesso da usuária de teste e as páginas que ele libera.
+const GRUPO = "9a9a9a9a-1111-4222-8333-944445555666";
+let paginasDoGrupo: string[] = [];
 let rest = { status: 200, corpo: "[]" };
 beforeEach(() => {
   chamadas.length = 0;
-  usuaria = { id: ID, email: EMAIL, banned_until: null };
+  usuaria = { id: ID, email: EMAIL, banned_until: null, app_metadata: { grupos: [GRUPO] } };
+  paginasDoGrupo = ["juntar", "um", "geral", "represados"];
   outras = {};
   rest = { status: 200, corpo: "[]" };
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    if (url.includes("/rest/v1/grupos_acesso?select=paginas")) return Response.json(url.includes(GRUPO) ? [{ paginas: paginasDoGrupo }] : []);
     chamadas.push({ url, init });
     if (url.includes("challenges.cloudflare.com")) return Response.json({ success: JSON.parse(init.body as string).response === "ok" });
     if (url.includes("/auth/v1/token")) {
@@ -562,6 +567,40 @@ describe("área do administrador", () => {
     const put = doAuth().find((c) => c.init.method === "PUT")!;
     expect(put.url).toContain(ID);
     expect(JSON.parse(put.init.body as string)).toEqual({ password: "senhaNova1", app_metadata: { provider: "email", trocar_senha: false } });
+  });
+
+  it("grupos de acesso: sem grupo não vê nada; cada página libera só as suas rotas", async () => {
+    usuaria = { id: ID, email: EMAIL };
+    expect(await (await chamar("/api/eu", undefined, {})).json()).toMatchObject({ paginas: [] });
+    expect((await chamar("/api/conferencia", undefined, {})).status).toBe(403);
+    expect((await chamar("/api/represados", undefined, {})).status).toBe(403);
+    usuaria = { id: ID, email: EMAIL, app_metadata: { grupos: [GRUPO, "id-que-nao-existe"] } };
+    paginasDoGrupo = ["um", "pagina-inventada"];
+    expect(await (await chamar("/api/eu", undefined, {})).json()).toMatchObject({ paginas: ["um"] });
+    expect((await chamar("/api/represados", undefined, {})).status).toBe(200);
+    expect((await chamar("/api/represados/apagar", { ids: [1] }, {})).status).toBe(403);
+    expect((await chamar("/api/conferencia", undefined, {})).status).toBe(403);
+    // Administrador vê tudo, sem consultar os grupos.
+    expect(await (await chamar("/api/eu")).json()).toMatchObject({ paginas: ["juntar", "um", "geral", "represados"] });
+  });
+
+  it("administrador cria, muda e apaga grupos e põe a pessoa neles", async () => {
+    expect((await chamar("/api/admin/grupos", { nome: " Financeiro ", paginas: ["geral", "geral", "um"] })).status).toBe(200);
+    const criado = chamadas.find((c) => c.url.endsWith("/rest/v1/grupos_acesso"))!;
+    expect(JSON.parse(criado.init.body as string)).toEqual({ nome: "Financeiro", paginas: ["geral", "um"] });
+    expect((await chamar("/api/admin/grupos", { nome: "X", paginas: ["admin"] })).status).toBe(400);
+    expect((await chamar("/api/admin/grupos/mudar", { id: GRUPO, nome: "Fin", paginas: [] })).status).toBe(200);
+    expect(chamadas.at(-1)).toMatchObject({ url: expect.stringContaining(`grupos_acesso?id=eq.${GRUPO}`), init: { method: "PATCH" } });
+    expect((await chamar("/api/admin/grupos/apagar", { id: GRUPO })).status).toBe(200);
+    expect(chamadas.at(-1)!.init.method).toBe("DELETE");
+    outras[OUTRA] = { id: OUTRA, email: "outra@exemplo.com", app_metadata: { provider: "email" } };
+    expect((await chamar("/api/admin/usuarias/grupos", { id: OUTRA, grupos: [GRUPO] })).status).toBe(200);
+    const put = doAuth().find((c) => c.init.method === "PUT")!;
+    expect(JSON.parse(put.init.body as string)).toEqual({ app_metadata: { provider: "email", grupos: [GRUPO] } });
+    // Nome repetido e quem não é administrador.
+    rest = { corpo: "{}", status: 409 };
+    expect(await (await chamar("/api/admin/grupos", { nome: "Fin", paginas: [] })).json()).toEqual({ erro: "nome_repetido" });
+    expect((await chamar("/api/admin/grupos", { nome: "Y", paginas: [] }, {})).status).toBe(404);
   });
 
   it("apaga outra usuária, mas não o próprio administrador", async () => {

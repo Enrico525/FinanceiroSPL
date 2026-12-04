@@ -1,5 +1,6 @@
-import { PedidoAdmin, PedidoAlerta, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
-import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
+import { PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoAlerta, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { apagarGrupo, criarGrupo, ErroNomeRepetido, listarGrupos, mudarGrupo, paginasDosGrupos } from "./grupos";
+import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
 import { enviarAlerta, ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
@@ -46,9 +47,13 @@ export default {
       const usuario = quem.email;
       const principal = ehPrincipal(env, usuario);
       const admin = principal || quem.nomeada;
+      // Páginas liberadas: administradores veem todas; as outras pessoas, as dos grupos de acesso (lidas só quando precisa).
+      let liberadas: Pagina[] | null = null;
+      const paginas = async () => (liberadas ??= admin ? [...PAGINAS] : await paginasDosGrupos(env, quem.grupos));
+      const libera = async (...ps: Pagina[]) => (await paginas()).some((p) => ps.includes(p));
 
       if (url.pathname === "/api/eu" && request.method === "GET") {
-        return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin, principal, trocarSenha: quem.trocarSenha });
+        return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin, principal, trocarSenha: quem.trocarSenha, paginas: await paginas() });
       }
 
       // A própria pessoa troca a senha (obrigatório depois de uma senha definida pelo administrador).
@@ -69,12 +74,29 @@ export default {
         if (request.method === "GET") {
           if (url.pathname === "/api/admin/usuarias") return json(await listarUsuarias(env));
           if (url.pathname === "/api/admin/logs") return json(await lerLogs(env));
+          if (url.pathname === "/api/admin/grupos") return json(await listarGrupos(env));
           return json({ erro: "requisicao_invalida" }, 404);
         }
         if (request.method !== "POST" || !requisicaoDoApp(request, url)) return erro("requisicao_invalida");
         if (!(await env.LIMITADOR.limit({ key: `admin:${usuario}` })).success) return erro("limite_requisicoes");
         const lido = await lerCorpo(request);
         if ("codigo" in lido) return erro(lido.codigo);
+        if (url.pathname.startsWith("/api/admin/grupos")) {
+          if (url.pathname === "/api/admin/grupos") {
+            const pedido = PedidoGrupo.safeParse(lido.corpo);
+            if (!pedido.success) return erro("requisicao_invalida");
+            await criarGrupo(env, pedido.data);
+          } else if (url.pathname === "/api/admin/grupos/mudar") {
+            const pedido = PedidoMudarGrupo.safeParse(lido.corpo);
+            if (!pedido.success) return erro("requisicao_invalida");
+            await mudarGrupo(env, pedido.data);
+          } else if (url.pathname === "/api/admin/grupos/apagar") {
+            const pedido = PedidoUsuaria.safeParse(lido.corpo);
+            if (!pedido.success) return erro("requisicao_invalida");
+            await apagarGrupo(env, pedido.data.id);
+          } else return json({ erro: "requisicao_invalida" }, 404);
+          return json({ ok: true });
+        }
         if (url.pathname === "/api/admin/usuarias") {
           const pedido = PedidoNovaUsuaria.safeParse(lido.corpo);
           if (!pedido.success) return erro("requisicao_invalida");
@@ -110,6 +132,11 @@ export default {
             if (!principal) return erro("requisicao_invalida");
             const contas = (await listarUsuarias(env)).filter((u) => u.email.toLowerCase() !== usuario.toLowerCase());
             await Promise.all(contas.map((u) => deslogar(env, u.id)));
+          } else if (url.pathname === "/api/admin/usuarias/grupos") {
+            const pedido = PedidoGruposDaUsuaria.safeParse(lido.corpo);
+            const alvo = pedido.success ? await conferir(pedido.data.id) : null;
+            if (!pedido.success || !alvo?.podeMexer) return erro("requisicao_invalida");
+            await definirGrupos(env, pedido.data.id, pedido.data.grupos);
           } else if (url.pathname === "/api/admin/usuarias/admin") {
             const pedido = PedidoAdmin.safeParse(lido.corpo);
             const alvo = pedido.success ? await conferir(pedido.data.id) : null;
@@ -136,6 +163,14 @@ export default {
 
         return json(await analisarComOpenAI(pedido.data, env));
       }
+
+      // Represados: a lista e o guardar servem à conferência (Repasses únicos/juntados) e à página Represados;
+      // concluir e apagar, só à página Represados. A conferência do dia é de "Repasses juntados".
+      if (url.pathname.startsWith("/api/represados")) {
+        const apagar = url.pathname === "/api/represados/apagar";
+        if (!(await (apagar ? libera("represados") : libera("um", "geral", "represados")))) return erro("sem_permissao");
+      }
+      if (url.pathname.startsWith("/api/conferencia") && !(await libera("geral"))) return erro("sem_permissao");
 
       if (url.pathname === "/api/represados" && request.method === "GET") {
         return json(await listarRepresados(env));
@@ -199,7 +234,7 @@ export default {
       return json({ erro: "requisicao_invalida" }, 404);
     } catch (e) {
       const codigo =
-        e instanceof ErroAnalise ? e.codigo : e instanceof ErroUsuaria ? "usuaria_recusada" : e instanceof ErroBanco ? "falha_banco" : e instanceof ErroAlerta ? "falha_alerta" : "interno";
+        e instanceof ErroAnalise ? e.codigo : e instanceof ErroUsuaria ? "usuaria_recusada" : e instanceof ErroNomeRepetido ? "nome_repetido" : e instanceof ErroBanco ? "falha_banco" : e instanceof ErroAlerta ? "falha_alerta" : "interno";
       // Somente a categoria. Nunca registrar corpo, texto, senha, resposta da IA ou mensagens de exceção.
       console.error(JSON.stringify({ evento: "erro_api", rota: url.pathname, codigo }));
       return erro(codigo);
