@@ -1,6 +1,6 @@
 // Alertas no Telegram: possível bug no app (automático) e "Avisar um problema" (manual).
 // Texto puro (sem parse_mode): o conteúdo vem do PDF ou da usuária e não é confiável.
-import { O_QUE, type CategoriaAlerta, type PedidoAlerta, type RespostaChat } from "../shared/contrato";
+import { O_QUE, type CategoriaAlerta, type PedidoAlerta, type PedidoEncerrar, type RespostaChat, type Selado } from "../shared/contrato";
 import type { Ambiente } from "./ambiente";
 
 export class ErroAlerta extends Error {}
@@ -44,8 +44,31 @@ export function montarMensagem(pedido: PedidoAlerta, usuario: string, agora = qu
   return partes.join("\n").slice(0, 4000);
 }
 
-/** Id da mensagem no Telegram (para ligar as respostas ao chat), ou null se não veio. */
-export async function enviarAlerta(env: Ambiente, pedido: PedidoAlerta, usuario: string): Promise<number | null> {
+/**
+ * Assinatura das mensagens de uma conversa (HMAC com o SESSION_SECRET, ligada ao e-mail): só quem recebeu o selo
+ * consegue pedir para apagá-las no Telegram, e nunca as de outra pessoa.
+ */
+const chave = (env: Ambiente) =>
+  crypto.subtle.importKey("raw", new TextEncoder().encode(env.SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+const daAssinatura = (ids: number[], usuario: string) => new TextEncoder().encode(`chat:${usuario}:${ids.join(",")}`);
+export async function selar(env: Ambiente, ids: number[], usuario: string): Promise<Selado> {
+  const assinatura = new Uint8Array(await crypto.subtle.sign("HMAC", await chave(env), daAssinatura(ids, usuario)));
+  return { ids, selo: btoa(String.fromCharCode(...assinatura)) };
+}
+async function seloValido(env: Ambiente, { ids, selo }: Selado, usuario: string): Promise<boolean> {
+  try {
+    const bytes = Uint8Array.from(atob(selo), (c) => c.charCodeAt(0));
+    return await crypto.subtle.verify("HMAC", await chave(env), bytes, daAssinatura(ids, usuario));
+  } catch {
+    return false;
+  }
+}
+
+const idDa = (r: Response) =>
+  (r.json() as Promise<{ result?: { message_id?: unknown } }>).then((j) => (typeof j.result?.message_id === "number" ? j.result.message_id : null), () => null);
+
+/** Manda ao Telegram; devolve o id da mensagem (liga as respostas ao chat) e o selo das mensagens enviadas. */
+export async function enviarAlerta(env: Ambiente, pedido: PedidoAlerta, usuario: string): Promise<{ mensagem: number | null; selado: Selado | null }> {
   if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) throw new ErroAlerta();
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
     method: "POST",
@@ -55,25 +78,32 @@ export async function enviarAlerta(env: Ambiente, pedido: PedidoAlerta, usuario:
     throw new ErroAlerta();
   });
   if (!r.ok) throw new ErroAlerta();
-  const id = await (r.json() as Promise<{ result?: { message_id?: unknown } }>).then((j) => (typeof j.result?.message_id === "number" ? j.result.message_id : null), () => null);
-  if (pedido.tipo !== "manual" || !pedido.copia) return id;
-  // Cópia sem dados pessoais (src/copia.ts) como arquivo JSON, para o responsável reproduzir o erro.
-  const form = new FormData();
-  form.append("chat_id", env.TELEGRAM_CHAT_ID);
-  form.append("document", new Blob([JSON.stringify(pedido.copia, null, 2)], { type: "application/json" }), `contrato-${pedido.copia.contrato.replace(/[^0-9A-Za-z]/g, "")}.json`);
-  const d = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendDocument`, { method: "POST", body: form }).catch(() => {
-    throw new ErroAlerta();
-  });
-  if (!d.ok) throw new ErroAlerta();
-  return id;
+  const id = await idDa(r);
+  const ids = id ? [id] : [];
+  if (pedido.tipo === "manual" && pedido.copia) {
+    // Cópia sem dados pessoais (src/copia.ts) como arquivo JSON, para o responsável reproduzir o erro.
+    const form = new FormData();
+    form.append("chat_id", env.TELEGRAM_CHAT_ID);
+    form.append("document", new Blob([JSON.stringify(pedido.copia, null, 2)], { type: "application/json" }), `contrato-${pedido.copia.contrato.replace(/[^0-9A-Za-z]/g, "")}.json`);
+    const d = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendDocument`, { method: "POST", body: form }).catch(() => {
+      throw new ErroAlerta();
+    });
+    if (!d.ok) throw new ErroAlerta();
+    const doc = await idDa(d);
+    if (doc) ids.push(doc);
+  }
+  return { mensagem: id, selado: ids.length ? await selar(env, ids, usuario) : null };
 }
 
+/** "/fechar" (ou "fechar") respondido em cima de uma mensagem do chamado encerra a conversa. */
+const ehFechar = (texto: string) => /^\/?fechar(@\w+)?$/i.test(texto.trim());
+
 /**
- * Respostas do responsável às mensagens `ids` desta pessoa. Nada fica guardado no app: lê as mensagens pendentes do
- * bot no próprio Telegram (getUpdates sem confirmar, então outras abas também as veem).
+ * Respostas do responsável às mensagens `ids` desta pessoa, e se ele fechou o chamado. Nada fica guardado no app: lê
+ * as mensagens pendentes do bot no próprio Telegram (getUpdates sem confirmar, então outras abas também as veem).
  * shortcut: o Telegram guarda as pendentes por 24 h e devolve até 100; com mais volume, trocar por webhook + Durable Object.
  */
-export async function buscarRespostas(env: Ambiente, ids: number[], usuario: string): Promise<RespostaChat[]> {
+export async function buscarRespostas(env: Ambiente, ids: number[], usuario: string): Promise<{ respostas: RespostaChat[]; fechado: Selado | null }> {
   if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) throw new ErroAlerta();
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getUpdates?allowed_updates=%5B%22message%22%5D`).catch(() => {
     throw new ErroAlerta();
@@ -81,11 +111,42 @@ export async function buscarRespostas(env: Ambiente, ids: number[], usuario: str
   if (!r.ok) throw new ErroAlerta();
   type Msg = { message_id?: unknown; date?: unknown; text?: unknown; chat?: { id?: unknown }; reply_to_message?: { message_id?: unknown; text?: unknown } };
   const { result } = (await r.json()) as { result?: { message?: Msg }[] };
-  return (result ?? []).flatMap(({ message: m }) =>
-    // Só do chat do responsável, respondendo a uma mensagem desta aba que é mesmo desta pessoa.
+  // Só do chat do responsável, respondendo a uma mensagem desta aba que é mesmo desta pessoa.
+  const daConversa = (result ?? []).flatMap(({ message: m }) =>
     m && String(m.chat?.id) === env.TELEGRAM_CHAT_ID && typeof m.text === "string" && typeof m.message_id === "number" &&
     ids.includes(m.reply_to_message?.message_id as number) && ehDe(m.reply_to_message?.text, usuario)
       ? [{ id: m.message_id, texto: m.text.slice(0, 4000), quando: Number(m.date) * 1000 }]
       : [],
   );
+  const fechar = daConversa.filter((m) => ehFechar(m.texto)).map((m) => m.id);
+  return {
+    respostas: await Promise.all(daConversa.filter((m) => !ehFechar(m.texto)).map(async (m) => ({ ...m, selado: await selar(env, [m.id], usuario) }))),
+    fechado: fechar.length ? await selar(env, fechar, usuario) : null,
+  };
 }
+
+/** Encerra o chamado: apaga no Telegram as mensagens seladas desta pessoa e, se foi ela, avisa o responsável. */
+export async function encerrarChamado(env: Ambiente, { grupos, avisar }: PedidoEncerrar, usuario: string): Promise<void> {
+  if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) throw new ErroAlerta();
+  const validos = await Promise.all(grupos.map((g) => seloValido(env, g, usuario)));
+  if (validos.includes(false)) throw new ErroSelo();
+  const ids = [...new Set(grupos.flatMap((g) => g.ids))];
+  for (let i = 0; i < ids.length; i += 100) {
+    // Mensagem com mais de 48 h o Telegram não apaga; o resto sai mesmo assim.
+    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/deleteMessages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, message_ids: ids.slice(i, i + 100) }),
+    }).catch(() => {
+      throw new ErroAlerta();
+    });
+  }
+  if (avisar)
+    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: `✅ ${usuario} encerrou o chamado. A conversa foi apagada.` }),
+    }).catch(() => undefined);
+}
+
+export class ErroSelo extends Error {}

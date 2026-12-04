@@ -223,7 +223,13 @@ export const PedidoAlerta = z.discriminatedUnion("tipo", [
 ]);
 /** Respostas do responsável no Telegram às mensagens desta aba (ids das mensagens enviadas pelo bot). */
 export const PedidoRespostas = z.strictObject({ ids: z.array(z.number().int().positive()).min(1).max(100) });
-export type RespostaChat = { id: number; texto: string; quando: number };
+/** Mensagens de uma conversa no Telegram com a assinatura do Worker (só assim podem ser apagadas). */
+export const Selado = z.strictObject({ ids: z.array(z.number().int().positive()).min(1).max(100), selo: z.string().max(100) });
+export type Selado = z.infer<typeof Selado>;
+export type RespostaChat = { id: number; texto: string; quando: number; selado: Selado };
+/** Encerrar o chamado: apaga as mensagens no Telegram; `avisar` quando foi a pessoa que encerrou. */
+export const PedidoEncerrar = z.strictObject({ grupos: z.array(Selado).min(1).max(200), avisar: z.boolean() });
+export type PedidoEncerrar = z.infer<typeof PedidoEncerrar>;
 export type PedidoAlerta = z.infer<typeof PedidoAlerta>;
 export type ItemAlerta = Extract<PedidoAlerta, { tipo: "automatico" }>["itens"][number];
 

@@ -523,14 +523,29 @@ describe("alertas no Telegram", () => {
           msg(101, 99, "de outro chat", 7, meu),
           msg(102, 42, "outra mensagem", 8, meu),
           msg(103, 42, "chamado de outra pessoa", 7, "💬 outra@exemplo.com · 04/12/2026 10:00"),
+          msg(104, 42, "/fechar", 7, meu),
         ] });
       return new Response("{}");
     }) as typeof fetch;
-    expect(await (await pedir({ tipo: "chat", texto: "oi" })).json()).toEqual({ ok: true, mensagem: 7 });
+    const enviado = (await (await pedir({ tipo: "chat", texto: "oi" })).json()) as { mensagem: number; selado: { ids: number[]; selo: string } };
+    expect(enviado).toMatchObject({ ok: true, mensagem: 7, selado: { ids: [7] } });
     const env = await ambiente({ TELEGRAM_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" });
     const headers = { Cookie: `${COOKIE_SESSAO}=${await criarSessao(ID, env)}`, Origin: URL_APP, "X-Requested-With": "plataforma-financeira", "Content-Type": "application/json" };
-    const r = await worker.fetch(new Request(`${URL_APP}/api/alerta/respostas`, { method: "POST", headers, body: JSON.stringify({ ids: [7] }) }), env);
-    expect(await r.json()).toEqual([{ id: 100, texto: "Já vejo", quando: 1000 }]);
+    const post = (caminho: string, corpo: unknown) => worker.fetch(new Request(`${URL_APP}${caminho}`, { method: "POST", headers, body: JSON.stringify(corpo) }), env);
+    const lidas = (await (await post("/api/alerta/respostas", { ids: [7] })).json()) as { respostas: { selado: unknown }[]; fechado: { ids: number[] } };
+    // "/fechar" não aparece como resposta: vira o pedido de encerrar.
+    expect(lidas.respostas).toMatchObject([{ id: 100, texto: "Já vejo", quando: 1000, selado: { ids: [100] } }]);
+    expect(lidas.fechado).toMatchObject({ ids: [104] });
+    // Encerrar apaga no Telegram só as mensagens seladas desta pessoa.
+    chamadas.length = 0;
+    expect((await post("/api/alerta/encerrar", { grupos: [enviado.selado, lidas.respostas[0].selado, lidas.fechado], avisar: true })).status).toBe(200);
+    const apagar = chamadas.find((c) => c.url.endsWith("/deleteMessages"))!;
+    expect(JSON.parse(apagar.init.body as string)).toEqual({ chat_id: "42", message_ids: [7, 100, 104] });
+    expect(chamadas.some((c) => c.url.endsWith("/sendMessage") && (c.init.body as string).includes("encerrou o chamado"))).toBe(true);
+    // Selo adulterado (outro id) é recusado e nada é apagado.
+    chamadas.length = 0;
+    expect((await post("/api/alerta/encerrar", { grupos: [{ ...enviado.selado, ids: [8] }], avisar: false })).status).toBe(400);
+    expect(chamadas.some((c) => c.url.endsWith("/deleteMessages"))).toBe(false);
   });
 
   it("exige login", async () => {
