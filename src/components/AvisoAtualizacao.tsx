@@ -33,7 +33,7 @@ export function AvisoAtualizacao() {
 
   if (!nova) return null;
   return (
-    <p className="alerta aviso-topo" role="status">
+    <p className="alerta aviso-versao" role="status">
       Há uma versão nova do app. Atualizar limpa os arquivos e a conferência que estão na tela.{" "}
       <button type="button" className="botao" onClick={atualizar}>
         Atualizar agora

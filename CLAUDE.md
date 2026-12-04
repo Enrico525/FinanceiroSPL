@@ -164,7 +164,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   cada um com o extrato que credita só lançamentos dele, também são boletos diferentes (`separarBoletos`, 14682,
   27/11/2026: multa rescisória + dif. de aluguel; antes o 2º extrato saía da soma).
 - Aviso de versão nova (11/2026): a cada 30 s e ao voltar para a aba, o app compara o `/assets/index-*.js` do
-  index.html do servidor com o carregado (`AvisoAtualizacao.tsx`) e mostra "Atualizar agora". Atualizar limpa a tela.
+  index.html do servidor com o carregado (`AvisoAtualizacao.tsx`) e mostra "Atualizar agora", num aviso preso embaixo da tela (visível em qualquer ponto da página, 04/12/2026). Atualizar limpa a tela.
 - Represados (11/2026): ~11 proprietários pedem para segurar os repasses. A lista de nomes fica no Supabase (tabela
   `represados_nomes`, editada no painel ou pelo MCP do Supabase; nomes reais nunca no código nem neste arquivo; 12 cadastrados em 26/11/2026).
   O nome tem de ser igual ao do extrato, ignorando acento, maiúscula, espaço e pontuação (`nomeSimples`): empresa vai
