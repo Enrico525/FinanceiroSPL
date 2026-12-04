@@ -70,7 +70,10 @@ export function AvisarProblema({ copiar }: { copiar: (contrato: string) => Copia
     return () => clearInterval(timer);
   }, [aberta, chave]);
 
-  useEffect(() => fim.current?.scrollIntoView({ block: "end" }), [conversa.length]);
+  // Com chaves: o efeito não pode devolver o resultado de scrollIntoView (o React o chamaria como limpeza).
+  useEffect(() => {
+    fim.current?.scrollIntoView({ block: "end" });
+  }, [conversa.length]);
 
   return (
     <>
