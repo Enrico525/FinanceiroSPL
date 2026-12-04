@@ -511,14 +511,15 @@ export function App() {
   const voltarAoLoginRef = useRef(voltarAoLogin);
   voltarAoLoginRef.current = voltarAoLogin;
 
-  // Sessão derrubada (ex.: "Deslogar" na página Administrador): confere a cada 30 s e ao voltar para a aba,
+  // Sessão derrubada (ex.: "Deslogar" na página Administrador): confere a cada 5 s com a aba à vista e ao voltar para ela,
   // e qualquer chamada que receba "não autenticado" também leva ao login.
   useEffect(() => {
     if (!usuario) return;
     const aoCair = () => voltarAoLoginRef.current();
-    const conferir = () => buscarUsuario().catch(() => undefined);
-    const aoVoltar = () => document.visibilityState === "visible" && conferir();
-    const timer = window.setInterval(conferir, 30_000);
+    const conferir = () => document.visibilityState === "visible" && buscarUsuario().catch(() => undefined);
+    const aoVoltar = () => conferir();
+    // shortcut: consulta a cada 5 s em vez de aviso instantâneo (WebSocket); trocar se o volume de acessos crescer.
+    const timer = window.setInterval(conferir, 5_000);
     window.addEventListener(SESSAO_ENCERRADA, aoCair);
     document.addEventListener("visibilitychange", aoVoltar);
     return () => {
