@@ -245,12 +245,12 @@ export function App() {
     pendente.current = window.setTimeout(() => (fila.current = fila.current.then(salvar)), 1000);
   }, [base, decisoes, compartilhada]);
 
-  // Ao abrir "Repasses juntados", a cada 30 s e ao voltar para a aba: busca a conferência do dia.
+  // Ao abrir "Repasses juntados", a cada 30 s com a aba à vista e ao voltar para ela: busca a conferência do dia.
   useEffect(() => {
     if (!compartilhada || !usuario) return;
     buscar();
     const aoVoltar = () => document.visibilityState === "visible" && buscar();
-    const timer = window.setInterval(() => buscar(), 30_000);
+    const timer = window.setInterval(() => document.visibilityState === "visible" && buscar(), 30_000);
     document.addEventListener("visibilitychange", aoVoltar);
     return () => {
       clearInterval(timer);
