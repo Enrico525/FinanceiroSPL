@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { apagarUsuaria, criarUsuaria, definirAdmin, lerConferencia, lerLogs, listarUsuarias, trocarSenha, type LinhaLog, type Usuaria } from "../api";
+import { apagarUsuaria, criarUsuaria, definirAdmin, deslogarTodas, deslogarUsuaria, lerConferencia, lerLogs, listarUsuarias, trocarSenha, type LinhaLog, type Usuaria } from "../api";
 
 const data = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
 
@@ -68,6 +68,15 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
     fazer(() => definirAdmin(u.id, dar), dar ? `${u.email} agora é administradora.` : `${u.email} não é mais administradora.`);
   };
 
+  const deslogar = (u: Usuaria) => {
+    if (!confirm(`Deslogar ${u.email}? Na próxima ação, ela volta para a tela de login.`)) return;
+    fazer(() => deslogarUsuaria(u.id), `${u.email} foi deslogada.`);
+  };
+  const deslogarTodos = () => {
+    if (!confirm("Deslogar todas as pessoas, menos você? Na próxima ação, cada uma volta para a tela de login.")) return;
+    fazer(deslogarTodas, "Todas foram deslogadas (menos você).");
+  };
+
   /** O Worker confere de novo; aqui só esconde o que não dá para fazer. */
   const ehEu = (u: Usuaria) => u.email.toLowerCase() === eu.toLowerCase();
   const podeMexer = (u: Usuaria) => ehEu(u) || (!u.principal && (principal || !u.admin));
@@ -105,6 +114,13 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
             Criar acesso
           </button>
         </form>
+        {principal && (
+          <p>
+            <button type="button" className="botao botao--secundario botao--pequeno" disabled={ocupado} onClick={deslogarTodos}>
+              Deslogar todas (menos você)
+            </button>
+          </p>
+        )}
         {!usuarias ? (
           <p className="caso__meta">Carregando…</p>
         ) : (
@@ -131,6 +147,11 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
                     {podeMexer(u) && (
                       <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => novaSenha(u)}>
                         Trocar senha
+                      </button>
+                    )}
+                    {principal && !ehEu(u) && (
+                      <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => deslogar(u)}>
+                        Deslogar
                       </button>
                     )}
                     {principal && !u.principal && (

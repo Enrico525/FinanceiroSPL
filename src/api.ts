@@ -88,6 +88,10 @@ export const trocarSenha = (id: string, senha: string) =>
   chamar<{ ok: true }>("/api/admin/usuarias/senha", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, senha }) });
 export const apagarUsuaria = (id: string) =>
   chamar<{ ok: true }>("/api/admin/usuarias/apagar", { method: "POST", headers: DO_APP, body: JSON.stringify({ id }) });
+/** Só o administrador principal: derruba as sessões abertas de uma usuária, ou de todas menos a dele. */
+export const deslogarUsuaria = (id: string) =>
+  chamar<{ ok: true }>("/api/admin/usuarias/deslogar", { method: "POST", headers: DO_APP, body: JSON.stringify({ id }) });
+export const deslogarTodas = () => chamar<{ ok: true }>("/api/admin/usuarias/deslogar-todas", { method: "POST", headers: DO_APP, body: "{}" });
 /** Só o administrador principal: dá ou tira a permissão de administradora. */
 export const definirAdmin = (id: string, admin: boolean) =>
   chamar<{ ok: true }>("/api/admin/usuarias/admin", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, admin }) });

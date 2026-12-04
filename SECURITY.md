@@ -19,6 +19,7 @@
 | PDF.js | Versão 6 (sem caminho de `eval`), worker servido pelo próprio app, CSP sem `unsafe-eval` | `src/pdf/extrair.ts` |
 | Prompt injection | A conferência não usa IA (regras em `src/nido/conferir.ts`). A rota OpenAI, ainda existente, mantém documentos delimitados e não confiáveis, sem tools e com JSON estrito | `worker/openai.ts` |
 | Código por e-mail no login | Com `CODIGO_EMAIL` = "ligado": senha certa só gera um cookie curto (10 min) e o envio do código pelo Supabase; a sessão sai só com o código certo, com limite de tentativas por e-mail | `worker/login.ts`, `worker/sessao.ts` |
+| Deslogar | Só o principal; grava `app_metadata.sair_antes` e o Worker recusa sessão criada antes disso na próxima requisição | `worker/admin.ts`, `worker/auth.ts` |
 | Computador confiável | Cookie `__Host-confiavel` assinado, 30 dias, só para a mesma usuária; pula só o código (captcha e senha continuam); trocar `SESSION_SECRET` revoga todos | `worker/sessao.ts`, `worker/login.ts` |
 | Captcha no login | Cloudflare Turnstile conferido no Worker antes da senha; sem `TURNSTILE_SECRET`, login recusado | `worker/login.ts`, `src/components/Login.tsx` |
 | Área do administrador | O principal (`ADMIN_EMAIL`) e as administradoras que só ele nomeia (`app_metadata.admin`, lido no Worker a cada requisição); demais recebem 404. Nomeada não mexe em contas de administrador nem dá permissão. Senhas nunca lidas nem registradas; o administrador não apaga a si mesmo | `worker/admin.ts`, `worker/index.ts` |
