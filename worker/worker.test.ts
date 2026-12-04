@@ -539,10 +539,25 @@ describe("área do administrador", () => {
   it("cria com e-mail confirmado, troca senha e recusa senha curta", async () => {
     outras[OUTRA] = { id: OUTRA, email: "outra@exemplo.com" };
     expect((await chamar("/api/admin/usuarias", { email: "Nova@Exemplo.com", senha: "12345678" })).status).toBe(200);
-    expect(JSON.parse(doAuth()[0].init.body as string)).toEqual({ email: "nova@exemplo.com", password: "12345678", email_confirm: true });
+    expect(JSON.parse(doAuth()[0].init.body as string)).toEqual({ email: "nova@exemplo.com", password: "12345678", email_confirm: true, app_metadata: { trocar_senha: true } });
+    // Senha definida pelo administrador para outra pessoa: ela troca no próximo acesso. A própria, não.
     expect((await chamar("/api/admin/usuarias/senha", { id: OUTRA, senha: "abcdefgh" })).status).toBe(200);
     expect(doAuth()[1]).toMatchObject({ init: { method: "PUT" } });
+    expect(JSON.parse(doAuth()[1].init.body as string)).toEqual({ password: "abcdefgh", app_metadata: { trocar_senha: true } });
+    expect((await chamar("/api/admin/usuarias/senha", { id: ID, senha: "abcdefgh" })).status).toBe(200);
+    expect(JSON.parse(doAuth()[2].init.body as string)).toMatchObject({ app_metadata: { trocar_senha: false } });
     expect((await chamar("/api/admin/usuarias", { email: "x@exemplo.com", senha: "1234" })).status).toBe(400);
+  });
+
+  it("primeiro acesso: /api/eu avisa e a própria pessoa troca a senha, sem ser administradora", async () => {
+    usuaria = { id: ID, email: EMAIL, app_metadata: { provider: "email", trocar_senha: true } };
+    expect(await (await chamar("/api/eu", undefined, {})).json()).toMatchObject({ trocarSenha: true });
+    expect((await chamar("/api/minha-senha", { senha: "curta" }, {})).status).toBe(400);
+    expect((await chamar("/api/minha-senha", { senha: "senhaNova1", id: OUTRA }, {})).status).toBe(400);
+    expect((await chamar("/api/minha-senha", { senha: "senhaNova1" }, {})).status).toBe(200);
+    const put = doAuth().find((c) => c.init.method === "PUT")!;
+    expect(put.url).toContain(ID);
+    expect(JSON.parse(put.init.body as string)).toEqual({ password: "senhaNova1", app_metadata: { provider: "email", trocar_senha: false } });
   });
 
   it("apaga outra usuária, mas não o próprio administrador", async () => {

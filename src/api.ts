@@ -43,7 +43,10 @@ async function chamar<T>(caminho: string, init?: RequestInit): Promise<T> {
   throw new ErroApi(MENSAGENS[corpo?.erro ?? "interno"] ?? MENSAGENS.interno, corpo?.erro);
 }
 
-export const buscarUsuario = () => chamar<{ usuario: string; desenvolvimento: boolean; admin?: boolean; principal?: boolean }>("/api/eu");
+export const buscarUsuario = () => chamar<{ usuario: string; desenvolvimento: boolean; admin?: boolean; principal?: boolean; trocarSenha?: boolean }>("/api/eu");
+/** A própria pessoa troca a senha (obrigatório no primeiro acesso). */
+export const trocarMinhaSenha = (senha: string) =>
+  chamar<{ ok: true }>("/api/minha-senha", { method: "POST", headers: DO_APP, body: JSON.stringify({ senha }) });
 
 export const entrar = (email: string, senha: string, captcha: string) =>
   chamar<{ usuario: string } | { codigo: true }>("/auth/entrar", { method: "POST", headers: DO_APP, body: JSON.stringify({ email, senha, captcha }) });

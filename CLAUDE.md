@@ -55,6 +55,11 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   Worker a lê em toda requisição (`autenticarComPapel`), então tirar vale na hora. Nomeada vê a mesma página, mas só
   mexe (senha, apagar) em usuárias comuns e na própria senha; conta de administradora só o principal mexe; a conta do
   principal ninguém mexe (só ele troca a própria senha); ninguém apaga a si mesmo. Pedido do usuário.
+- Troca de senha obrigatória (04/12/2026, pedido do usuário): conta criada pelo administrador, ou com a senha trocada
+  por ele (menos a própria), ganha `app_metadata.trocar_senha`; `/api/eu` avisa e o app abre um pop-up na frente de
+  tudo (`TrocarSenha.tsx`, `<dialog>` modal, sem fechar com Esc; só "Trocar senha" ou "Sair"). A pessoa troca em
+  `/api/minha-senha` (só a própria conta), que desliga a marca. O Worker não bloqueia as outras rotas: a pessoa já
+  passou por captcha, senha e código.
 - Deslogar (04/12/2026, pedido do usuário): na página Administrador, **só o principal** tem "Deslogar" em cada usuária
   (menos ele) e "Deslogar todas (menos você)". O Worker grava `app_metadata.sair_antes` (segundos) na conta, lendo e
   regravando o app_metadata inteiro para não perder `admin`; em toda requisição, sessão com `iat` até esse instante não
