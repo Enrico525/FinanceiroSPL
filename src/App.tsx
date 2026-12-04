@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apagarRepresados, buscarUsuario, concluirConferencia, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
+import { apagarRepresados, buscarUsuario, SESSAO_ENCERRADA, concluirConferencia, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
 import type { AcaoConferencia, Conferencia, DecisoesConferencia, ItemLog, Represado } from "../shared/contrato";
 import { alertar, esquecerAlertas } from "./alerta";
 import { lerPdf, ErroLeitura } from "./pdf/extrair";
@@ -500,17 +500,41 @@ export function App() {
     setPagina(novo);
   };
 
+  const voltarAoLogin = () => {
+    limparTudo();
+    setUsuario(null);
+    setAdmin(false);
+    setPrincipal(false);
+    setTrocarSenha(false);
+    setNaoLogado(true);
+  };
+  const voltarAoLoginRef = useRef(voltarAoLogin);
+  voltarAoLoginRef.current = voltarAoLogin;
+
+  // Sessão derrubada (ex.: "Deslogar" na página Administrador): confere a cada 30 s e ao voltar para a aba,
+  // e qualquer chamada que receba "não autenticado" também leva ao login.
+  useEffect(() => {
+    if (!usuario) return;
+    const aoCair = () => voltarAoLoginRef.current();
+    const conferir = () => buscarUsuario().catch(() => undefined);
+    const aoVoltar = () => document.visibilityState === "visible" && conferir();
+    const timer = window.setInterval(conferir, 30_000);
+    window.addEventListener(SESSAO_ENCERRADA, aoCair);
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener(SESSAO_ENCERRADA, aoCair);
+      document.removeEventListener("visibilitychange", aoVoltar);
+    };
+  }, [usuario]);
+
   const encerrar = async () => {
     if (desenvolvimento && usuario?.includes("@")) return setAvisoSair(true); // login simulado
     if (casos && !compartilhada && !confirm("Sair agora apaga o resultado da conferência. Continuar?")) return;
     await descarregar();
     limparTudo();
     await sair().catch(() => undefined); // mesmo se falhar, a tela volta ao login; o cookie expira sozinho
-    setUsuario(null);
-    setAdmin(false);
-    setPrincipal(false);
-    setTrocarSenha(false);
-    setNaoLogado(true);
+    voltarAoLogin();
   };
 
   if (naoLogado)
