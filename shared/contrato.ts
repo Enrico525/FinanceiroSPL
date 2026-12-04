@@ -231,6 +231,8 @@ export const PedidoUsuaria = z.strictObject({ id: IdUsuaria });
 export type PedidoUsuaria = z.infer<typeof PedidoUsuaria>;
 export const PedidoSenha = z.strictObject({ id: IdUsuaria, senha: Senha });
 export type PedidoSenha = z.infer<typeof PedidoSenha>;
+export const PedidoAdmin = z.strictObject({ id: IdUsuaria, admin: z.boolean() });
+export type PedidoAdmin = z.infer<typeof PedidoAdmin>;
 
 export type CodigoErro =
   | "falha_banco"

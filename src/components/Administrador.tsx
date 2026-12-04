@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { apagarUsuaria, criarUsuaria, lerConferencia, lerLogs, listarUsuarias, trocarSenha, type LinhaLog, type Usuaria } from "../api";
+import { apagarUsuaria, criarUsuaria, definirAdmin, lerConferencia, lerLogs, listarUsuarias, trocarSenha, type LinhaLog, type Usuaria } from "../api";
 
 const data = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
 
@@ -7,7 +7,7 @@ const data = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR"
  * Área do administrador (aberta pela rodinha de configurações; o Worker recusa as outras usuárias).
  * Senhas não podem ser lidas: o Supabase guarda só o hash. Dá para definir na criação e trocar.
  */
-export function Administrador({ eu }: { eu: string }) {
+export function Administrador({ eu, principal }: { eu: string; principal: boolean }) {
   const [usuarias, setUsuarias] = useState<Usuaria[] | null>(null);
   const [logs, setLogs] = useState<{ conferencia: LinhaLog[]; represados: LinhaLog[] } | null>(null);
   const [aviso, setAviso] = useState("");
@@ -59,6 +59,19 @@ export function Administrador({ eu }: { eu: string }) {
     fazer(() => apagarUsuaria(u.id), `Acesso de ${u.email} apagado.`);
   };
 
+  const mudarAdmin = (u: Usuaria) => {
+    const dar = !u.admin;
+    const texto = dar
+      ? `Tornar ${u.email} administradora? Ela poderá criar e apagar acessos, trocar senhas, ver os logs e baixar a conferência do dia.`
+      : `Tirar a permissão de administradora de ${u.email}?`;
+    if (!confirm(texto)) return;
+    fazer(() => definirAdmin(u.id, dar), dar ? `${u.email} agora é administradora.` : `${u.email} não é mais administradora.`);
+  };
+
+  /** O Worker confere de novo; aqui só esconde o que não dá para fazer. */
+  const ehEu = (u: Usuaria) => u.email.toLowerCase() === eu.toLowerCase();
+  const podeMexer = (u: Usuaria) => ehEu(u) || (!u.principal && (principal || !u.admin));
+
   const copiarConferencia = () =>
     fazer(async () => {
       const r = await lerConferencia(null);
@@ -73,7 +86,7 @@ export function Administrador({ eu }: { eu: string }) {
   return (
     <>
       <h1>Administrador</h1>
-      <p className="subtitulo">Só você vê esta página. Senhas não podem ser vistas (o Supabase guarda só um código embaralhado): dá para trocar.</p>
+      <p className="subtitulo">Só administradores veem esta página{principal ? " (você é o principal: só você dá e tira a permissão de administrador)" : ""}. Senhas não podem ser vistas (o Supabase guarda só um código embaralhado): dá para trocar.</p>
       {erro && <p className="erro" role="alert">{erro}</p>}
       {aviso && <p className="caso__meta" role="status">{aviso}</p>}
 
@@ -108,15 +121,24 @@ export function Administrador({ eu }: { eu: string }) {
               {usuarias.map((u) => (
                 <tr key={u.id}>
                   <td>
-                    {u.email} {u.bloqueada && <span className="selo selo--manual">Bloqueada</span>}
+                    {u.email} {u.principal && <span className="selo">Administrador principal</span>}
+                    {u.admin && <span className="selo">Administradora</span>}{" "}
+                    {u.bloqueada && <span className="selo selo--manual">Bloqueada</span>}
                   </td>
                   <td>{data(u.criada)}</td>
                   <td>{data(u.ultimoAcesso)}</td>
                   <td className="admin__acoes">
-                    <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => novaSenha(u)}>
-                      Trocar senha
-                    </button>
-                    {u.email.toLowerCase() !== eu.toLowerCase() && (
+                    {podeMexer(u) && (
+                      <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => novaSenha(u)}>
+                        Trocar senha
+                      </button>
+                    )}
+                    {principal && !u.principal && (
+                      <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => mudarAdmin(u)}>
+                        {u.admin ? "Tirar admin" : "Tornar admin"}
+                      </button>
+                    )}
+                    {podeMexer(u) && !ehEu(u) && (
                       <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => apagar(u)}>
                         Apagar
                       </button>

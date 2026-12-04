@@ -4,16 +4,22 @@ import { lerSessao } from "./sessao";
 
 type AmbienteAuth = Pick<Ambiente, "AMBIENTE" | "DEV_EMAIL" | "SESSION_SECRET" | "SUPABASE_URL" | "SUPABASE_KEY">;
 
+/** E-mail da usuária autenticada, ou null (ver `autenticarComPapel`). */
+export async function autenticar(request: Request, env: AmbienteAuth): Promise<string | null> {
+  return (await autenticarComPapel(request, env))?.email ?? null;
+}
+
 /**
- * Retorna o e-mail da usuária autenticada, ou null.
+ * Retorna o e-mail da usuária autenticada e se ela foi nomeada administradora (`app_metadata.admin`, que só a chave
+ * secreta altera), ou null.
  * Em toda requisição: confere a assinatura/validade do cookie de sessão E se a usuária continua no
  * Supabase Auth, sem bloqueio (apagar ou banir no painel revoga o acesso na hora). Supabase fora do ar = sem acesso.
  */
-export async function autenticar(request: Request, env: AmbienteAuth): Promise<string | null> {
+export async function autenticarComPapel(request: Request, env: AmbienteAuth): Promise<{ email: string; nomeada: boolean } | null> {
   const host = new URL(request.url).hostname;
   // Desenvolvimento local sem login real. Exige as duas condições para nunca valer em produção.
   if (env.AMBIENTE === "desenvolvimento" && env.DEV_EMAIL && (host === "localhost" || host === "127.0.0.1")) {
-    return env.DEV_EMAIL;
+    return { email: env.DEV_EMAIL, nomeada: false };
   }
 
   const id = await lerSessao(request, env);
@@ -21,10 +27,10 @@ export async function autenticar(request: Request, env: AmbienteAuth): Promise<s
   try {
     const r = await supabaseAuth(env, `admin/users/${encodeURIComponent(id)}`);
     if (!r.ok) return null;
-    const u = (await r.json()) as { id?: unknown; email?: unknown; banned_until?: unknown; deleted_at?: unknown };
+    const u = (await r.json()) as { id?: unknown; email?: unknown; banned_until?: unknown; deleted_at?: unknown; app_metadata?: { admin?: unknown } };
     if (u.id !== id || typeof u.email !== "string" || u.deleted_at) return null;
     if (typeof u.banned_until === "string" && Date.parse(u.banned_until) > Date.now()) return null;
-    return u.email;
+    return { email: u.email, nomeada: u.app_metadata?.admin === true };
   } catch {
     return null;
   }

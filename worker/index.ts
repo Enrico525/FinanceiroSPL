@@ -1,8 +1,8 @@
-import { PedidoAlerta, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
-import { apagarUsuaria, criarUsuaria, ehAdmin, ErroUsuaria, lerLogs, listarUsuarias, trocarSenha } from "./admin";
+import { PedidoAdmin, PedidoAlerta, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, trocarSenha } from "./admin";
 import { enviarAlerta, ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
-import { autenticar } from "./auth";
+import { autenticarComPapel } from "./auth";
 import { apagarConferencia, ErroConflito, lerConferencia, registrarConflito, salvarConferencia } from "./conferencia";
 import { confirmarCodigo, entrar } from "./login";
 import { analisarComOpenAI, ErroAnalise } from "./openai";
@@ -41,16 +41,19 @@ export default {
         return json({ erro: "requisicao_invalida" }, 404);
       }
 
-      const usuario = await autenticar(request, env);
-      if (!usuario) return erro("nao_autenticado");
+      const quem = await autenticarComPapel(request, env);
+      if (!quem) return erro("nao_autenticado");
+      const usuario = quem.email;
+      const principal = ehPrincipal(env, usuario);
+      const admin = principal || quem.nomeada;
 
       if (url.pathname === "/api/eu" && request.method === "GET") {
-        return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin: ehAdmin(env, usuario) });
+        return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin, principal });
       }
 
       if (url.pathname.startsWith("/api/admin/")) {
         // Quem não é administrador recebe 404, como se a rota não existisse.
-        if (!ehAdmin(env, usuario)) return json({ erro: "requisicao_invalida" }, 404);
+        if (!admin) return json({ erro: "requisicao_invalida" }, 404);
         if (request.method === "GET") {
           if (url.pathname === "/api/admin/usuarias") return json(await listarUsuarias(env));
           if (url.pathname === "/api/admin/logs") return json(await lerLogs(env));
@@ -64,18 +67,32 @@ export default {
           const pedido = PedidoNovaUsuaria.safeParse(lido.corpo);
           if (!pedido.success) return erro("requisicao_invalida");
           await criarUsuaria(env, pedido.data);
-        } else if (url.pathname === "/api/admin/usuarias/senha") {
-          const pedido = PedidoSenha.safeParse(lido.corpo);
-          if (!pedido.success) return erro("requisicao_invalida");
-          await trocarSenha(env, pedido.data);
-        } else if (url.pathname === "/api/admin/usuarias/apagar") {
-          const pedido = PedidoUsuaria.safeParse(lido.corpo);
-          if (!pedido.success) return erro("requisicao_invalida");
-          // O administrador não apaga a si mesmo (ficaria trancado fora).
-          const alvo = (await listarUsuarias(env)).find((u) => u.id === pedido.data.id);
-          if (!alvo || ehAdmin(env, alvo.email)) return erro("requisicao_invalida");
-          await apagarUsuaria(env, pedido.data);
-        } else return json({ erro: "requisicao_invalida" }, 404);
+        } else {
+          // Conta de administrador só o principal mexe; a do principal, ninguém. Cada um troca a própria senha.
+          const conferir = async (id: string) => {
+            const alvo = await buscarUsuaria(env, id);
+            if (!alvo) return null;
+            const alvoPrincipal = ehPrincipal(env, alvo.email);
+            const propria = alvo.email.toLowerCase() === usuario.toLowerCase();
+            return { alvoPrincipal, propria, podeMexer: propria || (!alvoPrincipal && (principal || !alvo.admin)) };
+          };
+          if (url.pathname === "/api/admin/usuarias/senha") {
+            const pedido = PedidoSenha.safeParse(lido.corpo);
+            if (!pedido.success || !(await conferir(pedido.data.id))?.podeMexer) return erro("requisicao_invalida");
+            await trocarSenha(env, pedido.data);
+          } else if (url.pathname === "/api/admin/usuarias/apagar") {
+            const pedido = PedidoUsuaria.safeParse(lido.corpo);
+            const alvo = pedido.success ? await conferir(pedido.data.id) : null;
+            // Ninguém apaga a si mesmo (ficaria trancado fora).
+            if (!pedido.success || !alvo?.podeMexer || alvo.propria) return erro("requisicao_invalida");
+            await apagarUsuaria(env, pedido.data);
+          } else if (url.pathname === "/api/admin/usuarias/admin") {
+            const pedido = PedidoAdmin.safeParse(lido.corpo);
+            const alvo = pedido.success ? await conferir(pedido.data.id) : null;
+            if (!pedido.success || !principal || !alvo || alvo.alvoPrincipal) return erro("requisicao_invalida");
+            await definirAdmin(env, pedido.data);
+          } else return json({ erro: "requisicao_invalida" }, 404);
+        }
         return json({ ok: true });
       }
 
