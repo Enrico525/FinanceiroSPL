@@ -251,7 +251,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Conferência do dia compartilhada (02/12/2026): duas pessoas conferem juntas, de qualquer computador. Em "Repasses
   juntados" a tela guarda no Supabase (`worker/conferencia.ts`, `supabase/conferencia.sql`, uma linha só) os dados
   lidos (nunca o PDF) e as decisões (excluídos, já pagos liberados, represados separados na leva, aceitos, trocas de
-  conta, lançamentos manuais); salva 1 s depois da última mudança e busca a cada 30 s e ao voltar para a aba.
+  conta, lançamentos manuais); salva 1 s depois da última mudança e busca a cada 30 s (só com a aba à vista, 04/12/2026) e ao voltar para a aba.
   Versão no banco: se as duas salvam juntas, a segunda recebe "a outra pessoa mudou", a tela recarrega e ela repete
   o clique (nada se perde em silêncio). "Nova conferência" virou "Concluir conferência do dia" (apaga do banco); o
   cron das 03:00 UTC (meia-noite de Brasília) apaga o que sobrou. **Os represados nunca são apagados por isso.**
