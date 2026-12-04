@@ -86,7 +86,7 @@ export type Usuaria = { id: string; email: string; criada: string | null; ultimo
 export type LinhaLog = { quando: string; acao: string; contrato: string | null; extrato: string | null; feito_por: string | null; tipo?: string | null; guardado_por?: string | null };
 export const listarUsuarias = () => chamar<Usuaria[]>("/api/admin/usuarias");
 export const criarUsuaria = (email: string, senha: string) =>
-  chamar<{ ok: true }>("/api/admin/usuarias", { method: "POST", headers: DO_APP, body: JSON.stringify({ email, senha }) });
+  chamar<{ ok: true; email: boolean }>("/api/admin/usuarias", { method: "POST", headers: DO_APP, body: JSON.stringify({ email, senha }) });
 export const trocarSenha = (id: string, senha: string) =>
   chamar<{ ok: true }>("/api/admin/usuarias/senha", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, senha }) });
 export const apagarUsuaria = (id: string) =>

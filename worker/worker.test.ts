@@ -36,7 +36,7 @@ beforeEach(() => {
         ? Response.json({ access_token: "x", user: { id: ID, email: EMAIL } })
         : Response.json({ error_code: "invalid_credentials" }, { status: 400 });
     }
-    if (url.includes("/auth/v1/otp")) return Response.json({});
+    if (url.includes("/auth/v1/otp") || url.includes("/auth/v1/recover")) return Response.json({});
     if (url.includes("/auth/v1/verify")) {
       const { email, token } = JSON.parse(init.body as string);
       return email === EMAIL && token === "123456" ? Response.json({ user: { id: ID } }) : Response.json({ error_code: "otp_expired" }, { status: 403 });
@@ -538,7 +538,11 @@ describe("área do administrador", () => {
 
   it("cria com e-mail confirmado, troca senha e recusa senha curta", async () => {
     outras[OUTRA] = { id: OUTRA, email: "outra@exemplo.com" };
-    expect((await chamar("/api/admin/usuarias", { email: "Nova@Exemplo.com", senha: "12345678" })).status).toBe(200);
+    const criada = await chamar("/api/admin/usuarias", { email: "Nova@Exemplo.com", senha: "12345678" });
+    expect(await criada.json()).toEqual({ ok: true, email: true });
+    // E-mail de boas-vindas com o link do app, sem senha.
+    const boasVindas = chamadas.find((c) => c.url.endsWith("/auth/v1/recover"))!;
+    expect(JSON.parse(boasVindas.init.body as string)).toEqual({ email: "nova@exemplo.com" });
     expect(JSON.parse(doAuth()[0].init.body as string)).toEqual({ email: "nova@exemplo.com", password: "12345678", email_confirm: true, app_metadata: { trocar_senha: true } });
     // Senha definida pelo administrador para outra pessoa: ela troca no próximo acesso. A própria, não.
     expect((await chamar("/api/admin/usuarias/senha", { id: OUTRA, senha: "abcdefgh" })).status).toBe(200);

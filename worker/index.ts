@@ -1,5 +1,5 @@
 import { PedidoAdmin, PedidoAlerta, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
-import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, trocarSenha } from "./admin";
+import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
 import { enviarAlerta, ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
@@ -79,6 +79,7 @@ export default {
           const pedido = PedidoNovaUsuaria.safeParse(lido.corpo);
           if (!pedido.success) return erro("requisicao_invalida");
           await criarUsuaria(env, pedido.data);
+          return json({ ok: true, email: await mandarBoasVindas(env, pedido.data.email) });
         } else {
           // Conta de administrador só o principal mexe; a do principal, ninguém. Cada um troca a própria senha.
           const conferir = async (id: string) => {
