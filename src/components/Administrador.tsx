@@ -45,8 +45,8 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
         () => criarUsuaria(email.trim(), senha),
         (r) =>
           `Acesso criado para ${email.trim()}. ` +
-          (r.email ? "Ela vai receber um e-mail com o link do app (a senha você passa para ela)." : "Não deu para mandar o e-mail com o link: passe o endereço do app para ela.") +
-          " No primeiro acesso, ela troca a senha.",
+          (r.email ? "A pessoa vai receber um e-mail com o link do app (a senha você passa em mãos)." : "Não deu para mandar o e-mail com o link: passe o endereço do app à pessoa.") +
+          " No primeiro acesso, a senha precisa ser trocada.",
       )) {
       setEmail("");
       setSenha("");
@@ -57,7 +57,7 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
     const s = prompt(`Nova senha para ${u.email} (mínimo 8 caracteres):`);
     if (s === null) return;
     if (s.length < 8) return setErro("A senha precisa de pelo menos 8 caracteres.");
-    fazer(() => trocarSenha(u.id, s), ehEu(u) ? "Sua senha foi trocada." : `Senha de ${u.email} trocada. No próximo acesso, ela escolhe uma senha nova.`);
+    fazer(() => trocarSenha(u.id, s), ehEu(u) ? "Sua senha foi trocada." : `Senha de ${u.email} trocada. No próximo acesso, a pessoa escolhe uma senha nova.`);
   };
 
   const apagar = (u: Usuaria) => {
@@ -68,19 +68,19 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
   const mudarAdmin = (u: Usuaria) => {
     const dar = !u.admin;
     const texto = dar
-      ? `Tornar ${u.email} administradora? Ela poderá criar e apagar acessos, trocar senhas, ver os logs e baixar a conferência do dia.`
-      : `Tirar a permissão de administradora de ${u.email}?`;
+      ? `Dar permissão de administrador a ${u.email}? Com ela, a pessoa poderá criar e apagar acessos, trocar senhas, ver os logs e baixar a conferência do dia.`
+      : `Tirar a permissão de administrador de ${u.email}?`;
     if (!confirm(texto)) return;
-    fazer(() => definirAdmin(u.id, dar), dar ? `${u.email} agora é administradora.` : `${u.email} não é mais administradora.`);
+    fazer(() => definirAdmin(u.id, dar), dar ? `${u.email} agora tem permissão de administrador.` : `${u.email} não tem mais permissão de administrador.`);
   };
 
   const deslogar = (u: Usuaria) => {
-    if (!confirm(`Deslogar ${u.email}? Na próxima ação, ela volta para a tela de login.`)) return;
-    fazer(() => deslogarUsuaria(u.id), `${u.email} foi deslogada.`);
+    if (!confirm(`Deslogar ${u.email}? Na próxima ação, a pessoa volta para a tela de login.`)) return;
+    fazer(() => deslogarUsuaria(u.id), `Sessão de ${u.email} encerrada.`);
   };
   const deslogarTodos = () => {
-    if (!confirm("Deslogar todas as pessoas, menos você? Na próxima ação, cada uma volta para a tela de login.")) return;
-    fazer(deslogarTodas, "Todas foram deslogadas (menos você).");
+    if (!confirm("Deslogar todos os acessos, menos o seu? Na próxima ação, cada pessoa volta para a tela de login.")) return;
+    fazer(deslogarTodas, "Todos os acessos foram deslogados (menos o seu).");
   };
 
   /** O Worker confere de novo; aqui só esconde o que não dá para fazer. */
@@ -106,7 +106,7 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
       {aviso && <p className="caso__meta" role="status">{aviso}</p>}
 
       <section className="admin">
-        <h2>Usuárias</h2>
+        <h2>Acessos</h2>
         <form className="admin__form" onSubmit={criar}>
           <label className="campo">
             E-mail
@@ -123,7 +123,7 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
         {principal && (
           <p>
             <button type="button" className="botao botao--secundario botao--pequeno" disabled={ocupado} onClick={deslogarTodos}>
-              Deslogar todas (menos você)
+              Deslogar todos (menos você)
             </button>
           </p>
         )}
@@ -144,8 +144,8 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
                 <tr key={u.id}>
                   <td>
                     {u.email} {u.principal && <span className="selo">Administrador principal</span>}
-                    {u.admin && <span className="selo">Administradora</span>}{" "}
-                    {u.bloqueada && <span className="selo selo--manual">Bloqueada</span>}
+                    {u.admin && <span className="selo">Administrador</span>}{" "}
+                    {u.bloqueada && <span className="selo selo--manual">Bloqueado</span>}
                   </td>
                   <td>{data(u.criada)}</td>
                   <td>{data(u.ultimoAcesso)}</td>

@@ -472,7 +472,7 @@ export function App() {
 
   // Apaga a conferência do dia do banco (os represados ficam) e limpa a tela; o log ganha uma linha "concluiu".
   const concluirDoDia = async () => {
-    if (!confirm("Concluir a conferência do dia? Ela será apagada do banco para as duas usuárias. Os represados continuam guardados.")) return;
+    if (!confirm("Concluir a conferência do dia? Ela será apagada do banco para as duas pessoas. Os represados continuam guardados.")) return;
     try {
       await descarregar();
       await concluirConferencia();
