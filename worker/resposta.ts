@@ -12,6 +12,8 @@ const STATUS: Record<CodigoErro, number> = {
   falha_banco: 502,
   conferencia_mudou: 409,
   usuaria_recusada: 422,
+  nome_repetido: 409,
+  sem_permissao: 403,
   captcha_invalido: 403,
   codigo_invalido: 401,
   falha_email: 502,

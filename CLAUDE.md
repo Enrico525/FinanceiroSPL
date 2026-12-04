@@ -10,7 +10,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   **Exceções, no Supabase:** os represados (ver Decisões), só os dados lidos e só até concluir; e as contas de login
   (Supabase Auth: e-mail e hash da senha); e o log dos represados (`represados_log`, sem nome nem valor, 30 dias);
   e a conferência do dia de "Repasses juntados" (`conferencia`, só dados lidos e decisões, até concluir ou a
-  meia-noite) com o log dela (`conferencia_log`, só números, 30 dias).
+  meia-noite) com o log dela (`conferencia_log`, só números, 30 dias); e os grupos de acesso (`grupos_acesso`: só nome
+  do grupo e páginas).
 - **O PDF original nunca sai do navegador.** Só o texto extraído (por página) vai ao Worker.
 - **Chave da OpenAI só como Secret** (`OPENAI_API_KEY`). Nunca no frontend, repositório ou logs.
 - Chamadas à OpenAI sempre com `store: false`, sem tools, saída em JSON Schema estrito.
@@ -55,6 +56,15 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   Worker a lê em toda requisição (`autenticarComPapel`), então tirar vale na hora. Nomeada vê a mesma página, mas só
   mexe (senha, apagar) em usuárias comuns e na própria senha; conta de administradora só o principal mexe; a conta do
   principal ninguém mexe (só ele troca a própria senha); ninguém apaga a si mesmo. Pedido do usuário.
+- Grupos de acesso (04/12/2026, pedido do usuário): cada grupo libera **página por página** (Juntar PDF, Repasses
+  únicos, Repasses juntados, Represados; todas são do Financeiro e áreas novas virão). Tabela `grupos_acesso`
+  (`supabase/grupos.sql`, `worker/grupos.ts`); quem está em cada grupo fica em `app_metadata.grupos` (lista de ids).
+  A pessoa pode estar em vários grupos e soma as páginas; **sem grupo, não vê nenhuma** (decisão do usuário: quem já
+  usava ficou sem grupo até ser colocado). Administradores veem todas. Criam, renomeiam e apagam grupos e põem as
+  pessoas neles: o principal e as administradoras nomeadas (estas só em contas comuns). O Worker confere em cada
+  chamada: conferência do dia só com "Repasses juntados"; lista e guardar represados com Repasses únicos, juntados
+  ou Represados; concluir e apagar represados só com Represados. Juntar PDF não usa o Worker (só some da lateral).
+  A tela relê as páginas a cada 5 s, junto com a conferência da sessão.
 - E-mail ao criar conta (04/12/2026, pedido do usuário): o administrador continua criando a conta no app; logo
   depois o Worker pede ao Supabase o envio de "redefinir senha" (`auth/v1/recover`, `mandarBoasVindas`), cujo modelo
   "Reset password" foi trocado por **só o link do app** (`docs/email-boas-vindas.html`, colado pelo usuário no

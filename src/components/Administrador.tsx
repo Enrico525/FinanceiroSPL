@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { apagarUsuaria, criarUsuaria, definirAdmin, deslogarTodas, deslogarUsuaria, lerConferencia, lerLogs, listarUsuarias, trocarSenha, type LinhaLog, type Usuaria } from "../api";
+import { PAGINAS } from "../paginas";
+import type { Pagina } from "../../shared/contrato";
+import { apagarGrupo, criarGrupo, definirGrupos, listarGrupos, mudarGrupo, type Grupo, apagarUsuaria, criarUsuaria, definirAdmin, deslogarTodas, deslogarUsuaria, lerConferencia, lerLogs, listarUsuarias, trocarSenha, type LinhaLog, type Usuaria } from "../api";
 
 const data = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
 
@@ -15,8 +17,12 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [grupos, setGrupos] = useState<Grupo[]>([]);
+  const [nomeGrupo, setNomeGrupo] = useState("");
+  const [paginasGrupo, setPaginasGrupo] = useState<Pagina[]>([]);
 
-  const recarregar = () => listarUsuarias().then(setUsuarias, (e: Error) => setErro(e.message));
+  const recarregar = () =>
+    Promise.all([listarUsuarias().then(setUsuarias), listarGrupos().then(setGrupos)]).catch((e: Error) => setErro(e.message));
   useEffect(() => {
     recarregar();
   }, []);
@@ -52,6 +58,27 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
       setSenha("");
     }
   };
+
+  const alternar = <T,>(lista: T[], item: T) => (lista.includes(item) ? lista.filter((x) => x !== item) : [...lista, item]);
+
+  const novoGrupo = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await fazer(() => criarGrupo(nomeGrupo.trim(), paginasGrupo), `Grupo ${nomeGrupo.trim()} criado.`)) {
+      setNomeGrupo("");
+      setPaginasGrupo([]);
+    }
+  };
+  const mudarPaginaDoGrupo = (g: Grupo, p: Pagina) => fazer(() => mudarGrupo({ ...g, paginas: alternar(g.paginas, p) }), `Páginas do grupo ${g.nome} atualizadas.`);
+  const renomearGrupo = (g: Grupo) => {
+    const nome = prompt("Novo nome do grupo:", g.nome)?.trim();
+    if (nome && nome !== g.nome) fazer(() => mudarGrupo({ ...g, nome }), `Grupo renomeado para ${nome}.`);
+  };
+  const tirarGrupo = (g: Grupo) => {
+    if (!confirm(`Apagar o grupo ${g.nome}? Quem está nele perde as páginas que só ele libera.`)) return;
+    fazer(() => apagarGrupo(g.id), `Grupo ${g.nome} apagado.`);
+  };
+  const mudarGrupoDaPessoa = (u: Usuaria, g: Grupo) =>
+    fazer(() => definirGrupos(u.id, alternar(u.grupos.filter((id) => grupos.some((x) => x.id === id)), g.id)), `Grupos de ${u.email} atualizados.`);
 
   const novaSenha = (u: Usuaria) => {
     const s = prompt(`Nova senha para ${u.email} (mínimo 8 caracteres):`);
@@ -136,6 +163,7 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
                 <th scope="col">E-mail</th>
                 <th scope="col">Criada em</th>
                 <th scope="col">Último acesso</th>
+                <th scope="col">Grupos</th>
                 <th scope="col">Ações</th>
               </tr>
             </thead>
@@ -149,6 +177,22 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
                   </td>
                   <td>{data(u.criada)}</td>
                   <td>{data(u.ultimoAcesso)}</td>
+                  <td>
+                    {u.admin || u.principal ? (
+                      <span className="caso__meta">Todas as páginas (administrador)</span>
+                    ) : !grupos.length ? (
+                      <span className="caso__meta">Crie um grupo abaixo</span>
+                    ) : (
+                      <div className="admin__grupos">
+                        {grupos.map((g) => (
+                          <label key={g.id} className="admin__marca">
+                            <input type="checkbox" checked={u.grupos.includes(g.id)} disabled={ocupado || !podeMexer(u)} onChange={() => mudarGrupoDaPessoa(u, g)} />
+                            {g.nome}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </td>
                   <td className="admin__acoes">
                     {podeMexer(u) && (
                       <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => novaSenha(u)}>
@@ -170,6 +214,73 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
                         Apagar
                       </button>
                     )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="admin">
+        <h2>Grupos de acesso</h2>
+        <p className="caso__meta">
+          Cada grupo libera páginas. A pessoa vê as páginas de todos os grupos em que está; sem grupo, não vê nenhuma.
+          Administradores veem todas.
+        </p>
+        <form className="admin__form" onSubmit={novoGrupo}>
+          <label className="campo">
+            Nome do grupo
+            <input required maxLength={60} value={nomeGrupo} onChange={(e) => setNomeGrupo(e.target.value)} />
+          </label>
+          <fieldset className="admin__grupos">
+            <legend>Páginas</legend>
+            {PAGINAS.map((p) => (
+              <label key={p.id} className="admin__marca">
+                <input type="checkbox" checked={paginasGrupo.includes(p.id)} onChange={() => setPaginasGrupo(alternar(paginasGrupo, p.id))} />
+                {p.nome}
+              </label>
+            ))}
+          </fieldset>
+          <button type="submit" className="botao" disabled={ocupado}>
+            Criar grupo
+          </button>
+        </form>
+        {grupos.length > 0 && (
+          <table className="admin__tabela">
+            <thead>
+              <tr>
+                <th scope="col">Grupo</th>
+                {PAGINAS.map((p) => (
+                  <th key={p.id} scope="col">
+                    {p.nome}
+                  </th>
+                ))}
+                <th scope="col">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {grupos.map((g) => (
+                <tr key={g.id}>
+                  <td>{g.nome}</td>
+                  {PAGINAS.map((p) => (
+                    <td key={p.id}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${p.nome} no grupo ${g.nome}`}
+                        checked={g.paginas.includes(p.id)}
+                        disabled={ocupado}
+                        onChange={() => mudarPaginaDoGrupo(g, p.id)}
+                      />
+                    </td>
+                  ))}
+                  <td className="admin__acoes">
+                    <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => renomearGrupo(g)}>
+                      Renomear
+                    </button>
+                    <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => tirarGrupo(g)}>
+                      Apagar
+                    </button>
                   </td>
                 </tr>
               ))}

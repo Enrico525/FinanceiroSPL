@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apagarRepresados, buscarUsuario, SESSAO_ENCERRADA, concluirConferencia, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
-import type { AcaoConferencia, Conferencia, DecisoesConferencia, ItemLog, Represado } from "../shared/contrato";
+import { PAGINAS } from "./paginas";
+import type { Pagina as PaginaLiberavel, AcaoConferencia, Conferencia, DecisoesConferencia, ItemLog, Represado } from "../shared/contrato";
 import { alertar, esquecerAlertas } from "./alerta";
 import { lerPdf, ErroLeitura } from "./pdf/extrair";
 import { juntarPdfs } from "./pdf/juntar";
@@ -20,13 +21,7 @@ import { TrocarSenha } from "./components/TrocarSenha";
 type Lado = "recibos" | "repasses" | "anteriores";
 /** geral: todos os extratos de uma vez. um: um extrato por vez, mantendo os recibos carregados. */
 export type Modo = "geral" | "um";
-type Pagina = Modo | "juntar" | "represados" | "admin";
-const PAGINAS: { id: Pagina; nome: string; descricao: string }[] = [
-  { id: "juntar", nome: "Juntar PDF", descricao: "Vários extratos de repasse em um PDF só" },
-  { id: "um", nome: "Repasses únicos", descricao: "Recibos ficam carregados; confira um ou vários extratos por vez" },
-  { id: "geral", nome: "Repasses juntados", descricao: "Todos os recibos × todos os extratos (ou o PDF juntado)" },
-  { id: "represados", nome: "Represados", descricao: "Repasses segurados a pedido do proprietário: confira e conclua" },
-];
+type Pagina = PaginaLiberavel | "admin";
 type Arquivos = { recibos: ArquivoLido<Recibo>[]; repasses: ArquivoLido<Repasse>[]; anteriores: ArquivoLido<Repasse>[] };
 const VAZIO: Arquivos = { recibos: [], repasses: [], anteriores: [] };
 
@@ -44,6 +39,8 @@ export function App() {
   const [admin, setAdmin] = useState(false);
   const [principal, setPrincipal] = useState(false);
   const [trocarSenha, setTrocarSenha] = useState(false);
+  // Páginas que os grupos de acesso liberam (o Worker confere de novo em cada chamada).
+  const [liberadas, setLiberadas] = useState<PaginaLiberavel[] | null>(null);
   const [avisoSair, setAvisoSair] = useState(false);
   const [erroSessao, setErroSessao] = useState<string | null>(null);
   const [naoLogado, setNaoLogado] = useState(false);
@@ -71,7 +68,7 @@ export function App() {
   const [escolhas, setEscolhas] = useState<Record<string, Conta>>({});
   const [manuais, setManuais] = useState<Manual[]>([]);
   // "Repasses juntados" é a conferência do dia compartilhada pelas usuárias (guardada no Supabase até concluir).
-  const compartilhada = pagina === "geral";
+  const compartilhada = pagina === "geral" && !!liberadas?.includes("geral");
   const [avisoConferencia, setAvisoConferencia] = useState("");
   const decisoes: DecisoesConferencia = useMemo(
     () => ({ removidos: [...removidos], liberados: [...liberados], separados, aceitos: [...aceitos], escolhas, manuais }),
@@ -129,6 +126,7 @@ export function App() {
         setAdmin(!!u.admin);
         setPrincipal(!!u.principal);
         setTrocarSenha(!!u.trocarSenha);
+        setLiberadas(u.paginas);
       })
       .catch((e: Error) => {
         if (e instanceof ErroApi && e.codigo === "nao_autenticado") setNaoLogado(true);
@@ -500,12 +498,20 @@ export function App() {
     setPagina(novo);
   };
 
+  // Grupo mudou (ou a primeira página não está liberada): vai para a primeira página liberada.
+  useEffect(() => {
+    if (!liberadas || pagina === "admin" || liberadas.includes(pagina) || !liberadas.length) return;
+    limparTudo();
+    setPagina(PAGINAS.find((p) => liberadas.includes(p.id))!.id);
+  }, [liberadas, pagina]);
+
   const voltarAoLogin = () => {
     limparTudo();
     setUsuario(null);
     setAdmin(false);
     setPrincipal(false);
     setTrocarSenha(false);
+    setLiberadas(null);
     setNaoLogado(true);
   };
   const voltarAoLoginRef = useRef(voltarAoLogin);
@@ -516,7 +522,7 @@ export function App() {
   useEffect(() => {
     if (!usuario) return;
     const aoCair = () => voltarAoLoginRef.current();
-    const conferir = () => document.visibilityState === "visible" && buscarUsuario().catch(() => undefined);
+    const conferir = () => document.visibilityState === "visible" && buscarUsuario().then((u) => setLiberadas(u.paginas), () => undefined);
     const aoVoltar = () => conferir();
     // shortcut: consulta a cada 5 s em vez de aviso instantâneo (WebSocket); trocar se o volume de acessos crescer.
     const timer = window.setInterval(conferir, 5_000);
@@ -549,6 +555,7 @@ export function App() {
             setAdmin(!!d.admin);
             setPrincipal(!!d.principal);
             setTrocarSenha(!!d.trocarSenha);
+            setLiberadas(d.paginas);
           }, () => undefined);
         }}
       />
@@ -586,7 +593,7 @@ export function App() {
 
       <div className="layout">
         <nav className="lateral" aria-label="Páginas">
-          {PAGINAS.map((p) => (
+          {PAGINAS.filter((p) => liberadas?.includes(p.id)).map((p) => (
             <button
               key={p.id}
               type="button"
@@ -608,6 +615,13 @@ export function App() {
             <>
               {pagina === "admin" ? (
                 <Administrador eu={usuario ?? ""} principal={principal} />
+              ) : !liberadas?.includes(pagina) ? (
+                liberadas && (
+                  <>
+                    <h1>Sem páginas liberadas</h1>
+                    <p className="subtitulo">Seu acesso ainda não libera nenhuma página. Fale com o administrador para entrar num grupo.</p>
+                  </>
+                )
               ) : pagina === "juntar" ? (
                 <>
                   <h1>Juntar PDF</h1>

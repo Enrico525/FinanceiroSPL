@@ -31,6 +31,8 @@ export type Usuaria = {
   bloqueada: boolean;
   /** Administradora nomeada pelo principal. */
   admin: boolean;
+  /** Ids dos grupos de acesso. */
+  grupos: string[];
   /** O administrador principal (ADMIN_EMAIL): ninguém mexe na conta dele. */
   principal?: boolean;
 };
@@ -44,6 +46,7 @@ const comoUsuaria = (u: Record<string, unknown>): Usuaria => {
     ultimoAcesso: texto(u.last_sign_in_at),
     bloqueada: typeof u.banned_until === "string" && Date.parse(u.banned_until) > Date.now(),
     admin: (u.app_metadata as { admin?: unknown } | undefined)?.admin === true,
+    grupos: ((g) => (Array.isArray(g) ? g.filter((x): x is string => typeof x === "string") : []))((u.app_metadata as { grupos?: unknown } | undefined)?.grupos),
   };
 };
 
@@ -72,6 +75,9 @@ async function mudarAppMetadata(env: AmbienteAdmin, id: string, mudanca: Record<
 
 /** Derruba as sessões abertas: as criadas até agora deixam de valer (worker/auth.ts). */
 export const deslogar = (env: AmbienteAdmin, id: string) => mudarAppMetadata(env, id, { sair_antes: Math.floor(Date.now() / 1000) });
+
+/** Grupos de acesso da pessoa (substitui a lista inteira). */
+export const definirGrupos = (env: AmbienteAdmin, id: string, grupos: string[]) => mudarAppMetadata(env, id, { grupos });
 
 /** Dá ou tira a permissão de administradora (só o principal chama; o Worker confere). */
 export const definirAdmin = (env: AmbienteAdmin, { id, admin }: PedidoAdmin) => mudarAppMetadata(env, id, { admin });
