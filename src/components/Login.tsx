@@ -67,7 +67,7 @@ export function Login({ aoEntrar }: { aoEntrar: (usuario: string) => void }) {
     setEnviando(true);
     setErro(null);
     try {
-      if (esperaCodigo) return aoEntrar((await confirmarCodigo(String(dados.get("codigo")))).usuario);
+      if (esperaCodigo) return aoEntrar((await confirmarCodigo(String(dados.get("codigo")), dados.get("confiar") === "sim")).usuario);
       const r = await entrar(String(dados.get("email")), String(dados.get("senha")), captcha);
       if ("usuario" in r) return aoEntrar(r.usuario);
       setEsperaCodigo(true);
@@ -105,6 +105,10 @@ export function Login({ aoEntrar }: { aoEntrar: (usuario: string) => void }) {
                 disabled={enviando}
                 autoFocus
               />
+            </label>
+            <label className="login__confiar">
+              <input type="checkbox" name="confiar" value="sim" disabled={enviando} /> Confiar neste computador por 30 dias
+              <span>Nos próximos logins aqui, só e-mail e senha. Não marque em computador de outra pessoa ou compartilhado.</span>
             </label>
           </>
         ) : (

@@ -43,6 +43,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   não funcionou (servidor do site × servidor de e-mail, erro 535) e o SMTP padrão do Supabase só manda para membros do
   projeto. Modelo "Magic Link" do Supabase com `{{ .Token }}` (sem link) e a logo do app; código vale 3 min (Email OTP
   Expiration = 180). Sem app autenticador (o usuário preferiu e-mail).
+  "Confiar neste computador" (04/12/2026, para não digitar o código todo dia): caixa no passo do código; marcada, o
+  Worker grava o cookie `__Host-confiavel` (JWT com o id, audience "confiavel", 30 dias, HttpOnly) e o login dessa
+  mesma pessoa nesse computador pula o código (captcha e senha continuam). Cookie de outra pessoa não vale. Para
+  desconfiar de todos de uma vez: trocar o `SESSION_SECRET`.
 - Área do administrador (03/12/2026, substitui "sem área admin no app"): página "Administrador", aberta pela rodinha de
   configurações, só para o e-mail do Secret `ADMIN_EMAIL` (o Worker confere em toda chamada; para as outras, as rotas
   `/api/admin/*` respondem 404; sem o Secret, ninguém é administrador). Lá: listar, criar (e-mail + senha, e-mail já

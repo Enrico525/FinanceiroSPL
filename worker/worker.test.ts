@@ -4,7 +4,7 @@ import { normalizarNome } from "../shared/credenciais";
 import type { Ambiente } from "./ambiente";
 import { autenticar } from "./auth";
 import worker from "./index";
-import { COOKIE_SESSAO, criarSessao } from "./sessao";
+import { COOKIE_SESSAO, criarConfiavel, criarSessao } from "./sessao";
 import { extrairResultado, SCHEMA_RESULTADO } from "./openai";
 import { montarMensagem } from "./alerta";
 
@@ -161,6 +161,30 @@ describe("login", () => {
       expect((await worker.fetch(codigo({ codigo: "123456" }), env)).status).toBe(401);
       const sessao = `__Host-codigo=${await criarSessao(ID, env)}`;
       expect((await worker.fetch(codigo({ codigo: "123456" }, sessao), env)).status).toBe(401);
+    });
+
+    it("confiar neste computador: o código certo devolve o cookie e o próximo login da mesma pessoa pula o código", async () => {
+      const env = await ambiente({ CODIGO_EMAIL: "ligado" });
+      const c = pendente(await worker.fetch(login({ email: EMAIL, senha: SENHA }), env));
+      const semConfiar = await worker.fetch(codigo({ codigo: "123456" }, c), env);
+      expect(semConfiar.headers.getSetCookie().some((k) => k.startsWith("__Host-confiavel="))).toBe(false);
+
+      const ok = await worker.fetch(codigo({ codigo: "123456", confiar: true }, c), env);
+      const confiavel = ok.headers.getSetCookie().find((k) => k.startsWith("__Host-confiavel="))!;
+      expect(confiavel).toMatch(/Max-Age=2592000; HttpOnly; Secure; SameSite=Strict$/);
+
+      chamadas.length = 0;
+      const r = await worker.fetch(login({ email: EMAIL, senha: SENHA }, { Cookie: confiavel.split(";")[0] }), env);
+      expect(await r.json()).toEqual({ usuario: EMAIL });
+      expect(chamadas.some((k) => k.url.includes("/auth/v1/otp"))).toBe(false);
+    });
+
+    it("cookie de confiança de outra pessoa (ou forjado) não pula o código", async () => {
+      const env = await ambiente({ CODIGO_EMAIL: "ligado" });
+      for (const cookie of [`__Host-confiavel=${await criarConfiavel("outra-pessoa", env)}`, `__Host-confiavel=${await criarSessao(ID, env)}`]) {
+        const r = await worker.fetch(login({ email: EMAIL, senha: SENHA }, { Cookie: cookie }), env);
+        expect(await r.json()).toEqual({ codigo: true });
+      }
     });
 
     it("desligado, a senha certa entra direto (sem mandar e-mail)", async () => {
