@@ -73,3 +73,30 @@ export async function lerPendente(request: Request, env: AmbienteSessao): Promis
 
 export const cookieCodigo = (valor: string, maxAge = DURACAO_CODIGO_S) =>
   `${COOKIE_CODIGO}=${valor}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`;
+
+// "Confiar neste computador": depois do código certo, o mesmo computador pula o código (senha e captcha continuam).
+export const COOKIE_CONFIAVEL = "__Host-confiavel";
+export const DURACAO_CONFIAVEL_S = 30 * 24 * 60 * 60;
+
+export const criarConfiavel = (id: string, env: AmbienteSessao) =>
+  new SignJWT({ usuario: id })
+    .setProtectedHeader({ alg: "HS256" })
+    .setAudience("confiavel")
+    .setIssuedAt()
+    .setExpirationTime(`${DURACAO_CONFIAVEL_S}s`)
+    .sign(chave(env));
+
+/** Id de quem marcou este computador como confiável, ou null. */
+export async function lerConfiavel(request: Request, env: AmbienteSessao): Promise<string | null> {
+  const token = lerCookie(request, COOKIE_CONFIAVEL);
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, chave(env), { audience: "confiavel", algorithms: ["HS256"] });
+    return typeof payload.usuario === "string" ? payload.usuario : null;
+  } catch {
+    return null;
+  }
+}
+
+export const cookieConfiavel = (valor: string) =>
+  `${COOKIE_CONFIAVEL}=${valor}; Path=/; Max-Age=${DURACAO_CONFIAVEL_S}; HttpOnly; Secure; SameSite=Strict`;

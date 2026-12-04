@@ -49,8 +49,8 @@ export const entrar = (email: string, senha: string, captcha: string) =>
   chamar<{ usuario: string } | { codigo: true }>("/auth/entrar", { method: "POST", headers: DO_APP, body: JSON.stringify({ email, senha, captcha }) });
 
 /** Segundo passo do login: o código que chegou no e-mail. */
-export const confirmarCodigo = (codigo: string) =>
-  chamar<{ usuario: string }>("/auth/codigo", { method: "POST", headers: DO_APP, body: JSON.stringify({ codigo }) });
+export const confirmarCodigo = (codigo: string, confiar: boolean) =>
+  chamar<{ usuario: string }>("/auth/codigo", { method: "POST", headers: DO_APP, body: JSON.stringify({ codigo, confiar }) });
 
 export const sair = () => chamar<{ ok: true }>("/auth/sair", { method: "POST", headers: DO_APP, body: "{}" });
 

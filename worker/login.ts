@@ -1,5 +1,5 @@
 import type { Ambiente } from "./ambiente";
-import { cookieCodigo, cookieSessao, criarPendente, criarSessao, lerPendente } from "./sessao";
+import { cookieCodigo, cookieConfiavel, cookieSessao, criarConfiavel, criarPendente, criarSessao, lerConfiavel, lerPendente } from "./sessao";
 import { erro, json } from "./resposta";
 
 type AmbienteSupabase = Pick<Ambiente, "SUPABASE_URL" | "SUPABASE_KEY">;
@@ -54,7 +54,8 @@ export async function entrar(request: Request, env: Ambiente): Promise<Response>
   const emailDela = typeof user.email === "string" ? user.email : email;
 
   // Segundo passo (CODIGO_EMAIL = "ligado"): o Supabase manda um código para o e-mail cadastrado e a sessão só sai com ele.
-  if (env.CODIGO_EMAIL === "ligado") {
+  // Computador marcado como confiável por esta mesma pessoa pula o código.
+  if (env.CODIGO_EMAIL === "ligado" && (await lerConfiavel(request, env)) !== user.id) {
     const envio = await supabaseAuth(env, "otp", { method: "POST", body: JSON.stringify({ email: emailDela, create_user: false }) });
     if (envio.status === 429) return erro("limite_requisicoes");
     if (!envio.ok) return erro("falha_email");
@@ -70,7 +71,7 @@ export async function entrar(request: Request, env: Ambiente): Promise<Response>
 export async function confirmarCodigo(request: Request, env: Ambiente): Promise<Response> {
   const pendente = await lerPendente(request, env);
   if (!pendente) return erro("codigo_invalido");
-  let corpo: { codigo?: unknown };
+  let corpo: { codigo?: unknown; confiar?: unknown };
   try {
     corpo = await request.json();
   } catch {
@@ -90,5 +91,6 @@ export async function confirmarCodigo(request: Request, env: Ambiente): Promise<
 
   const resposta = json({ usuario: pendente.email }, 200, { "Set-Cookie": cookieSessao(await criarSessao(pendente.id, env)) });
   resposta.headers.append("Set-Cookie", cookieCodigo("", 0));
+  if (corpo.confiar === true) resposta.headers.append("Set-Cookie", cookieConfiavel(await criarConfiavel(pendente.id, env)));
   return resposta;
 }
