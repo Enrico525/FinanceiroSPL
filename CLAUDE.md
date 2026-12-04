@@ -57,7 +57,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   mexe (senha, apagar) em usuárias comuns e na própria senha; conta de administradora só o principal mexe; a conta do
   principal ninguém mexe (só ele troca a própria senha); ninguém apaga a si mesmo. Pedido do usuário.
 - Grupos de acesso (04/12/2026, pedido do usuário): cada grupo libera **página por página** (Juntar PDF, Repasses
-  únicos, Repasses juntados, Represados; todas são do Financeiro e áreas novas virão). Tabela `grupos_acesso`
+  únicos, Repasses juntados, Represados, Calendário de contas — este em construção, 04/12/2026, para uma conta só além dos administradores). Tabela `grupos_acesso`
   (`supabase/grupos.sql`, `worker/grupos.ts`); quem está em cada grupo fica em `app_metadata.grupos` (lista de ids).
   A pessoa pode estar em vários grupos e soma as páginas; **sem grupo, não vê nenhuma** (decisão do usuário: quem já
   usava ficou sem grupo até ser colocado). Administradores veem todas. Criam, renomeiam e apagam grupos e põem as

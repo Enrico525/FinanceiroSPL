@@ -581,7 +581,7 @@ describe("área do administrador", () => {
     expect((await chamar("/api/represados/apagar", { ids: [1] }, {})).status).toBe(403);
     expect((await chamar("/api/conferencia", undefined, {})).status).toBe(403);
     // Administrador vê tudo, sem consultar os grupos.
-    expect(await (await chamar("/api/eu")).json()).toMatchObject({ paginas: ["juntar", "um", "geral", "represados"] });
+    expect(await (await chamar("/api/eu")).json()).toMatchObject({ paginas: ["juntar", "um", "geral", "represados", "calendario"] });
   });
 
   it("administrador cria, muda e apaga grupos e põe a pessoa neles", async () => {
