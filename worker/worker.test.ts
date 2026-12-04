@@ -577,6 +577,9 @@ describe("área do administrador", () => {
     usuaria = { id: ID, email: EMAIL, app_metadata: { grupos: [GRUPO, "id-que-nao-existe"] } };
     paginasDoGrupo = ["um", "pagina-inventada"];
     expect(await (await chamar("/api/eu", undefined, {})).json()).toMatchObject({ paginas: ["um"] });
+    // Página exclusiva da conta, fora dos grupos, soma com as dos grupos.
+    usuaria = { id: ID, email: EMAIL, app_metadata: { grupos: [GRUPO], paginas: ["calendario", "inventada"] } };
+    expect(await (await chamar("/api/eu", undefined, {})).json()).toMatchObject({ paginas: ["um", "calendario"] });
     expect((await chamar("/api/represados", undefined, {})).status).toBe(200);
     expect((await chamar("/api/represados/apagar", { ids: [1] }, {})).status).toBe(403);
     expect((await chamar("/api/conferencia", undefined, {})).status).toBe(403);
@@ -596,7 +599,7 @@ describe("área do administrador", () => {
     outras[OUTRA] = { id: OUTRA, email: "outra@exemplo.com", app_metadata: { provider: "email" } };
     expect((await chamar("/api/admin/usuarias/grupos", { id: OUTRA, grupos: [GRUPO] })).status).toBe(200);
     const put = doAuth().find((c) => c.init.method === "PUT")!;
-    expect(JSON.parse(put.init.body as string)).toEqual({ app_metadata: { provider: "email", grupos: [GRUPO] } });
+    expect(JSON.parse(put.init.body as string)).toEqual({ app_metadata: { provider: "email", grupos: [GRUPO], paginas: [] } });
     // Nome repetido e quem não é administrador.
     rest = { corpo: "{}", status: 409 };
     expect(await (await chamar("/api/admin/grupos", { nome: "Fin", paginas: [] })).json()).toEqual({ erro: "nome_repetido" });

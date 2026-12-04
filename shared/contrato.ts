@@ -240,7 +240,8 @@ export const PedidoGrupo = z.strictObject({ nome: NomeGrupo, paginas: Paginas })
 export type PedidoGrupo = z.infer<typeof PedidoGrupo>;
 export const PedidoMudarGrupo = z.strictObject({ id: z.uuid(), nome: NomeGrupo, paginas: Paginas });
 export type PedidoMudarGrupo = z.infer<typeof PedidoMudarGrupo>;
-export const PedidoGruposDaUsuaria = z.strictObject({ id: IdUsuaria, grupos: z.array(z.uuid()).max(50).transform((l) => [...new Set(l)]) });
+// `paginas`: páginas exclusivas da pessoa, fora dos grupos (somam com as dos grupos).
+export const PedidoGruposDaUsuaria = z.strictObject({ id: IdUsuaria, grupos: z.array(z.uuid()).max(50).transform((l) => [...new Set(l)]), paginas: Paginas.default([]) });
 export type PedidoGruposDaUsuaria = z.infer<typeof PedidoGruposDaUsuaria>;
 export const PedidoMinhaSenha = z.strictObject({ senha: Senha });
 export const PedidoAdmin = z.strictObject({ id: IdUsuaria, admin: z.boolean() });

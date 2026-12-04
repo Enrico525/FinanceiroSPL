@@ -65,6 +65,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   chamada: conferência do dia só com "Repasses juntados"; lista e guardar represados com Repasses únicos, juntados
   ou Represados; concluir e apagar represados só com Represados. Juntar PDF não usa o Worker (só some da lateral).
   A tela relê as páginas a cada 5 s, junto com a conferência da sessão.
+  Páginas exclusivas (04/12/2026, pedido do usuário, para o calendário): fora dos grupos, cada conta pode ter páginas
+  só dela em `app_metadata.paginas`, marcadas no mesmo pop-up "Grupos (n)"; somam com as dos grupos.
   Na página Administrador (pedido do usuário): um botão "Grupos de acesso" abre um pop-up para criar e editar
   grupos, e cada pessoa tem um botão "Grupos (n)" que abre um pop-up para marcar os grupos dela e salvar (`Janela.tsx`); as ações de cada pessoa (trocar senha,
   deslogar, permissão de administrador, apagar) também ficam num pop-up, aberto pelo botão "Ações".
