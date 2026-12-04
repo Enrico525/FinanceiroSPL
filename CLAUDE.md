@@ -19,8 +19,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Autorização validada no Worker em toda requisição (cookie de sessão assinado + usuária ainda ativa no Supabase Auth).
 - A IA não é autoridade: cálculos e conferências determinísticos ficam no código.
 - Não inventar regras de negócio: perguntar.
-- **Só o administrador cria usuárias** (o e-mail do Secret `ADMIN_EMAIL`, pela página Administrador, ou ele mesmo no
-  painel do Supabase). Nenhuma tela de cadastro no app e **cadastro aberto sempre desligado** no Supabase (pedido do
+- **Só administradores criam usuárias**: o principal (e-mail do Secret `ADMIN_EMAIL`) e as administradoras que **só
+  ele** nomeia na página Administrador (04/12/2026), ou o principal no painel do Supabase. Nenhuma tela de cadastro no app e **cadastro aberto sempre desligado** no Supabase (pedido do
   usuário em 04/12/2026).
 
 ## Decisões tomadas
@@ -50,6 +50,11 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   Worker grava o cookie `__Host-confiavel` (JWT com o id, audience "confiavel", 30 dias, HttpOnly) e o login dessa
   mesma pessoa nesse computador pula o código (captcha e senha continuam). Cookie de outra pessoa não vale. Para
   desconfiar de todos de uma vez: trocar o `SESSION_SECRET`.
+- Administradoras nomeadas (04/12/2026): na página Administrador, **só o principal** (`ADMIN_EMAIL`) tem "Tornar admin"
+  / "Tirar admin"; a permissão fica em `app_metadata.admin` da conta no Supabase Auth (só a chave secreta altera) e o
+  Worker a lê em toda requisição (`autenticarComPapel`), então tirar vale na hora. Nomeada vê a mesma página, mas só
+  mexe (senha, apagar) em usuárias comuns e na própria senha; conta de administradora só o principal mexe; a conta do
+  principal ninguém mexe (só ele troca a própria senha); ninguém apaga a si mesmo. Pedido do usuário.
 - Área do administrador (03/12/2026, substitui "sem área admin no app"): página "Administrador", aberta pela rodinha de
   configurações, só para o e-mail do Secret `ADMIN_EMAIL` (o Worker confere em toda chamada; para as outras, as rotas
   `/api/admin/*` respondem 404; sem o Secret, ninguém é administrador). Lá: listar, criar (e-mail + senha, e-mail já

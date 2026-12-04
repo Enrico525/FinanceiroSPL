@@ -41,6 +41,7 @@ export function App() {
   const [desenvolvimento, setDesenvolvimento] = useState(false);
   // Só para mostrar a rodinha "Administrador": quem decide é o Worker (ADMIN_EMAIL).
   const [admin, setAdmin] = useState(false);
+  const [principal, setPrincipal] = useState(false);
   const [avisoSair, setAvisoSair] = useState(false);
   const [erroSessao, setErroSessao] = useState<string | null>(null);
   const [naoLogado, setNaoLogado] = useState(false);
@@ -124,6 +125,7 @@ export function App() {
         setUsuario(u.usuario);
         setDesenvolvimento(u.desenvolvimento);
         setAdmin(!!u.admin);
+        setPrincipal(!!u.principal);
       })
       .catch((e: Error) => {
         if (e instanceof ErroApi && e.codigo === "nao_autenticado") setNaoLogado(true);
@@ -503,6 +505,7 @@ export function App() {
     await sair().catch(() => undefined); // mesmo se falhar, a tela volta ao login; o cookie expira sozinho
     setUsuario(null);
     setAdmin(false);
+    setPrincipal(false);
     setNaoLogado(true);
   };
 
@@ -515,6 +518,7 @@ export function App() {
           buscarUsuario().then((d) => {
             setDesenvolvimento(d.desenvolvimento);
             setAdmin(!!d.admin);
+            setPrincipal(!!d.principal);
           }, () => undefined);
         }}
       />
@@ -572,7 +576,7 @@ export function App() {
           ) : (
             <>
               {pagina === "admin" ? (
-                <Administrador eu={usuario ?? ""} />
+                <Administrador eu={usuario ?? ""} principal={principal} />
               ) : pagina === "juntar" ? (
                 <>
                   <h1>Juntar PDF</h1>

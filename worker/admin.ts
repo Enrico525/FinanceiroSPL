@@ -1,14 +1,15 @@
-// Área do administrador (só o e-mail do Secret ADMIN_EMAIL): usuárias do Supabase Auth e leitura dos logs.
+// Área do administrador: o principal (e-mail do Secret ADMIN_EMAIL) e as administradoras que ele nomeia
+// (`app_metadata.admin`). Usuárias do Supabase Auth e leitura dos logs. Só o principal dá ou tira a permissão.
 // Senhas nunca são lidas (o Supabase só guarda o hash) nem registradas: só definidas na criação ou na troca.
-import type { PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria } from "../shared/contrato";
+import type { PedidoAdmin, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria } from "../shared/contrato";
 import type { Ambiente } from "./ambiente";
 import { supabaseAuth } from "./login";
 import { ErroBanco } from "./represados";
 
 type AmbienteAdmin = Pick<Ambiente, "ADMIN_EMAIL" | "SUPABASE_URL" | "SUPABASE_KEY">;
 
-/** Sem ADMIN_EMAIL, ninguém é administrador. */
-export const ehAdmin = (env: Pick<Ambiente, "ADMIN_EMAIL">, usuario: string) =>
+/** O administrador principal. Sem ADMIN_EMAIL, ninguém é. */
+export const ehPrincipal = (env: Pick<Ambiente, "ADMIN_EMAIL">, usuario: string) =>
   !!env.ADMIN_EMAIL && usuario.toLowerCase() === env.ADMIN_EMAIL.trim().toLowerCase();
 
 /** E-mail já cadastrado ou senha recusada pelo Supabase. */
@@ -22,19 +23,50 @@ async function auth(env: AmbienteAdmin, caminho: string, init?: RequestInit): Pr
   return r;
 }
 
-export type Usuaria = { id: string; email: string; criada: string | null; ultimoAcesso: string | null; bloqueada: boolean };
+export type Usuaria = {
+  id: string;
+  email: string;
+  criada: string | null;
+  ultimoAcesso: string | null;
+  bloqueada: boolean;
+  /** Administradora nomeada pelo principal. */
+  admin: boolean;
+  /** O administrador principal (ADMIN_EMAIL): ninguém mexe na conta dele. */
+  principal?: boolean;
+};
 
-export async function listarUsuarias(env: AmbienteAdmin): Promise<Usuaria[]> {
-  const { users } = (await (await auth(env, "admin/users?per_page=200")).json()) as { users?: Record<string, unknown>[] };
+const comoUsuaria = (u: Record<string, unknown>): Usuaria => {
   const texto = (v: unknown) => (typeof v === "string" ? v : null);
-  return (users ?? []).map((u) => ({
+  return {
     id: String(u.id),
     email: String(u.email ?? ""),
     criada: texto(u.created_at),
     ultimoAcesso: texto(u.last_sign_in_at),
     bloqueada: typeof u.banned_until === "string" && Date.parse(u.banned_until) > Date.now(),
-  }));
+    admin: (u.app_metadata as { admin?: unknown } | undefined)?.admin === true,
+  };
+};
+
+export async function listarUsuarias(env: AmbienteAdmin): Promise<Usuaria[]> {
+  const { users } = (await (await auth(env, "admin/users?per_page=200")).json()) as { users?: Record<string, unknown>[] };
+  return (users ?? []).map((u) => {
+    const usuaria = comoUsuaria(u);
+    return { ...usuaria, principal: ehPrincipal(env, usuaria.email) };
+  });
 }
+
+/** A usuária com esse id, ou null se não existe. */
+export async function buscarUsuaria(env: AmbienteAdmin, id: string): Promise<Usuaria | null> {
+  if (!env.SUPABASE_URL || !env.SUPABASE_KEY) throw new ErroBanco();
+  const r = await supabaseAuth(env, `admin/users/${encodeURIComponent(id)}`);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new ErroBanco();
+  return comoUsuaria((await r.json()) as Record<string, unknown>);
+}
+
+/** Dá ou tira a permissão de administradora (só o principal chama; o Worker confere). */
+export const definirAdmin = (env: AmbienteAdmin, { id, admin }: PedidoAdmin) =>
+  auth(env, `admin/users/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ app_metadata: { admin } }) });
 
 /** E-mail confirmado na hora: não há envio de e-mail (cadastro aberto desligado). */
 export const criarUsuaria = (env: AmbienteAdmin, { email, senha }: PedidoNovaUsuaria) =>

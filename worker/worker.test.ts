@@ -19,10 +19,13 @@ const EMAIL = "maria@exemplo.com";
 const chamadas: { url: string; init: RequestInit }[] = [];
 const fetchOriginal = globalThis.fetch;
 let usuaria: Record<string, unknown> | null = null;
+// Outras contas do Supabase falso, por id (área do administrador).
+let outras: Record<string, Record<string, unknown>> = {};
 let rest = { status: 200, corpo: "[]" };
 beforeEach(() => {
   chamadas.length = 0;
   usuaria = { id: ID, email: EMAIL, banned_until: null };
+  outras = {};
   rest = { status: 200, corpo: "[]" };
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
     chamadas.push({ url, init });
@@ -38,7 +41,12 @@ beforeEach(() => {
       const { email, token } = JSON.parse(init.body as string);
       return email === EMAIL && token === "123456" ? Response.json({ user: { id: ID } }) : Response.json({ error_code: "otp_expired" }, { status: 403 });
     }
-    if (url.includes("/auth/v1/admin/users/")) return usuaria ? Response.json(usuaria) : new Response("{}", { status: 404 });
+    if (url.includes("/auth/v1/admin/users/")) {
+      if (init.method === "PUT" || init.method === "DELETE") return Response.json({});
+      const id = decodeURIComponent(url.split("/admin/users/")[1]);
+      const conta = id === ID ? usuaria : outras[id];
+      return conta ? Response.json(conta) : new Response("{}", { status: 404 });
+    }
     return new Response(rest.corpo, { status: rest.status });
   }) as typeof fetch;
 });
@@ -529,6 +537,7 @@ describe("área do administrador", () => {
   });
 
   it("cria com e-mail confirmado, troca senha e recusa senha curta", async () => {
+    outras[OUTRA] = { id: OUTRA, email: "outra@exemplo.com" };
     expect((await chamar("/api/admin/usuarias", { email: "Nova@Exemplo.com", senha: "12345678" })).status).toBe(200);
     expect(JSON.parse(doAuth()[0].init.body as string)).toEqual({ email: "nova@exemplo.com", password: "12345678", email_confirm: true });
     expect((await chamar("/api/admin/usuarias/senha", { id: OUTRA, senha: "abcdefgh" })).status).toBe(200);
@@ -537,10 +546,46 @@ describe("área do administrador", () => {
   });
 
   it("apaga outra usuária, mas não o próprio administrador", async () => {
-    rest = { status: 200, corpo: JSON.stringify({ users: [{ id: ID, email: EMAIL }, { id: OUTRA, email: "outra@exemplo.com" }] }) };
+    outras[OUTRA] = { id: OUTRA, email: "outra@exemplo.com" };
     expect((await chamar("/api/admin/usuarias/apagar", { id: ID })).status).toBe(400);
     expect(doAuth().some((c) => c.init.method === "DELETE")).toBe(false);
     expect((await chamar("/api/admin/usuarias/apagar", { id: OUTRA })).status).toBe(200);
     expect(doAuth().find((c) => c.init.method === "DELETE")?.url).toContain(OUTRA);
+  });
+
+  describe("administradoras nomeadas pelo principal", () => {
+    const PRINCIPAL = "2b7c2f4e-1111-4222-8333-944445555666";
+    const NOMEADA = { ADMIN_EMAIL: "chefe@exemplo.com" };
+    beforeEach(() => {
+      outras[OUTRA] = { id: OUTRA, email: "outra@exemplo.com" };
+      outras[PRINCIPAL] = { id: PRINCIPAL, email: "chefe@exemplo.com" };
+    });
+
+    it("o principal dá e tira a permissão; não pode mudar a dele", async () => {
+      expect((await chamar("/api/admin/usuarias/admin", { id: OUTRA, admin: true })).status).toBe(200);
+      expect(JSON.parse(doAuth()[0].init.body as string)).toEqual({ app_metadata: { admin: true } });
+      expect((await chamar("/api/admin/usuarias/admin", { id: OUTRA, admin: false })).status).toBe(200);
+      expect((await chamar("/api/admin/usuarias/admin", { id: ID, admin: false })).status).toBe(400);
+    });
+
+    it("nomeada entra na área e cuida de usuárias comuns, mas não de administradores nem da permissão", async () => {
+      usuaria = { id: ID, email: EMAIL, app_metadata: { admin: true } };
+      expect(await (await chamar("/api/eu", undefined, NOMEADA)).json()).toMatchObject({ admin: true, principal: false });
+      expect((await chamar("/api/admin/usuarias/senha", { id: OUTRA, senha: "abcdefgh" }, NOMEADA)).status).toBe(200);
+      expect((await chamar("/api/admin/usuarias/senha", { id: ID, senha: "abcdefgh" }, NOMEADA)).status).toBe(200); // a própria
+      expect((await chamar("/api/admin/usuarias/admin", { id: OUTRA, admin: true }, NOMEADA)).status).toBe(400);
+      expect((await chamar("/api/admin/usuarias/senha", { id: PRINCIPAL, senha: "abcdefgh" }, NOMEADA)).status).toBe(400);
+      expect((await chamar("/api/admin/usuarias/apagar", { id: PRINCIPAL }, NOMEADA)).status).toBe(400);
+      outras[OUTRA] = { id: OUTRA, email: "outra@exemplo.com", app_metadata: { admin: true } };
+      expect((await chamar("/api/admin/usuarias/apagar", { id: OUTRA }, NOMEADA)).status).toBe(400);
+      expect((await chamar("/api/admin/usuarias/senha", { id: OUTRA, senha: "abcdefgh" }, NOMEADA)).status).toBe(400);
+      expect(doAuth().filter((c) => c.init.method === "DELETE")).toHaveLength(0);
+    });
+
+    it("sem a permissão (ou tirada), volta a não ver a área", async () => {
+      usuaria = { id: ID, email: EMAIL, app_metadata: { admin: false } };
+      expect((await chamar("/api/admin/usuarias", undefined, NOMEADA)).status).toBe(404);
+      expect(await (await chamar("/api/eu", undefined, NOMEADA)).json()).toMatchObject({ admin: false });
+    });
   });
 });
