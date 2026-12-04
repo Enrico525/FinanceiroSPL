@@ -154,6 +154,15 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
   const ehEu = (u: Usuaria) => u.email.toLowerCase() === eu.toLowerCase();
   const podeMexer = (u: Usuaria) => ehEu(u) || (!u.principal && (principal || !u.admin));
 
+  const [acoesDe, setAcoesDe] = useState<Usuaria | null>(null);
+  const temAcoes = (u: Usuaria) => podeMexer(u) || (principal && (!ehEu(u) || !u.principal));
+  /** Fecha o pop-up e segue para a ação (que pede confirmação ou a senha nova). */
+  const fazerAcao = (acao: (u: Usuaria) => void) => {
+    const u = acoesDe;
+    setAcoesDe(null);
+    if (u) acao(u);
+  };
+
   const copiarConferencia = () =>
     fazer(async () => {
       const r = await lerConferencia(null);
@@ -249,25 +258,15 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
                       </button>
                     )}
                   </td>
-                  <td className="admin__acoes">
-                    {podeMexer(u) && (
-                      <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => novaSenha(u)}>
-                        Trocar senha
-                      </button>
-                    )}
-                    {principal && !ehEu(u) && (
-                      <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => deslogar(u)}>
-                        Deslogar
-                      </button>
-                    )}
-                    {principal && !u.principal && (
-                      <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => mudarAdmin(u)}>
-                        {u.admin ? "Tirar admin" : "Tornar admin"}
-                      </button>
-                    )}
-                    {podeMexer(u) && !ehEu(u) && (
-                      <button type="button" className="botao botao--pequeno" disabled={ocupado} onClick={() => apagar(u)}>
-                        Apagar
+                  <td>
+                    {temAcoes(u) && (
+                      <button
+                        type="button"
+                        className="botao botao--pequeno botao--secundario"
+                        disabled={ocupado}
+                        onClick={() => setAcoesDe(u)}
+                      >
+                        Ações
                       </button>
                     )}
                   </td>
@@ -360,6 +359,33 @@ export function Administrador({ eu, principal }: { eu: string; principal: boolea
           </Janela>
         )}
       </section>
+
+      {acoesDe && (
+        <Janela titulo={`Ações para ${acoesDe.email}`} aoFechar={() => setAcoesDe(null)}>
+          <div className="janela__lista">
+            {podeMexer(acoesDe) && (
+              <button type="button" className="botao botao--secundario" onClick={() => fazerAcao(novaSenha)}>
+                Trocar senha
+              </button>
+            )}
+            {principal && !ehEu(acoesDe) && (
+              <button type="button" className="botao botao--secundario" onClick={() => fazerAcao(deslogar)}>
+                Deslogar
+              </button>
+            )}
+            {principal && !acoesDe.principal && (
+              <button type="button" className="botao botao--secundario" onClick={() => fazerAcao(mudarAdmin)}>
+                {acoesDe.admin ? "Tirar permissão de administrador" : "Dar permissão de administrador"}
+              </button>
+            )}
+            {podeMexer(acoesDe) && !ehEu(acoesDe) && (
+              <button type="button" className="botao botao--secundario" onClick={() => fazerAcao(apagar)}>
+                Apagar acesso
+              </button>
+            )}
+          </div>
+        </Janela>
+      )}
 
       {gruposDe && (
         <Janela titulo={`Grupos de ${gruposDe.email}`} aoFechar={() => setGruposDe(null)}>
