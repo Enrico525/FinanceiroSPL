@@ -218,7 +218,12 @@ export const PedidoAlerta = z.discriminatedUnion("tipo", [
       .max(30),
   }),
   z.strictObject({ tipo: z.literal("manual"), contrato: Numero, texto: z.string().trim().min(1).max(1000), copia: CopiaContrato.optional() }),
+  // Mensagem seguinte no chat do "Avisar um problema".
+  z.strictObject({ tipo: z.literal("chat"), texto: z.string().trim().min(1).max(1000) }),
 ]);
+/** Respostas do responsável no Telegram às mensagens desta aba (ids das mensagens enviadas pelo bot). */
+export const PedidoRespostas = z.strictObject({ ids: z.array(z.number().int().positive()).min(1).max(100) });
+export type RespostaChat = { id: number; texto: string; quando: number };
 export type PedidoAlerta = z.infer<typeof PedidoAlerta>;
 export type ItemAlerta = Extract<PedidoAlerta, { tipo: "automatico" }>["itens"][number];
 

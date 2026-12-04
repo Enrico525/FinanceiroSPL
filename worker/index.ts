@@ -1,7 +1,7 @@
-import { PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoAlerta, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoAlerta, PedidoRespostas, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
 import { apagarGrupo, criarGrupo, ErroNomeRepetido, listarGrupos, mudarGrupo, paginasDosGrupos } from "./grupos";
 import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, definirMaster, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
-import { enviarAlerta, ErroAlerta } from "./alerta";
+import { buscarRespostas, enviarAlerta, ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
 import { apagarConferencia, ErroConflito, lerConferencia, registrarConflito, salvarConferencia } from "./conferencia";
@@ -242,8 +242,17 @@ export default {
         if ("codigo" in lido) return erro(lido.codigo);
         const pedido = PedidoAlerta.safeParse(lido.corpo);
         if (!pedido.success) return erro("requisicao_invalida");
-        await enviarAlerta(env, pedido.data, usuario);
-        return json({ ok: true });
+        return json({ ok: true, mensagem: await enviarAlerta(env, pedido.data, usuario) });
+      }
+
+      if (url.pathname === "/api/alerta/respostas" && request.method === "POST") {
+        if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
+        if (!(await env.LIMITADOR_CONFERENCIA.limit({ key: `respostas:${usuario}` })).success) return erro("limite_requisicoes");
+        const lido = await lerCorpo(request);
+        if ("codigo" in lido) return erro(lido.codigo);
+        const pedido = PedidoRespostas.safeParse(lido.corpo);
+        if (!pedido.success) return erro("requisicao_invalida");
+        return json(await buscarRespostas(env, pedido.data.ids, usuario));
       }
 
       return json({ erro: "requisicao_invalida" }, 404);
