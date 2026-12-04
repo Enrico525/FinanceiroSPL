@@ -107,13 +107,15 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
   const [janelaGrupos, setJanelaGrupos] = useState(false);
   const [gruposDe, setGruposDe] = useState<Usuaria | null>(null);
   const [escolhidos, setEscolhidos] = useState<string[]>([]);
+  const [exclusivas, setExclusivas] = useState<Pagina[]>([]);
   const abrirGruposDe = (u: Usuaria) => {
     setErro("");
     setEscolhidos(u.grupos.filter((id) => grupos.some((g) => g.id === id)));
+    setExclusivas(u.paginas);
     setGruposDe(u);
   };
   const salvarGruposDe = async () => {
-    if (gruposDe && (await fazer(() => definirGrupos(gruposDe.id, escolhidos), `Grupos de ${gruposDe.email} atualizados.`)))
+    if (gruposDe && (await fazer(() => definirGrupos(gruposDe.id, escolhidos, exclusivas), `Acesso de ${gruposDe.email} atualizado.`)))
       setGruposDe(null);
   };
 
@@ -267,6 +269,7 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
                         onClick={() => abrirGruposDe(u)}
                       >
                         Grupos ({u.grupos.filter((id) => grupos.some((g) => g.id === id)).length})
+                        {u.paginas.length > 0 && ` + ${u.paginas.length} exclusiva${u.paginas.length > 1 ? "s" : ""}`}
                       </button>
                     )}
                   </td>
@@ -429,12 +432,21 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
               ))}
             </div>
           )}
+          <fieldset className="admin__grupos">
+            <legend>Páginas exclusivas desta pessoa (fora dos grupos)</legend>
+            {PAGINAS.map((p) => (
+              <label key={p.id} className="admin__marca">
+                <input type="checkbox" checked={exclusivas.includes(p.id)} onChange={() => setExclusivas(alternar(exclusivas, p.id))} />
+                {p.nome}
+              </label>
+            ))}
+          </fieldset>
           {erro && (
             <p className="erro" role="alert">
               {erro}
             </p>
           )}
-          <button type="button" className="botao" disabled={ocupado || !grupos.length} onClick={salvarGruposDe}>
+          <button type="button" className="botao" disabled={ocupado} onClick={salvarGruposDe}>
             Salvar
           </button>
         </Janela>

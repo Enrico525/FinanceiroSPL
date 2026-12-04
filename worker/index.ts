@@ -49,9 +49,10 @@ export default {
       // Adm master: os poderes do principal (só não cria nem tira outro master, e não mexe no principal nem em outro master).
       const chefe = principal || quem.master;
       const admin = chefe || quem.nomeada;
-      // Páginas liberadas: administradores veem todas; as outras pessoas, as dos grupos de acesso (lidas só quando precisa).
+      // Páginas liberadas: administradores veem todas; as outras pessoas, as dos grupos de acesso mais as exclusivas da conta.
       let liberadas: Pagina[] | null = null;
-      const paginas = async () => (liberadas ??= admin ? [...PAGINAS] : await paginasDosGrupos(env, quem.grupos));
+      const paginas = async () =>
+        (liberadas ??= admin ? [...PAGINAS] : ((g) => PAGINAS.filter((p) => g.includes(p) || quem.paginas.includes(p)))(await paginasDosGrupos(env, quem.grupos)));
       const libera = async (...ps: Pagina[]) => (await paginas()).some((p) => ps.includes(p));
 
       if (url.pathname === "/api/eu" && request.method === "GET") {
@@ -144,7 +145,7 @@ export default {
             const pedido = PedidoGruposDaUsuaria.safeParse(lido.corpo);
             const alvo = pedido.success ? await conferir(pedido.data.id) : null;
             if (!pedido.success || !alvo?.podeMexer) return erro("requisicao_invalida");
-            await definirGrupos(env, pedido.data.id, pedido.data.grupos);
+            await definirGrupos(env, pedido.data.id, pedido.data.grupos, pedido.data.paginas);
           } else if (url.pathname === "/api/admin/usuarias/admin") {
             const pedido = PedidoAdmin.safeParse(lido.corpo);
             const alvo = pedido.success ? await conferir(pedido.data.id) : null;

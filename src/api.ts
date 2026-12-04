@@ -88,7 +88,7 @@ export const concluirConferencia = () =>
   chamar<{ ok: true }>("/api/conferencia/apagar", { method: "POST", headers: DO_APP, body: "{}" });
 
 // Área do administrador (o principal do Secret ADMIN_EMAIL e as administradoras que ele nomeia; para as outras, o Worker responde 404).
-export type Usuaria = { id: string; email: string; criada: string | null; ultimoAcesso: string | null; bloqueada: boolean; admin: boolean; master: boolean; principal?: boolean; grupos: string[] };
+export type Usuaria = { id: string; email: string; criada: string | null; ultimoAcesso: string | null; bloqueada: boolean; admin: boolean; master: boolean; principal?: boolean; grupos: string[]; paginas: Pagina[] };
 export type Grupo = { id: string; nome: string; paginas: Pagina[] };
 export const listarGrupos = () => chamar<Grupo[]>("/api/admin/grupos");
 export const criarGrupo = (nome: string, paginas: Pagina[]) =>
@@ -96,8 +96,8 @@ export const criarGrupo = (nome: string, paginas: Pagina[]) =>
 export const mudarGrupo = (g: Grupo) =>
   chamar<{ ok: true }>("/api/admin/grupos/mudar", { method: "POST", headers: DO_APP, body: JSON.stringify(g) });
 export const apagarGrupo = (id: string) => chamar<{ ok: true }>("/api/admin/grupos/apagar", { method: "POST", headers: DO_APP, body: JSON.stringify({ id }) });
-export const definirGrupos = (id: string, grupos: string[]) =>
-  chamar<{ ok: true }>("/api/admin/usuarias/grupos", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, grupos }) });
+export const definirGrupos = (id: string, grupos: string[], paginas: Pagina[]) =>
+  chamar<{ ok: true }>("/api/admin/usuarias/grupos", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, grupos, paginas }) });
 export type LinhaLog = { quando: string; acao: string; contrato: string | null; extrato: string | null; feito_por: string | null; tipo?: string | null; guardado_por?: string | null };
 export const listarUsuarias = () => chamar<Usuaria[]>("/api/admin/usuarias");
 export const criarUsuaria = (email: string, senha: string) =>

@@ -35,6 +35,8 @@ export type Usuaria = {
   master: boolean;
   /** Ids dos grupos de acesso. */
   grupos: string[];
+  /** Páginas exclusivas da pessoa, fora dos grupos. */
+  paginas: string[];
   /** O administrador principal (ADMIN_EMAIL): ninguém mexe na conta dele. */
   principal?: boolean;
 };
@@ -51,6 +53,7 @@ const comoUsuaria = (u: Record<string, unknown>): Usuaria => {
     admin: ["admin", "master"].some((k) => (u.app_metadata as Record<string, unknown> | undefined)?.[k] === true),
     master: (u.app_metadata as { master?: unknown } | undefined)?.master === true,
     grupos: ((g) => (Array.isArray(g) ? g.filter((x): x is string => typeof x === "string") : []))((u.app_metadata as { grupos?: unknown } | undefined)?.grupos),
+    paginas: ((g) => (Array.isArray(g) ? g.filter((x): x is string => typeof x === "string") : []))((u.app_metadata as { paginas?: unknown } | undefined)?.paginas),
   };
 };
 
@@ -80,8 +83,8 @@ async function mudarAppMetadata(env: AmbienteAdmin, id: string, mudanca: Record<
 /** Derruba as sessões abertas: as criadas até agora deixam de valer (worker/auth.ts). */
 export const deslogar = (env: AmbienteAdmin, id: string) => mudarAppMetadata(env, id, { sair_antes: Math.floor(Date.now() / 1000) });
 
-/** Grupos de acesso da pessoa (substitui a lista inteira). */
-export const definirGrupos = (env: AmbienteAdmin, id: string, grupos: string[]) => mudarAppMetadata(env, id, { grupos });
+/** Grupos de acesso e páginas exclusivas da pessoa (substitui as listas inteiras). */
+export const definirGrupos = (env: AmbienteAdmin, id: string, grupos: string[], paginas: string[]) => mudarAppMetadata(env, id, { grupos, paginas });
 
 /** Dá ou tira a permissão de administradora (só o principal chama; o Worker confere). */
 export const definirAdmin = (env: AmbienteAdmin, { id, admin }: PedidoAdmin) => mudarAppMetadata(env, id, admin ? { admin } : { admin, master: false });
