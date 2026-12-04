@@ -19,6 +19,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Autorização validada no Worker em toda requisição (cookie de sessão assinado + usuária ainda ativa no Supabase Auth).
 - A IA não é autoridade: cálculos e conferências determinísticos ficam no código.
 - Não inventar regras de negócio: perguntar.
+- **Só o administrador cria usuárias** (o e-mail do Secret `ADMIN_EMAIL`, pela página Administrador, ou ele mesmo no
+  painel do Supabase). Nenhuma tela de cadastro no app e **cadastro aberto sempre desligado** no Supabase (pedido do
+  usuário em 04/12/2026).
 
 ## Decisões tomadas
 
