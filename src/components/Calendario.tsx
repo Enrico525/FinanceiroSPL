@@ -564,7 +564,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
                     />
                   </label>
                 )}
-                <p className="janela__texto">Marque as contas que repetem todo mês.</p>
+                <p className="janela__texto">Marque as contas que repetem todo mês. Parcelada (coluna de parcelas) repete só a quantidade de parcelas.</p>
                 <table className="calendario__importar">
                   <thead>
                     <tr>
@@ -572,6 +572,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
                       <th>Valor</th>
                       <th>Vencimento</th>
                       <th>Mensal</th>
+                      <th>Parcelas</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -588,6 +589,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
                             onChange={(e) => setImportadas({ ...importadas, contas: importadas.contas.map((x, j) => (j === i ? { ...x, mensal: e.target.checked } : x)) })}
                           />
                         </td>
+                        <td>{c.mensal && c.parcelas ? c.parcelas : "—"}</td>
                       </tr>
                     ))}
                   </tbody>

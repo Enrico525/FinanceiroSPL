@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Conta } from "../shared/contrato";
 import { mudarMes, ocorrenciasDoMes, pendencias, relatorioCsv, tipoDaConta } from "./calendario";
 import { corDaRoda, posicaoDaCor } from "./components/RodaDeCores";
-import { lerCsv, lerData, lerValor, lerXlsx, paraContas } from "./planilha";
+import { lerCsv, lerData, lerParcelas, lerValor, lerXlsx, paraContas } from "./planilha";
 
 const conta = (c: Partial<Conta>): Conta => ({ id: "1", nome: "Luz", descricao: "", cor: "", valor: 10000, vencimento: "2026-01-31", mensal: true, parcelas: 0, meses: {}, ...c });
 
@@ -87,6 +87,19 @@ describe("planilha", () => {
       ],
       dias: [1, 31],
       erros: ["Linha 5 (Sem data): data de vencimento não entendida."],
+    });
+  });
+
+  it("coluna de parcelas: total, 10x ou parcela atual / total; valor da parcela não é a coluna", () => {
+    expect(["", 1, "10", "10x", "3/10", "3 de 10", 2.5, "11/10", "abc", 400].map(lerParcelas)).toEqual([0, 0, 10, 10, 8, 8, null, null, null, null]);
+    const linhas = [["Nome", "Valor da parcela", "Vencimento", "Parcelas"], ["Notebook", "350", "08/12/2026", "3/10"], ["Luz", "90", "10/12/2026", ""], ["Mesa", "50", "11/12/2026", "x"]];
+    expect(paraContas(linhas)).toEqual({
+      contas: [
+        { nome: "Notebook", descricao: "", cor: "", valor: 35000, vencimento: "2026-12-08", mensal: true, parcelas: 8 },
+        { nome: "Luz", descricao: "", cor: "", valor: 9000, vencimento: "2026-12-10", mensal: false, parcelas: 0 },
+      ],
+      dias: [null, null],
+      erros: ["Linha 4 (Mesa): parcelas não entendidas (ex.: 10 ou 3/10)."],
     });
   });
 
