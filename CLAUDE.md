@@ -144,8 +144,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Titular da conta na impressão (11/2026): o NIDO não tem campo de beneficiário; só na impressão, a "Descrição" do
   extrato (quando existe) vai na coluna Proprietário **no lugar** do nome do proprietário (desde 03/12/2026; antes o
   nome do proprietário ficava menor embaixo). Sem Descrição, sai o proprietário. Na tela nada muda.
-  Quadro "sem banco no extrato" na área da soma (03/12/2026): sempre em destaque âmbar (tela e impressão), mesmo
-  depois de escolhida a conta. Descrição só com símbolos (o NIDO traz "***" em cadastros sem observação) é ignorada; número no começo
+  Quadro "sem banco no extrato" na área da soma (03/12/2026): sempre em destaque âmbar na tela, mesmo depois de
+  escolhida a conta. Na impressão (07/12/2026, pedido do usuário), o repasse sem banco com conta escolhida sai como
+  um normal: fora do quadro e sem "sem dados bancários"/"Conta escolhida à mão" na tabela; o quadro só imprime os que
+  ainda não têm conta. Descrição só com símbolos (o NIDO traz "***" em cadastros sem observação) é ignorada; número no começo
   ("1 - José", 15188, 27/11/2026) sai, na tela e na impressão.
 - Extrato faltando em contrato partilhado (01/12/2026): com só parte dos proprietários nos arquivos, cada parte
   continua conferida pelo percentual, mas o contrato vira **divergência** (a outra parte não seria paga: 12344 em
