@@ -453,7 +453,8 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
           </ul>
         </div>}
         {t.semBanco.length > 0 && (
-          <div className="sem-banco sem-banco--destaque">
+          // Na impressão, sem banco com conta escolhida sai como repasse normal: o quadro só imprime os que faltam escolher.
+          <div className={`sem-banco sem-banco--destaque ${faltam ? "" : "nao-imprimir"}`}>
             <p className="sem-banco__titulo sem-banco__titulo--destaque">
               <strong>
                 {faltam
@@ -463,13 +464,12 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
             </p>
             <ul>
               {t.semBanco.map((r) => (
-                <li key={r.chave}>
+                <li key={r.chave} className={r.conta ? "nao-imprimir" : undefined}>
                   <span>
                     <strong className="sem-banco__contrato">Contrato {r.contrato}</strong> · <strong>{r.proprietario}</strong> · <strong>{reais(r.valor)}</strong>
                     <span className="caso__meta"> · Extrato: {r.onde}</span>
                   </span>
-                  {/* Rádio marcado não sai no PDF: na impressão, a conta escolhida vai por escrito. */}
-                  <strong className="so-impressao">{r.conta ? `Conta escolhida à mão: pagar pelo ${NOME_CONTA[r.conta]}` : "Conta ainda não escolhida"}</strong>
+                  <strong className="so-impressao">Conta ainda não escolhida</strong>
                   <span className="sem-banco__opcoes nao-imprimir" role="radiogroup" aria-label={`Conta do repasse do contrato ${r.contrato}`}>
                     {([CONTA_ITAU, CONTA_BRADESCO] as const).map((conta) => (
                       <label key={conta}>
@@ -582,10 +582,11 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
                             })()}
                           </>
                         ) : (
+                          // Na impressão, sem banco com conta escolhida sai como repasse normal (sem avisos).
                           <>
-                            <span>sem dados bancários no extrato</span>
+                            <span className={atual ? "nao-imprimir" : undefined}>sem dados bancários no extrato</span>
                             {atual && (
-                              <span className="troca">
+                              <span className="troca nao-imprimir">
                                 <strong>Conta escolhida à mão: pagar pelo {NOME_CONTA[atual as Conta]}</strong>
                               </span>
                             )}
