@@ -5,6 +5,7 @@
 create table if not exists public.contas (
   id uuid primary key default gen_random_uuid(),
   nome text not null check (length(nome) between 1 and 120),
+  descricao text not null default '' check (length(descricao) <= 500),
   valor bigint not null check (valor >= 0),
   vencimento date not null,
   mensal boolean not null default false,

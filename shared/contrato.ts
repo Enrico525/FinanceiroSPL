@@ -261,7 +261,7 @@ export type PedidoAdmin = z.infer<typeof PedidoAdmin>;
 // Calendário de contas (worker/contas.ts). Datas "AAAA-MM-DD", meses "AAAA-MM", valores em centavos.
 const DataIso = z.string().refine((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), "data inválida");
 const ValorConta = z.number().int().min(0).max(100_000_000_000);
-export const ContaNova = z.strictObject({ nome: z.string().trim().min(1).max(120), valor: ValorConta, vencimento: DataIso, mensal: z.boolean() });
+export const ContaNova = z.strictObject({ nome: z.string().trim().min(1).max(120), descricao: z.string().trim().max(500).default(""), valor: ValorConta, vencimento: DataIso, mensal: z.boolean() });
 export type ContaNova = z.infer<typeof ContaNova>;
 /** Por mês: o valor daquele mês (quando difere do padrão) e se foi paga. */
 const MesDaConta = z.strictObject({ valor: ValorConta.optional(), paga: z.boolean().optional() });

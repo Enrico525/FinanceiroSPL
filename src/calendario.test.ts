@@ -3,7 +3,7 @@ import type { Conta } from "../shared/contrato";
 import { mudarMes, ocorrenciasDoMes, pendencias } from "./calendario";
 import { lerCsv, lerData, lerValor, lerXlsx, paraContas } from "./planilha";
 
-const conta = (c: Partial<Conta>): Conta => ({ id: "1", nome: "Luz", valor: 10000, vencimento: "2026-01-31", mensal: true, meses: {}, ...c });
+const conta = (c: Partial<Conta>): Conta => ({ id: "1", nome: "Luz", descricao: "", valor: 10000, vencimento: "2026-01-31", mensal: true, meses: {}, ...c });
 
 describe("calendário", () => {
   it("mensal repete desde o vencimento e usa o último dia em mês curto; avulsa só no mês dela", () => {
@@ -45,9 +45,9 @@ describe("planilha", () => {
   });
 
   it("CSV com ponto e vírgula e aspas; linha ruim vira erro", () => {
-    const linhas = lerCsv('Relatório\r\nNome;Valor;Previsão do vencimento\r\n"Luz; sede";"1.200,00";10/12/2026\r\nÁgua;abc;11/12/2026\r\n;;\r\n');
+    const linhas = lerCsv('Relatório\r\nNome;Valor;Previsão do vencimento;Descrição\r\n"Luz; sede";"1.200,00";10/12/2026; Medidor 2 \r\nÁgua;abc;11/12/2026;\r\n;;;\r\n');
     expect(paraContas(linhas)).toEqual({
-      contas: [{ nome: "Luz; sede", valor: 120000, vencimento: "2026-12-10", mensal: false }],
+      contas: [{ nome: "Luz; sede", descricao: "Medidor 2", valor: 120000, vencimento: "2026-12-10", mensal: false }],
       erros: ["Linha 4 (Água): valor não entendido."],
     });
     expect(paraContas([["a", "b"]]).erros).toHaveLength(1);
@@ -59,7 +59,7 @@ describe("planilha", () => {
       '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>' +
       '<row r="2"><c r="A2" t="s"><v>3</v></c><c r="B2"><v>150.5</v></c><c r="C2" s="1"><v>46366</v></c></row></sheetData></worksheet>';
     const contas = paraContas(await lerXlsx(await zip({ "xl/sharedStrings.xml": shared, "xl/worksheets/sheet1.xml": folha })));
-    expect(contas).toEqual({ contas: [{ nome: "Luz & força", valor: 15050, vencimento: "2026-12-10", mensal: false }], erros: [] });
+    expect(contas).toEqual({ contas: [{ nome: "Luz & força", descricao: "", valor: 15050, vencimento: "2026-12-10", mensal: false }], erros: [] });
   });
 });
 

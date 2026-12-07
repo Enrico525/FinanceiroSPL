@@ -37,7 +37,7 @@ export function lerData(v: Celula): string | null {
   return data.toISOString().slice(0, 10);
 }
 
-/** Acha o cabeçalho (nome, valor, venc…) e monta as contas; linhas com problema viram erro, não somem. */
+/** Acha o cabeçalho (nome, valor, venc…; descrição se houver) e monta as contas; linhas com problema viram erro, não somem. */
 export function paraContas(linhas: Celula[][]): { contas: ContaNova[]; erros: string[] } {
   const ini = linhas.findIndex((l) => {
     const c = l.map((x) => simples(String(x)));
@@ -45,7 +45,7 @@ export function paraContas(linhas: Celula[][]): { contas: ContaNova[]; erros: st
   });
   if (ini < 0) return { contas: [], erros: ["Não achei as colunas nome, valor e vencimento na primeira aba da planilha."] };
   const cab = linhas[ini].map((x) => simples(String(x)));
-  const [iNome, iValor, iVenc] = ["nome", "valor", "venc"].map((n) => cab.findIndex((x) => x.includes(n)));
+  const [iNome, iValor, iVenc, iDesc] = ["nome", "valor", "venc", "descri"].map((n) => cab.findIndex((x) => x.includes(n)));
   const contas: ContaNova[] = [];
   const erros: string[] = [];
   linhas.slice(ini + 1).forEach((l, i) => {
@@ -57,7 +57,7 @@ export function paraContas(linhas: Celula[][]): { contas: ContaNova[]; erros: st
     if (!nome) erros.push(`Linha ${linha}: sem nome.`);
     else if (valor === null) erros.push(`Linha ${linha} (${nome}): valor não entendido.`);
     else if (!vencimento) erros.push(`Linha ${linha} (${nome}): data de vencimento não entendida.`);
-    else contas.push({ nome, valor, vencimento, mensal: false });
+    else contas.push({ nome, descricao: iDesc < 0 ? "" : String(l[iDesc] ?? "").trim().slice(0, 500), valor, vencimento, mensal: false });
   });
   if (contas.length > LIMITE_LINHAS) return { contas: [], erros: [`A planilha tem mais de ${LIMITE_LINHAS} contas; divida em partes.`] };
   return { contas, erros };
