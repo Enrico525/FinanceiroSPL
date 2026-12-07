@@ -15,6 +15,9 @@ import {
   definirMaster,
   deslogarTodas,
   limparBanco,
+  listarRepresados,
+  apagarRepresados,
+  type Represados,
   deslogarUsuaria,
   lerConferencia,
   lerLogs,
@@ -23,6 +26,7 @@ import {
   type LinhaLog,
   type Usuaria,
 } from "../api";
+import { caixasDosRepresados } from "../represados";
 
 const data = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
 
@@ -44,8 +48,13 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
   const [nomeGrupo, setNomeGrupo] = useState("");
   const [paginasGrupo, setPaginasGrupo] = useState<Pagina[]>([]);
 
+  const [represados, setRepresados] = useState<Represados | null>(null);
   const recarregar = () =>
-    Promise.all([listarUsuarias().then(setUsuarias), listarGrupos().then(setGrupos)]).catch((e: Error) => setErro(e.message));
+    Promise.all([
+      listarUsuarias().then(setUsuarias),
+      listarGrupos().then(setGrupos),
+      chefe ? listarRepresados().then(setRepresados) : null,
+    ]).catch((e: Error) => setErro(e.message));
   useEffect(() => {
     recarregar();
   }, []);
@@ -174,6 +183,17 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
     fazer(() => limparBanco(limparConferencia, limparRepresados), "Banco limpo.");
   };
 
+  // Represados de um nome só: a mesma caixa da página Represados (um proprietário, ou o grupo dos partilhados).
+  const caixas = caixasDosRepresados(represados).filter((c) => c.repasses.length);
+  const [caixaEscolhida, setCaixaEscolhida] = useState("");
+  const limparCaixa = () => {
+    const c = caixas.find((x) => x.chave === caixaEscolhida);
+    if (!c) return;
+    const ids = [...new Set([...c.repasses, ...c.contratos.flatMap((x) => x.recibos)].map((r) => r.id))];
+    if (!confirm(`Apagar os ${ids.length} documentos guardados de ${c.nome}? Não dá para desfazer.`)) return;
+    fazer(() => apagarRepresados(ids), `Represados de ${c.nome} apagados.`).then(() => setCaixaEscolhida(""));
+  };
+
   /** O Worker confere de novo; aqui só esconde o que não dá para fazer. */
   const ehEu = (u: Usuaria) => u.email.toLowerCase() === eu.toLowerCase();
   const podeMexer = (u: Usuaria) => ehEu(u) || (!u.principal && (principal || (chefe && !u.master) || !u.admin));
@@ -263,6 +283,20 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
               onClick={limpar}
             >
               Limpar
+            </button>
+            <label className="campo">
+              Ou apagar só os represados de
+              <select value={caixaEscolhida} onChange={(e) => setCaixaEscolhida(e.target.value)}>
+                <option value="">{caixas.length ? "Escolha o nome" : "Nenhum represado guardado"}</option>
+                {caixas.map((c) => (
+                  <option key={c.chave} value={c.chave}>
+                    {c.nome} ({c.repasses.length} extrato(s))
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="botao botao--secundario botao--pequeno" disabled={ocupado || !caixaEscolhida} onClick={limparCaixa}>
+              Apagar desse nome
             </button>
           </fieldset>
         )}

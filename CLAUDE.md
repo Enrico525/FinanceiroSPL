@@ -103,7 +103,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   Limpar o banco (07/12/2026, pedido do usuário): **só o principal e os masters**, na página Administrador, marcam
   "Conferência do dia" e/ou "Todos os represados guardados" e clicam "Limpar" (confirmação; `/api/admin/limpar`). A
   conferência sai como no cron, com "limpou_admin" e quem fez no `conferencia_log`; os represados saem todos (os nomes
-  em `represados_nomes` ficam), com o log do gatilho.
+  em `represados_nomes` ficam), com o log do gatilho. Ali também dá para apagar só os represados de um nome (07/12/2026, pedido do
+  usuário): a lista é a das caixas da página Represados (`caixasDosRepresados` em `src/represados.ts`; o grupo
+  partilhado é uma caixa só) e apaga os extratos e recibos daquela caixa, como o "Concluir e apagar do banco".
 - Assets estáticos são públicos (não contêm dados); só a API exige login.
 - Contrato frontend↔Worker em `shared/contrato.ts` (zod). O mesmo schema vira o JSON Schema enviado à OpenAI.
 - Conferência de referências: todo `trecho_literal` citado pela IA é procurado na página indicada (`src/conferencia.ts`).
@@ -329,7 +331,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 
 ## Estrutura
 
-- `src/` frontend (`pdf/extrair.ts` leitura local, `pdf/juntar.ts` Juntar PDF, `nido/ler.ts` + `nido/conferir.ts` conferência e totais, `api.ts`, `copia.ts` cópia sem dados pessoais do chamado, `components/` com resultado e relatório em `Resultado.tsx`; `App.tsx` sincroniza a conferência do dia)
+- `src/` frontend (`represados.ts` caixas dos represados, `pdf/extrair.ts` leitura local, `pdf/juntar.ts` Juntar PDF, `nido/ler.ts` + `nido/conferir.ts` conferência e totais, `api.ts`, `copia.ts` cópia sem dados pessoais do chamado, `components/` com resultado e relatório em `Resultado.tsx`; `App.tsx` sincroniza a conferência do dia)
 - `worker/` API (`auth.ts` sessão + usuária ativa no Supabase Auth, `admin.ts` área do administrador, `login.ts` e-mail/senha no Supabase Auth, `represados.ts`, `conferencia.ts` conferência do dia + log, `alerta.ts` Telegram, `sessao.ts` cookies assinados, `openai.ts`, `index.ts` rotas/validação/rate limit)
 - `shared/` contrato, limites e `normalizarNome`
 - `supabase/represados.sql` e `supabase/conferencia.sql` tabelas e permissões do Supabase (rodar no SQL Editor; o MCP recusa trocar gatilhos)
