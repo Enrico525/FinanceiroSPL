@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Conta, ContaNova } from "../../shared/contrato";
 import { apagarConta, criarContas, mudarConta } from "../api";
 import { hoje, JANELA_DIAS, relatorioCsv, situacaoDoMes, somar, somarDia, mudarMes, ocorrenciasDoMes, pendencias, proximoMes, diasNoMes, type Ocorrencia } from "../calendario";
 import { reais } from "../nido/conferir";
 import { dataNoMes, lerPlanilha, lerValor } from "../planilha";
 import { Janela } from "./Janela";
+import { RodaDeCores } from "./RodaDeCores";
 
 const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const nomeDoMes = (mes: string) => ((s) => s[0].toUpperCase() + s.slice(1))(new Date(`${mes}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }));
@@ -13,6 +14,8 @@ const valorEmTexto = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 // Mesma conta: avulsa pelo nome, valor e data; mensal pelo nome e dia (o valor e o mês mudam).
 const chave = (c: ContaNova) => `${c.nome.toLowerCase().replace(/\s+/g, " ")}|${c.mensal ? `m|${c.vencimento.slice(8)}` : `${c.valor}|${c.vencimento}`}`;
 const situacao = (o: Ocorrencia, dia: string) => (o.paga ? "paga" : o.data < dia ? "vencida" : o.valor === null ? "semvalor" : "aberta");
+// Conta com cor: fundo misturado ao papel (a borda da situação continua por cima).
+const comCor = (cor: string) => ({ "--cor-conta": cor }) as CSSProperties;
 const valorNaTela = (o: Ocorrencia) => (o.valor === null ? "Informar valor" : reais(o.valor));
 
 /**
@@ -110,6 +113,11 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
   const [dataMes, setDataMes] = useState("");
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  // Roda de cores aberta no pop-up: a cor sendo escolhida (null = fechada).
+  const [corNova, setCorNova] = useState<string | null>(null);
+  // Arrastar uma conta para outro dia do mês na grade.
+  const arrastada = useRef<Ocorrencia | null>(null);
+  const [alvo, setAlvo] = useState("");
 
   const doMes = useMemo(() => ocorrenciasDoMes(contas ?? [], mes), [contas, mes]);
   const total = somar(doMes);
@@ -143,6 +151,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
     setAberta({ id: o.conta.id, mes: o.mes });
     setValorMes(o.valor === null ? "" : valorEmTexto(o.valor));
     setDataMes(o.data);
+    setCorNova(null);
     setErro("");
   };
 
@@ -150,7 +159,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
     if (!edicao) return;
     const valor = lerValor(edicao.valor);
     if (!edicao.nome.trim() || valor === null || !edicao.vencimento) return setErro("Preencha nome, valor (ex.: 1.234,56) e vencimento.");
-    const dados = { nome: edicao.nome.trim(), descricao: edicao.descricao.trim(), valor, vencimento: edicao.vencimento, mensal: edicao.mensal };
+    const dados = { nome: edicao.nome.trim(), descricao: edicao.descricao.trim(), cor: edicao.conta?.cor ?? "", valor, vencimento: edicao.vencimento, mensal: edicao.mensal };
     if (await gravar(() => (edicao.conta ? mudarConta({ ...edicao.conta, ...dados }) : criarContas([dados])))) {
       setEdicao(null);
       if (!edicao.conta) setMes(dados.vencimento.slice(0, 7));
@@ -171,6 +180,16 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
     });
   };
 
+  // Soltar no dia: mensal muda só o dia daquele mês; avulsa muda o vencimento.
+  const soltar = (d: string) => {
+    const o = arrastada.current;
+    arrastada.current = null;
+    setAlvo("");
+    if (!o || o.data === d) return;
+    const c = o.conta;
+    void gravar(() => mudarConta(c.mensal ? mudarMes(c, o.mes, { dia: Number(d.slice(8)) }) : { ...c, vencimento: d }));
+  };
+
   // Grade do mês: dias em branco antes do dia 1 para começar no dia da semana certo.
   const vazios = new Date(`${mes}-01T12:00:00Z`).getUTCDay();
   const dias = Array.from({ length: diasNoMes(mes) }, (_, i) => `${mes}-${String(i + 1).padStart(2, "0")}`);
@@ -187,7 +206,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
   return (
     <>
       <h1 className="nao-imprimir">Calendário de contas</h1>
-      <p className="subtitulo">Contas a pagar por data. Clique numa conta para marcar como paga, mudar o valor do mês ou editar.</p>
+      <p className="subtitulo">Contas a pagar por data. Clique numa conta para marcar como paga, mudar o valor do mês, a cor ou editar; arraste para outro dia para mudar a data.</p>
 
       <div className="acoes calendario__barra">
         <button type="button" className="botao" onClick={() => setEdicao({ conta: null, nome: "", descricao: "", valor: "", vencimento: dia, mensal: false })}>
@@ -255,13 +274,45 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
           {dias.map((d) => {
             const doDia = doMes.filter((o) => o.data === d);
             return (
-              <div key={d} className={`calendario__dia${d === dia ? " calendario__dia--hoje" : ""}${doDia.length ? "" : " calendario__dia--livre"}`} role="gridcell">
+              <div
+                key={d}
+                className={`calendario__dia${d === dia ? " calendario__dia--hoje" : ""}${doDia.length ? "" : " calendario__dia--livre"}${alvo === d ? " calendario__dia--alvo" : ""}`}
+                role="gridcell"
+                onDragOver={(e) => {
+                  if (!arrastada.current) return;
+                  e.preventDefault();
+                  setAlvo(d);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) setAlvo((a) => (a === d ? "" : a));
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  soltar(d);
+                }}
+              >
                 <span className="calendario__numero">
                   {Number(d.slice(8))}
                   <span className="calendario__semana-curta"> {SEMANA[new Date(`${d}T12:00:00Z`).getUTCDay()]}</span>
                 </span>
                 {doDia.map((o) => (
-                  <button key={o.conta.id} type="button" className={`calendario__conta calendario__conta--${situacao(o, dia)}`} onClick={() => abrir(o)}>
+                  <button
+                    key={o.conta.id}
+                    type="button"
+                    className={`calendario__conta calendario__conta--${situacao(o, dia)}${o.conta.cor ? " calendario__conta--colorida" : ""}`}
+                    style={o.conta.cor ? comCor(o.conta.cor) : undefined}
+                    draggable={!ocupado}
+                    onDragStart={(e) => {
+                      arrastada.current = o;
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", o.conta.nome); // o Firefox só arrasta com dados
+                    }}
+                    onDragEnd={() => {
+                      arrastada.current = null;
+                      setAlvo("");
+                    }}
+                    onClick={() => abrir(o)}
+                  >
                     <span>{o.conta.nome}</span>
                     <strong>{valorNaTela(o)}</strong>
                   </button>
@@ -372,6 +423,10 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
               >
                 Editar conta
               </button>
+              <button type="button" className="botao botao--secundario" aria-expanded={corNova !== null} onClick={() => setCorNova(corNova === null ? ocorrencia.conta.cor : null)}>
+                <span className="calendario__amostra" style={{ background: ocorrencia.conta.cor || "transparent" }} aria-hidden="true" />
+                Cor
+              </button>
               <button
                 type="button"
                 className="botao botao--texto"
@@ -385,6 +440,27 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
                 Apagar conta
               </button>
             </div>
+            {corNova !== null && (
+              <div className="calendario__cores">
+                <RodaDeCores cor={corNova} aoMudar={setCorNova} />
+                <div className="calendario__cores-acoes">
+                  <span className="calendario__conta calendario__conta--aberta calendario__conta--colorida" style={comCor(corNova || "transparent")}>
+                    <span>{corNova ? ocorrencia.conta.nome : "Clique na roda para escolher"}</span>
+                  </span>
+                  <button type="button" className="botao" disabled={ocupado || !corNova} onClick={async () => (await gravar(() => mudarConta({ ...ocorrencia.conta, cor: corNova }))) && setCorNova(null)}>
+                    Salvar cor
+                  </button>
+                  {ocorrencia.conta.cor && (
+                    <button type="button" className="botao botao--secundario" disabled={ocupado} onClick={async () => (await gravar(() => mudarConta({ ...ocorrencia.conta, cor: "" }))) && setCorNova(null)}>
+                      Tirar cor
+                    </button>
+                  )}
+                  <button type="button" className="botao botao--texto" onClick={() => setCorNova(null)}>
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            )}
             {erro && (
               <p className="erro" role="alert">
                 {erro}

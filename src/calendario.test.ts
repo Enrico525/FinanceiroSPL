@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Conta } from "../shared/contrato";
 import { mudarMes, ocorrenciasDoMes, pendencias, relatorioCsv } from "./calendario";
+import { corDaRoda, posicaoDaCor } from "./components/RodaDeCores";
 import { lerCsv, lerData, lerValor, lerXlsx, paraContas } from "./planilha";
 
-const conta = (c: Partial<Conta>): Conta => ({ id: "1", nome: "Luz", descricao: "", valor: 10000, vencimento: "2026-01-31", mensal: true, meses: {}, ...c });
+const conta = (c: Partial<Conta>): Conta => ({ id: "1", nome: "Luz", descricao: "", cor: "", valor: 10000, vencimento: "2026-01-31", mensal: true, meses: {}, ...c });
 
 describe("calendário", () => {
   it("mensal repete desde o vencimento e usa o último dia em mês curto; avulsa só no mês dela", () => {
@@ -58,7 +59,7 @@ describe("planilha", () => {
   it("CSV com ponto e vírgula e aspas; linha ruim vira erro", () => {
     const linhas = lerCsv('Relatório\r\nNome;Valor;Previsão do vencimento;Descrição\r\n"Luz; sede";"1.200,00";10/12/2026; Medidor 2 \r\nÁgua;abc;11/12/2026;\r\n;;;\r\n');
     expect(paraContas(linhas)).toEqual({
-      contas: [{ nome: "Luz; sede", descricao: "Medidor 2", valor: 120000, vencimento: "2026-12-10", mensal: false }],
+      contas: [{ nome: "Luz; sede", descricao: "Medidor 2", cor: "", valor: 120000, vencimento: "2026-12-10", mensal: false }],
       erros: ["Linha 4 (Água): valor não entendido."],
       dias: [null],
     });
@@ -69,8 +70,8 @@ describe("planilha", () => {
     const linhas = [["", "", ""], ["NOME", "DATA", "VALOR"], ["Água", 1, 2205.04], ["Seguro", 31, "R$ 1.792,60"], ["Sem data", "", 10]];
     expect(paraContas(linhas, "2027-02")).toEqual({
       contas: [
-        { nome: "Água", descricao: "", valor: 220504, vencimento: "2027-02-01", mensal: true },
-        { nome: "Seguro", descricao: "", valor: 179260, vencimento: "2027-02-28", mensal: true },
+        { nome: "Água", descricao: "", cor: "", valor: 220504, vencimento: "2027-02-01", mensal: true },
+        { nome: "Seguro", descricao: "", cor: "", valor: 179260, vencimento: "2027-02-28", mensal: true },
       ],
       dias: [1, 31],
       erros: ["Linha 5 (Sem data): data de vencimento não entendida."],
@@ -83,7 +84,7 @@ describe("planilha", () => {
       '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>' +
       '<row r="2"><c r="A2" t="s"><v>3</v></c><c r="B2"><v>150.5</v></c><c r="C2" s="1"><v>46366</v></c></row></sheetData></worksheet>';
     const contas = paraContas(await lerXlsx(await zip({ "xl/sharedStrings.xml": shared, "xl/worksheets/sheet1.xml": folha })));
-    expect(contas).toEqual({ contas: [{ nome: "Luz & força", descricao: "", valor: 15050, vencimento: "2026-12-10", mensal: false }], erros: [], dias: [null] });
+    expect(contas).toEqual({ contas: [{ nome: "Luz & força", descricao: "", cor: "", valor: 15050, vencimento: "2026-12-10", mensal: false }], erros: [], dias: [null] });
   });
 });
 
@@ -128,5 +129,14 @@ describe("relatório do mês", () => {
       '"";"Pago";"";"100,00";"";""',
       '"";"A pagar";"";"1234,56";"";""',
     ]);
+  });
+});
+
+describe("roda de cores", () => {
+  it("borda é a cor pura, centro é branco e a posição volta da cor", () => {
+    expect([corDaRoda(0, 1), corDaRoda(120, 1), corDaRoda(240, 1), corDaRoda(77, 0)]).toEqual(["#ff0000", "#00ff00", "#0000ff", "#ffffff"]);
+    const p = posicaoDaCor(corDaRoda(200, 0.6));
+    expect(Math.round(p.h)).toBe(200);
+    expect(p.s).toBeCloseTo(0.6, 1);
   });
 });

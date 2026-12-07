@@ -11,7 +11,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   (Supabase Auth: e-mail e hash da senha); e o log dos represados (`represados_log`, sem nome nem valor, 30 dias);
   e a conferência do dia de "Repasses juntados" (`conferencia`, só dados lidos e decisões, até concluir ou a
   meia-noite) com o log dela (`conferencia_log`, só números, 30 dias); e os grupos de acesso (`grupos_acesso`: só nome
-  do grupo e páginas); e as contas do calendário (`contas`: nome, descrição, valor, vencimento, mensal e, por mês, valor e paga;
+  do grupo e páginas); e as contas do calendário (`contas`: nome, descrição, cor, valor, vencimento, mensal e, por mês, valor, dia e paga;
   até alguém apagar; pedido do usuário em 07/12/2026).
 - **O PDF original nunca sai do navegador.** Só o texto extraído (por página) vai ao Worker.
 - **Chave da OpenAI só como Secret** (`OPENAI_API_KEY`). Nunca no frontend, repositório ou logs.
@@ -293,7 +293,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   valor numa linha resumida; relê a cada 5 min com a aba à
   vista e ao voltar para ela. Relatório do mês (07/12/2026, pedido do usuário): "Baixar planilha" (CSV para o
   Excel: vencimento, conta, descrição, valor, situação, tipo e os totais; `relatorioCsv`) e "Imprimir relatório" (seção
-  `so-impressao`), do mês que está na tela; gerado no navegador, nada sai para outro lugar. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
+  `so-impressao`), do mês que está na tela; gerado no navegador, nada sai para outro lugar. Cor e arrastar (07/12/2026, pedido do usuário): "Cor" no pop-up abre
+  uma roda de cores (`RodaDeCores.tsx`; matiz em volta, branco no centro; setas no teclado) e grava `cor` ("#rrggbb",
+  "" = sem cor) na conta inteira; na grade o fundo fica na cor e a faixa da esquerda continua dizendo a situação.
+  Arrastar a conta para outro dia da grade muda a data: mensal só naquele mês (`meses[mes].dia`), avulsa o vencimento. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
 - Testes usam só dados fictícios. **Nunca** versionar PDFs ou textos reais (têm CPF, nomes, contas).

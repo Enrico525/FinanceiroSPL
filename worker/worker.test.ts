@@ -394,15 +394,15 @@ describe("calendário de contas (Supabase)", () => {
   it("lista, cria, muda e apaga com a página liberada", async () => {
     paginasDoGrupo = ["calendario"];
     expect((await pedir("/api/contas")).status).toBe(200);
-    expect(doBanco()[0].url).toBe("https://banco.exemplo.supabase.co/rest/v1/contas?select=id,nome,descricao,valor,vencimento,mensal,meses&order=vencimento,nome");
+    expect(doBanco()[0].url).toBe("https://banco.exemplo.supabase.co/rest/v1/contas?select=id,nome,descricao,cor,valor,vencimento,mensal,meses&order=vencimento,nome");
 
     expect((await pedir("/api/contas", { contas: [nova] })).status).toBe(200);
-    expect(JSON.parse(doBanco()[0].init.body as string)).toEqual([{ ...nova, descricao: "" }]);
+    expect(JSON.parse(doBanco()[0].init.body as string)).toEqual([{ ...nova, descricao: "", cor: "" }]);
 
     const meses = { "2026-12": { valor: 15000, paga: true } };
     expect((await pedir("/api/contas/mudar", { ...nova, id: CONTA, meses })).status).toBe(200);
     expect(doBanco()[0]).toMatchObject({ url: expect.stringContaining(`contas?id=eq.${CONTA}`), init: { method: "PATCH" } });
-    expect(JSON.parse(doBanco()[0].init.body as string)).toEqual({ ...nova, descricao: "", meses });
+    expect(JSON.parse(doBanco()[0].init.body as string)).toEqual({ ...nova, descricao: "", cor: "", meses });
 
     expect((await pedir("/api/contas/apagar", { id: CONTA })).status).toBe(200);
     expect(doBanco()[0]).toMatchObject({ url: expect.stringContaining(`contas?id=eq.${CONTA}`), init: { method: "DELETE" } });
@@ -414,6 +414,7 @@ describe("calendário de contas (Supabase)", () => {
     expect((await pedir("/api/contas", { contas: [{ ...nova, valor: -1 }] })).status).toBe(400);
     expect((await pedir("/api/contas", { contas: [{ ...nova, extra: 1 }] })).status).toBe(400);
     expect((await pedir("/api/contas", { contas: [{ ...nova, descricao: "x".repeat(501) }] })).status).toBe(400);
+    expect((await pedir("/api/contas", { contas: [{ ...nova, cor: "red;background:url(x)" }] })).status).toBe(400);
     expect((await pedir("/api/contas/mudar", { ...nova, id: "1); drop", meses: {} })).status).toBe(400);
     expect((await pedir("/api/contas/mudar", { ...nova, id: CONTA, meses: { "2026-13": { paga: true } } })).status).toBe(400);
     expect((await pedir("/api/contas/mudar", { ...nova, id: CONTA, meses: { "2026-12": { dia: 32 } } })).status).toBe(400);
