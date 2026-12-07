@@ -100,3 +100,22 @@ export async function lerConfiavel(request: Request, env: AmbienteSessao): Promi
 
 export const cookieConfiavel = (valor: string) =>
   `${COOKIE_CONFIAVEL}=${valor}; Path=/; Max-Age=${DURACAO_CONFIAVEL_S}; HttpOnly; Secure; SameSite=Strict`;
+
+// Pedido de apagar represados: link no Telegram do responsável, assinado para só valer com os ids que a tela pediu.
+export const DURACAO_PEDIDO_APAGAR_S = 7 * 24 * 60 * 60;
+export type PedidoDeApagar = { ids: number[]; contratos: string[]; por: string };
+
+export const criarPedidoApagar = (pedido: PedidoDeApagar, env: AmbienteSessao) =>
+  new SignJWT(pedido).setProtectedHeader({ alg: "HS256" }).setAudience("apagar").setIssuedAt().setExpirationTime(`${DURACAO_PEDIDO_APAGAR_S}s`).sign(chave(env));
+
+export async function lerPedidoApagar(token: string, env: AmbienteSessao): Promise<PedidoDeApagar | null> {
+  try {
+    const { payload } = await jwtVerify(token, chave(env), { audience: "apagar", algorithms: ["HS256"] });
+    const ids = payload.ids;
+    return Array.isArray(ids) && ids.length && ids.every((i) => Number.isInteger(i) && i > 0)
+      ? { ids: ids as number[], contratos: (payload.contratos as string[]) ?? [], por: String(payload.por ?? "") }
+      : null;
+  } catch {
+    return null;
+  }
+}

@@ -818,6 +818,32 @@ describe("área do administrador", () => {
       expect(new Headers(doBanco()[2].init.headers).get("X-Usuario")).toBe(EMAIL);
     });
 
+    it("pedir para apagar: Telegram com link assinado; só principal/master apaga pelo link, e só os ids dele", async () => {
+      const TG = { ...NOMEADA, TELEGRAM_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" };
+      usuaria = { id: ID, email: EMAIL, app_metadata: { paginas: ["represados"] } };
+      rest = { status: 200, corpo: '[{"id":5,"contrato":"123"},{"id":7,"contrato":"123"}]' };
+      expect((await chamar("/api/represados/pedir-apagar", { ids: [5, 7] }, TG)).status).toBe(200);
+      const tg = chamadas.find((c) => c.url.includes("api.telegram.org"))!;
+      const msg = JSON.parse(tg.init.body as string);
+      expect(msg.text).toContain("Contratos: 123");
+      const link: string = msg.reply_markup.inline_keyboard[0][0].url;
+      expect(link.startsWith(`${URL_APP}/#apagar=`)).toBe(true);
+      const token = link.split("#apagar=")[1];
+
+      chamadas.length = 0;
+      expect((await chamar("/api/admin/apagar-pedido", { token }, TG)).status).toBe(404); // não é administrador
+      usuaria = { id: ID, email: EMAIL, app_metadata: { admin: true } };
+      expect((await chamar("/api/admin/apagar-pedido", { token }, TG)).status).toBe(400); // comum, não
+      usuaria = { id: ID, email: EMAIL, app_metadata: { master: true } };
+      const [h, p, a] = token.split(".");
+      const outro = JSON.parse(atob(p.replace(/-/g, "+").replace(/_/g, "/")));
+      const forjado = [h, btoa(JSON.stringify({ ...outro, ids: [1, 2, 3] })).replace(/=+$/, ""), a].join(".");
+      expect((await chamar("/api/admin/apagar-pedido", { token: forjado }, TG)).status).toBe(400);
+      expect(doBanco()).toEqual([]);
+      expect((await chamar("/api/admin/apagar-pedido", { token }, TG)).status).toBe(200);
+      expect(doBanco().map((c) => [c.init.method, c.url.split("/rest/v1/")[1]])).toEqual([["DELETE", "represados?id=in.(5,7)"]]);
+    });
+
     it("sem a permissão (ou tirada), volta a não ver a área", async () => {
       usuaria = { id: ID, email: EMAIL, app_metadata: { admin: false } };
       expect((await chamar("/api/admin/usuarias", undefined, NOMEADA)).status).toBe(404);

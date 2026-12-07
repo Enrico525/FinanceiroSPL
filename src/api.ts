@@ -72,6 +72,12 @@ export const guardarRepresados = (pedido: PedidoGuardar) =>
 
 export const apagarRepresados = (ids: number[]) =>
   chamar<{ ok: true }>("/api/represados/apagar", { method: "POST", headers: DO_APP, body: JSON.stringify({ ids }) });
+/** Manda ao Telegram do responsável o pedido de apagar esses documentos (com o link para confirmar no app). */
+export const pedirApagarRepresados = (ids: number[]) =>
+  chamar<{ ok: true }>("/api/represados/pedir-apagar", { method: "POST", headers: DO_APP, body: JSON.stringify({ ids }) });
+/** Só o principal e os masters: apaga o que o link do Telegram pede (o Worker confere a assinatura). */
+export const apagarPeloLink = (token: string) =>
+  chamar<{ ok: true }>("/api/admin/apagar-pedido", { method: "POST", headers: DO_APP, body: JSON.stringify({ token }) });
 
 /** Alerta no Telegram do responsável (automático, de regra, ou "Avisar um problema"). */
 export const enviarAlerta = (pedido: PedidoAlerta) =>
