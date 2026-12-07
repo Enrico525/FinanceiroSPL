@@ -468,7 +468,9 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
                     <strong className="sem-banco__contrato">Contrato {r.contrato}</strong> · <strong>{r.proprietario}</strong> · <strong>{reais(r.valor)}</strong>
                     <span className="caso__meta"> · Extrato: {r.onde}</span>
                   </span>
-                  <span className="sem-banco__opcoes" role="radiogroup" aria-label={`Conta do repasse do contrato ${r.contrato}`}>
+                  {/* Rádio marcado não sai no PDF: na impressão, a conta escolhida vai por escrito. */}
+                  <strong className="so-impressao">{r.conta ? `Conta escolhida à mão: pagar pelo ${NOME_CONTA[r.conta]}` : "Conta ainda não escolhida"}</strong>
+                  <span className="sem-banco__opcoes nao-imprimir" role="radiogroup" aria-label={`Conta do repasse do contrato ${r.contrato}`}>
                     {([CONTA_ITAU, CONTA_BRADESCO] as const).map((conta) => (
                       <label key={conta}>
                         <input type="radio" name={r.chave} checked={r.conta === conta} onChange={() => aoEscolher(r.chave, conta)} /> Somar no{" "}
@@ -580,7 +582,14 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
                             })()}
                           </>
                         ) : (
-                          "sem dados bancários no extrato"
+                          <>
+                            <span>sem dados bancários no extrato</span>
+                            {atual && (
+                              <span className="troca">
+                                <strong>Conta escolhida à mão: pagar pelo {NOME_CONTA[atual as Conta]}</strong>
+                              </span>
+                            )}
+                          </>
                         )}
                       </td>
                       <td className="pagamentos__valor">
