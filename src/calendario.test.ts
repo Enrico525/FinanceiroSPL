@@ -26,6 +26,12 @@ describe("calendário", () => {
     expect(c.meses).toEqual({ "2026-03": { valor: 12000 } });
   });
 
+  it("mensal: vencimento de um mês só pode mudar de dia (os outros meses seguem o dia de sempre)", () => {
+    const c = mudarMes(conta({ vencimento: "2026-01-10" }), "2026-02", { dia: 12 });
+    expect(ocorrenciasDoMes([c], "2026-02")[0].data).toBe("2026-02-12");
+    expect(ocorrenciasDoMes([c], "2026-03")[0].data).toBe("2026-03-10");
+  });
+
   it("pendências: vencidas não pagas e as de hoje e amanhã", () => {
     const c = mudarMes(conta({ vencimento: "2026-10-10" }), "2026-10", { paga: true });
     const p = pendencias([c, conta({ id: "2", nome: "Água", mensal: false, vencimento: "2026-12-08" })], "2026-12-07");

@@ -416,6 +416,7 @@ describe("calendário de contas (Supabase)", () => {
     expect((await pedir("/api/contas", { contas: [{ ...nova, descricao: "x".repeat(501) }] })).status).toBe(400);
     expect((await pedir("/api/contas/mudar", { ...nova, id: "1); drop", meses: {} })).status).toBe(400);
     expect((await pedir("/api/contas/mudar", { ...nova, id: CONTA, meses: { "2026-13": { paga: true } } })).status).toBe(400);
+    expect((await pedir("/api/contas/mudar", { ...nova, id: CONTA, meses: { "2026-12": { dia: 32 } } })).status).toBe(400);
     expect(doBanco()).toHaveLength(0);
   });
 });

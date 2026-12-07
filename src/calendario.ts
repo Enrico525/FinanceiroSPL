@@ -29,8 +29,8 @@ export function ocorrenciasDoMes(contas: Conta[], mes: string): Ocorrencia[] {
     .flatMap((conta) => {
       const inicio = conta.vencimento.slice(0, 7);
       if (conta.mensal ? mes < inicio : mes !== inicio) return [];
-      const dia = Math.min(Number(conta.vencimento.slice(8)), diasNoMes(mes));
       const doMes = conta.meses[mes] ?? {};
+      const dia = Math.min(doMes.dia ?? Number(conta.vencimento.slice(8)), diasNoMes(mes));
       return [{ conta, mes, data: `${mes}-${doisDigitos(dia)}`, valor: doMes.valor ?? (mes === inicio ? conta.valor : null), paga: !!doMes.paga }];
     })
     .sort((a, b) => a.data.localeCompare(b.data) || a.conta.nome.localeCompare(b.conta.nome));
@@ -52,8 +52,8 @@ export function pendencias(contas: Conta[], dia: string): { vencidas: Ocorrencia
   };
 }
 
-/** Grava o valor e/ou o "paga" de um mês na conta. */
-export function mudarMes(conta: Conta, mes: string, mudanca: { valor?: number; paga?: boolean }): Conta {
+/** Grava o valor, o dia do vencimento e/ou o "paga" de um mês na conta. */
+export function mudarMes(conta: Conta, mes: string, mudanca: { valor?: number; dia?: number; paga?: boolean }): Conta {
   const novo = { ...conta.meses[mes], ...mudanca };
   if (!novo.paga) delete novo.paga;
   const meses = { ...conta.meses };

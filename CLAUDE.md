@@ -283,7 +283,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   novo. A planilha não diz se é mensal: a pessoa marca na prévia ou na conta. Mensal repete no mesmo dia todo mês desde
   o vencimento (dia 31 vira o último dia em mês curto); o valor da conta vale **só para o primeiro mês**: cada mês
   seguinte começa sem valor ("Informar valor", âmbar) e a pessoa digita o valor novo (`meses`), sem poder marcar paga
-  antes (pedido do usuário, 07/12/2026). Cada mês é marcado como paga (`src/calendario.ts`). Totais do mês e do dia
+  antes (pedido do usuário, 07/12/2026). A data também varia 1 ou 2 dias: cada mês nasce no dia de sempre e o
+  pop-up muda só a daquele mês, dentro do mês (`meses[mes].dia`); a avulsa muda o vencimento dela. Cada mês é marcado como paga (`src/calendario.ts`). Totais do mês e do dia
   (sem valor conta zero e aparece "n sem valor"). **Aviso em qualquer página** (para quem tem o calendário): não pagas
   vencidas (vermelho), que vencem hoje ou amanhã e mensais sem o valor do mês atual; relê a cada 5 min com a aba à
   vista e ao voltar para ela. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
