@@ -291,7 +291,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   não pagas de **2 dias antes a 2 dias depois de hoje** (a data real varia), cada uma com "✓ Paga" para dar baixa ali
   mesmo (paga some e não volta; sem valor pede o valor no calendário); vencidas há mais tempo e mensais do mês sem
   valor numa linha resumida; relê a cada 5 min com a aba à
-  vista e ao voltar para ela. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
+  vista e ao voltar para ela. Relatório do mês (07/12/2026, pedido do usuário): "Baixar planilha" (CSV para o
+  Excel: vencimento, conta, descrição, valor, situação, tipo e os totais; `relatorioCsv`) e "Imprimir relatório" (seção
+  `so-impressao`), do mês que está na tela; gerado no navegador, nada sai para outro lugar. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
 - Testes usam só dados fictícios. **Nunca** versionar PDFs ou textos reais (têm CPF, nomes, contas).
