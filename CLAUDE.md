@@ -299,7 +299,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   Arrastar a conta para outro dia da grade muda a data: mensal só naquele mês (`meses[mes].dia`), avulsa o vencimento.
   Parcelada (07/12/2026, pedido do usuário): "Repete: Parcelada" + quantas parcelas (2 a 360, coluna `parcelas`; é
   mensal com fim); repete só essa quantidade de meses, cada uma com o **mesmo valor** da conta (dá para mudar no mês,
-  escolha do app: parcela costuma ser igual), e mostra "(2/10)" na grade e "Parcela 2 de 10" no pop-up e relatório. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
+  escolha do app: parcela costuma ser igual), e mostra "(2/10)" na grade e "Parcela 2 de 10" no pop-up e relatório.
+  Na planilha (07/12/2026): coluna "Parcelas" opcional com "10", "10x" ou "3/10" (parcela 3 de 10: entram as 8 que
+  faltam, a partir da data da linha; `lerParcelas`); "Valor da parcela" continua sendo o valor. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
 - Testes usam só dados fictícios. **Nunca** versionar PDFs ou textos reais (têm CPF, nomes, contas).

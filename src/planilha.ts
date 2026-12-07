@@ -43,6 +43,18 @@ function soDia(v: Celula): number | null {
   const n = typeof v === "number" ? v : /^\s*\d{1,2}\s*$/.test(v) ? Number(v) : NaN;
   return Number.isInteger(n) && n >= 1 && n <= 31 ? n : null;
 }
+/**
+ * Parcelas: "10", "10x" ou "3/10" (parcela 3 de 10: faltam 8, contando a desta linha). Mais de uma → conta parcelada;
+ * vazio ou 1 → 0 (sem parcelas); null se não der para entender.
+ */
+export function lerParcelas(v: Celula): number | null {
+  const s = String(v).trim().toLowerCase();
+  if (!s) return 0;
+  const m = s.match(/^(?:(\d{1,3})\s*(?:\/|de)\s*)?(\d{1,3})\s*x?$/);
+  if (!m) return null;
+  const n = Number(m[2]) - (m[1] ? Number(m[1]) - 1 : 0);
+  return m[1] && (Number(m[1]) < 1 || Number(m[1]) > Number(m[2])) ? null : n <= 1 ? 0 : n <= 360 ? n : null;
+}
 /** Coluna do vencimento: "vencimento"/"previsão do vencimento" ou, sem ela, "data". */
 const colunaVenc = (cab: string[]) => ((i) => (i >= 0 ? i : cab.findIndex((x) => x.startsWith("data"))))(cab.findIndex((x) => x.includes("venc")));
 
@@ -50,7 +62,7 @@ const colunaVenc = (cab: string[]) => ((i) => (i >= 0 ? i : cab.findIndex((x) =>
 export const dataNoMes = (mes: string, dia: number) => `${mes}-${String(Math.min(dia, diasNoMes(mes))).padStart(2, "0")}`;
 
 /**
- * Acha o cabeçalho (nome, valor, vencimento ou data; descrição se houver) e monta as contas; linhas com problema viram
+ * Acha o cabeçalho (nome, valor, vencimento ou data; descrição e parcelas se houver) e monta as contas; linhas com problema viram
  * erro, não somem. Quando a data é só o dia do mês, a conta é mensal e começa em `mes` (`dias[i]` guarda o dia, para a
  * tela trocar o mês).
  */
@@ -63,6 +75,7 @@ export function paraContas(linhas: Celula[][], mes = hoje().slice(0, 7)): { cont
   const cab = linhas[ini].map((x) => simples(String(x)));
   const [iNome, iValor, iDesc] = ["nome", "valor", "descri"].map((n) => cab.findIndex((x) => x.includes(n)));
   const iVenc = colunaVenc(cab);
+  const iParc = cab.findIndex((x) => x.includes("parcela") && !x.includes("valor")); // "valor da parcela" é o valor
   const contas: ContaNova[] = [];
   const dias: (number | null)[] = [];
   const erros: string[] = [];
@@ -73,11 +86,13 @@ export function paraContas(linhas: Celula[][], mes = hoje().slice(0, 7)): { cont
     const valor = lerValor(l[iValor] ?? "");
     const dia = soDia(l[iVenc] ?? "");
     const vencimento = dia ? dataNoMes(mes, dia) : lerData(l[iVenc] ?? "");
+    const parcelas = iParc < 0 ? 0 : lerParcelas(l[iParc] ?? "");
     if (!nome) erros.push(`Linha ${linha}: sem nome.`);
     else if (valor === null) erros.push(`Linha ${linha} (${nome}): valor não entendido.`);
     else if (!vencimento) erros.push(`Linha ${linha} (${nome}): data de vencimento não entendida.`);
+    else if (parcelas === null) erros.push(`Linha ${linha} (${nome}): parcelas não entendidas (ex.: 10 ou 3/10).`);
     else {
-      contas.push({ nome, descricao: iDesc < 0 ? "" : String(l[iDesc] ?? "").trim().slice(0, 500), cor: "", valor, vencimento, mensal: !!dia, parcelas: 0 });
+      contas.push({ nome, descricao: iDesc < 0 ? "" : String(l[iDesc] ?? "").trim().slice(0, 500), cor: "", valor, vencimento, mensal: !!dia || parcelas > 0, parcelas });
       dias.push(dia);
     }
   });
