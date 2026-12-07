@@ -228,8 +228,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   masters** apagam (`/api/admin/apagar-pedido`), e só os ids assinados. Apagar direto no Telegram (botão de callback)
   exigiria webhook, que derruba o `getUpdates` do chat; por isso é link. "Concluir e apagar do banco" continua.
   `/apagar` no Telegram (07/12/2026, pedido do usuário): respondido em cima do pedido, apaga os ids do link do
-  próprio pedido (assinatura conferida; só do chat do responsável). Quem lê é um **cron de cada minuto**
-  (`* * * * *`, `apagarPedidosRespondidos`; ~1.440 execuções/dia do limite grátis), com `getUpdates` sem confirmar;
+  próprio pedido (assinatura conferida; só do chat do responsável). Quem lê é um **cron de cada 30 minutos**
+  (`*/30 * * * *`, `apagarPedidosRespondidos`; era de cada minuto, aumentado a pedido do usuário), com `getUpdates` sem confirmar;
   só avisa "Apagados n" quando apagou algo, então a mesma resposta pendente não repete. No log: "Telegram (responsável)".
   Log (26/11/2026): gatilho no banco grava em `represados_log` cada documento que sobe ("guardou") e, desde
   02/12/2026, uma linha só por limpeza ("limpou": contratos e extratos juntos; antes era um "apagou" por documento):

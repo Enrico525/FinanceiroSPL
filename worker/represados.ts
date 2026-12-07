@@ -69,7 +69,7 @@ export async function pedirApagarRepresados(env: Ambiente, { ids }: PedidoApagar
     `Pedido por: ${usuario}`,
     `Contratos: ${contratos.join(", ") || "-"}`,
     `Documentos: ${linhas.length}`,
-    "Abra o link (vale 7 dias) e confirme no app, ou responda /apagar em cima desta mensagem (apaga em até 1 minuto).",
+    "Abra o link (vale 7 dias) e confirme no app, ou responda /apagar em cima desta mensagem (apaga em até 30 minutos).",
   ].join("\n");
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
     method: "POST",
@@ -90,7 +90,7 @@ export async function pedirApagarRepresados(env: Ambiente, { ids }: PedidoApagar
 const ehApagar = (texto: string) => /^\/?apagar(@\w+)?$/i.test(texto.trim());
 
 /**
- * Cron de cada minuto: "/apagar" respondido pelo responsável em cima de um pedido apaga os ids assinados no link do
+ * Cron de cada 30 minutos: "/apagar" respondido pelo responsável em cima de um pedido apaga os ids assinados no link do
  * pedido. Lê as pendentes do bot (getUpdates sem confirmar, como o chat), então vê a mesma resposta por 24 h: só avisa
  * quando apagou algo de fato, e a segunda vez não acha mais nada.
  */

@@ -331,7 +331,7 @@ export default {
   },
 
   async scheduled(controle: ScheduledController, env: Ambiente): Promise<void> {
-    // Cada minuto: "/apagar" respondido no Telegram em cima de um pedido de apagar represados.
+    // A cada 30 minutos: "/apagar" respondido no Telegram em cima de um pedido de apagar represados.
     if (controle.cron !== "0 3 * * *")
       return apagarPedidosRespondidos(env).catch(() => console.error(JSON.stringify({ evento: "erro_cron", codigo: "falha_apagar_telegram" })));
     // Meia-noite de Brasília: a conferência do dia não passa para o dia seguinte (os represados ficam).

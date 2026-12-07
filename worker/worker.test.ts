@@ -843,7 +843,7 @@ describe("área do administrador", () => {
       expect((await chamar("/api/admin/apagar-pedido", { token }, TG)).status).toBe(200);
       expect(doBanco().map((c) => [c.init.method, c.url.split("/rest/v1/")[1]])).toEqual([["DELETE", "represados?id=in.(5,7)"]]);
 
-      // "/apagar" respondido no Telegram em cima do pedido: o cron de cada minuto apaga os ids do link.
+      // "/apagar" respondido no Telegram em cima do pedido: o cron de cada 30 minutos apaga os ids do link.
       const env = await ambiente(TG);
       const atualizacoes = (texto: string, chat = "42", url = link) => [
         { message: { text: texto, chat: { id: Number(chat) }, reply_to_message: { message_id: 9, reply_markup: { inline_keyboard: [[{ text: "x", url }]] } } } },
@@ -853,7 +853,7 @@ describe("área do administrador", () => {
       globalThis.fetch = (async (url: string, init: RequestInit = {}) =>
         url.includes("/getUpdates") ? Response.json({ result: pendentes }) : fetchAntes(url, init)) as typeof fetch;
       try {
-        const cron = () => worker.scheduled({ cron: "* * * * *" } as ScheduledController, env);
+        const cron = () => worker.scheduled({ cron: "*/30 * * * *" } as ScheduledController, env);
         chamadas.length = 0;
         rest = { status: 200, corpo: '[{"id":5},{"id":7}]' };
         await cron();
