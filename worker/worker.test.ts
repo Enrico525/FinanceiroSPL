@@ -803,6 +803,21 @@ describe("área do administrador", () => {
       expect(alvos.sort()).toEqual([OUTRA, PRINCIPAL].sort());
     });
 
+    it("limpar o banco: só principal e master; apaga a conferência e/ou os represados", async () => {
+      usuaria = { id: ID, email: EMAIL, app_metadata: { admin: true } };
+      expect((await chamar("/api/admin/limpar", { conferencia: true, represados: true }, NOMEADA)).status).toBe(400);
+      expect(doBanco()).toEqual([]);
+      usuaria = { id: ID, email: EMAIL, app_metadata: { master: true } };
+      expect((await chamar("/api/admin/limpar", { conferencia: false, represados: false }, NOMEADA)).status).toBe(400);
+      rest = { status: 200, corpo: '[{"id":1}]' };
+      expect((await chamar("/api/admin/limpar", { conferencia: true, represados: true }, NOMEADA)).status).toBe(200);
+      const urls = doBanco().map((c) => c.url.split("/rest/v1/")[1]);
+      expect(urls).toEqual(["conferencia?id=eq.1&select=id", "conferencia_log", "represados?id=gt.0"]);
+      expect(JSON.parse(doBanco()[1].init.body as string)).toEqual([{ acao: "limpou_admin", contrato: "", extrato: "", feito_por: EMAIL }]);
+      expect(doBanco()[2].init.method).toBe("DELETE");
+      expect(new Headers(doBanco()[2].init.headers).get("X-Usuario")).toBe(EMAIL);
+    });
+
     it("sem a permissão (ou tirada), volta a não ver a área", async () => {
       usuaria = { id: ID, email: EMAIL, app_metadata: { admin: false } };
       expect((await chamar("/api/admin/usuarias", undefined, NOMEADA)).status).toBe(404);

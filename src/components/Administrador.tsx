@@ -14,6 +14,7 @@ import {
   definirAdmin,
   definirMaster,
   deslogarTodas,
+  limparBanco,
   deslogarUsuaria,
   lerConferencia,
   lerLogs,
@@ -164,6 +165,15 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
     fazer(deslogarTodas, "Todos os acessos foram deslogados (menos o seu).");
   };
 
+  // Limpar o banco (principal e masters): conferência do dia e/ou todos os represados guardados.
+  const [limparConferencia, setLimparConferencia] = useState(true);
+  const [limparRepresados, setLimparRepresados] = useState(false);
+  const limpar = () => {
+    const oQue = [limparConferencia && "a conferência do dia (Repasses juntados)", limparRepresados && "TODOS os represados guardados"].filter(Boolean).join(" e ");
+    if (!confirm(`Apagar ${oQue}? Não dá para desfazer.`)) return;
+    fazer(() => limparBanco(limparConferencia, limparRepresados), "Banco limpo.");
+  };
+
   /** O Worker confere de novo; aqui só esconde o que não dá para fazer. */
   const ehEu = (u: Usuaria) => u.email.toLowerCase() === eu.toLowerCase();
   const podeMexer = (u: Usuaria) => ehEu(u) || (!u.principal && (principal || (chefe && !u.master) || !u.admin));
@@ -234,6 +244,27 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
               Deslogar todos (menos você)
             </button>
           </p>
+        )}
+        {chefe && (
+          <fieldset className="limpar-banco">
+            <legend>Limpar o banco de dados</legend>
+            <label>
+              <input type="checkbox" checked={limparConferencia} onChange={(e) => setLimparConferencia(e.target.checked)} /> Conferência do dia (Repasses
+              juntados)
+            </label>
+            <label>
+              <input type="checkbox" checked={limparRepresados} onChange={(e) => setLimparRepresados(e.target.checked)} /> Todos os represados guardados (os
+              nomes cadastrados ficam)
+            </label>
+            <button
+              type="button"
+              className="botao botao--secundario botao--pequeno"
+              disabled={ocupado || (!limparConferencia && !limparRepresados)}
+              onClick={limpar}
+            >
+              Limpar
+            </button>
+          </fieldset>
         )}
         {!usuarias ? (
           <p className="caso__meta">Carregando…</p>

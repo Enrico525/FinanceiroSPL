@@ -114,6 +114,9 @@ export const apagarUsuaria = (id: string) =>
 export const deslogarUsuaria = (id: string) =>
   chamar<{ ok: true }>("/api/admin/usuarias/deslogar", { method: "POST", headers: DO_APP, body: JSON.stringify({ id }) });
 export const deslogarTodas = () => chamar<{ ok: true }>("/api/admin/usuarias/deslogar-todas", { method: "POST", headers: DO_APP, body: "{}" });
+/** Só o principal e os masters: apaga a conferência do dia e/ou todos os represados guardados. */
+export const limparBanco = (conferencia: boolean, represados: boolean) =>
+  chamar<{ ok: true }>("/api/admin/limpar", { method: "POST", headers: DO_APP, body: JSON.stringify({ conferencia, represados }) });
 /** Só o administrador principal: dá ou tira a permissão de administradora. */
 export const definirAdmin = (id: string, admin: boolean) =>
   chamar<{ ok: true }>("/api/admin/usuarias/admin", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, admin }) });

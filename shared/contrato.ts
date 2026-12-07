@@ -257,6 +257,11 @@ export type PedidoGruposDaUsuaria = z.infer<typeof PedidoGruposDaUsuaria>;
 export const PedidoMinhaSenha = z.strictObject({ senha: Senha });
 export const PedidoAdmin = z.strictObject({ id: IdUsuaria, admin: z.boolean() });
 export type PedidoAdmin = z.infer<typeof PedidoAdmin>;
+// Limpar o banco pela página Administrador (só principal e masters): pelo menos uma das duas.
+export const PedidoLimpar = z
+  .strictObject({ conferencia: z.boolean(), represados: z.boolean() })
+  .refine((p) => p.conferencia || p.represados);
+export type PedidoLimpar = z.infer<typeof PedidoLimpar>;
 
 // Calendário de contas (worker/contas.ts). Datas "AAAA-MM-DD", meses "AAAA-MM", valores em centavos.
 const DataIso = z.string().refine((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), "data inválida");

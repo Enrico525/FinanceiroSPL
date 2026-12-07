@@ -45,3 +45,9 @@ export async function apagarRepresados(env: Ambiente, { ids }: PedidoApagar, usu
     headers: { Prefer: "return=minimal", "X-Usuario": usuario },
   });
 }
+
+/** Administrador: apaga todos os represados guardados (os nomes em `represados_nomes` ficam). */
+export async function apagarTodosRepresados(env: Ambiente, usuario: string): Promise<void> {
+  // PostgREST não aceita DELETE sem filtro; todo id é positivo.
+  await supabase(env, "represados?id=gt.0", { method: "DELETE", headers: { Prefer: "return=minimal", "X-Usuario": usuario } });
+}
