@@ -186,7 +186,7 @@ export function App() {
     if (!c) {
       if (atual.current.versao !== null || tudo) {
         limparTudo();
-        setAvisoConferencia("A conferência do dia foi apagada do banco (limpeza da meia-noite).");
+        setAvisoConferencia("A conferência do dia foi apagada do banco (limpeza da meia-noite ou pelo administrador).");
       }
       return;
     }

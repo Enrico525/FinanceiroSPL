@@ -1,4 +1,4 @@
-import { Conta, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { Conta, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoLimpar, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
 import { apagarGrupo, criarGrupo, ErroNomeRepetido, listarGrupos, mudarGrupo, paginasDosGrupos } from "./grupos";
 import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, definirMaster, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
 import { buscarRespostas, encerrarChamado, enviarAlerta, ErroAlerta, ErroSelo } from "./alerta";
@@ -8,7 +8,7 @@ import { apagarConferencia, ErroConflito, lerConferencia, registrarConflito, sal
 import { apagarConta, criarContas, listarContas, mudarConta } from "./contas";
 import { confirmarCodigo, entrar } from "./login";
 import { analisarComOpenAI, ErroAnalise } from "./openai";
-import { apagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
+import { apagarRepresados, apagarTodosRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
 import { erro, json, requisicaoDoApp } from "./resposta";
 import { apagarSessao } from "./sessao";
 
@@ -99,6 +99,14 @@ export default {
             if (!pedido.success) return erro("requisicao_invalida");
             await apagarGrupo(env, pedido.data.id);
           } else return json({ erro: "requisicao_invalida" }, 404);
+          return json({ ok: true });
+        }
+        if (url.pathname === "/api/admin/limpar") {
+          // Só o principal e os masters; administrador comum recebe o mesmo erro de pedido inválido.
+          const pedido = PedidoLimpar.safeParse(lido.corpo);
+          if (!pedido.success || !chefe) return erro("requisicao_invalida");
+          if (pedido.data.conferencia) await apagarConferencia(env, usuario);
+          if (pedido.data.represados) await apagarTodosRepresados(env, usuario);
           return json({ ok: true });
         }
         if (url.pathname === "/api/admin/usuarias") {

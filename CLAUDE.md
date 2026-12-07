@@ -100,6 +100,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   dois logs (`conferencia_log` e `represados_log`; `service_role` passou a ter `select` neles) e baixar um JSON com a
   conferência do dia guardada (dados lidos + decisões, com nomes/CPF/contas; só vai para o computador dele). O painel do
   Supabase continua valendo. Sem “esqueci a senha” automático.
+  Limpar o banco (07/12/2026, pedido do usuário): **só o principal e os masters**, na página Administrador, marcam
+  "Conferência do dia" e/ou "Todos os represados guardados" e clicam "Limpar" (confirmação; `/api/admin/limpar`). A
+  conferência sai como no cron, com "limpou_admin" e quem fez no `conferencia_log`; os represados saem todos (os nomes
+  em `represados_nomes` ficam), com o log do gatilho.
 - Assets estáticos são públicos (não contêm dados); só a API exige login.
 - Contrato frontend↔Worker em `shared/contrato.ts` (zod). O mesmo schema vira o JSON Schema enviado à OpenAI.
 - Conferência de referências: todo `trecho_literal` citado pela IA é procurado na página indicada (`src/conferencia.ts`).
