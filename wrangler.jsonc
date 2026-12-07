@@ -34,7 +34,7 @@
 
   // 03:00 UTC = meia-noite de Brasília: apaga a conferência do dia (worker/conferencia.ts). Os represados ficam.
   // Também mantém o Supabase grátis ativo (pausa com 7 dias sem uso).
-  "triggers": { "crons": ["0 3 * * *"] },
+  "triggers": { "crons": ["0 3 * * *", "* * * * *"] },
 
   // Valores de produção. Em desenvolvimento local são sobrescritos por .dev.vars.
   // Secrets (nunca aqui):

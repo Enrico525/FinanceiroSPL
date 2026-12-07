@@ -490,7 +490,7 @@ describe("conferência compartilhada (Supabase)", () => {
   });
 
   it("cron da meia-noite apaga só a conferência e só loga se havia algo", async () => {
-    const cron = async () => worker.scheduled({} as ScheduledController, await ambiente());
+    const cron = async () => worker.scheduled({ cron: "0 3 * * *" } as ScheduledController, await ambiente());
     banco(200, "[]");
     await cron();
     expect(doBanco().map((c) => c.url)).toEqual(["https://banco.exemplo.supabase.co/rest/v1/conferencia?id=eq.1&select=id"]);
@@ -842,6 +842,37 @@ describe("área do administrador", () => {
       expect(doBanco()).toEqual([]);
       expect((await chamar("/api/admin/apagar-pedido", { token }, TG)).status).toBe(200);
       expect(doBanco().map((c) => [c.init.method, c.url.split("/rest/v1/")[1]])).toEqual([["DELETE", "represados?id=in.(5,7)"]]);
+
+      // "/apagar" respondido no Telegram em cima do pedido: o cron de cada minuto apaga os ids do link.
+      const env = await ambiente(TG);
+      const atualizacoes = (texto: string, chat = "42", url = link) => [
+        { message: { text: texto, chat: { id: Number(chat) }, reply_to_message: { message_id: 9, reply_markup: { inline_keyboard: [[{ text: "x", url }]] } } } },
+      ];
+      let pendentes = atualizacoes("/apagar");
+      const fetchAntes = globalThis.fetch;
+      globalThis.fetch = (async (url: string, init: RequestInit = {}) =>
+        url.includes("/getUpdates") ? Response.json({ result: pendentes }) : fetchAntes(url, init)) as typeof fetch;
+      try {
+        const cron = () => worker.scheduled({ cron: "* * * * *" } as ScheduledController, env);
+        chamadas.length = 0;
+        rest = { status: 200, corpo: '[{"id":5},{"id":7}]' };
+        await cron();
+        expect(doBanco().map((c) => [c.init.method, c.url.split("/rest/v1/")[1]])).toEqual([["DELETE", "represados?id=in.(5,7)&select=id"]]);
+        expect(JSON.parse(chamadas.find((c) => c.url.includes("sendMessage"))!.init.body as string).text).toContain("Apagados 2");
+        // Já apagado: a mesma resposta (ainda pendente) não avisa de novo.
+        chamadas.length = 0;
+        rest = { status: 200, corpo: "[]" };
+        await cron();
+        expect(chamadas.some((c) => c.url.includes("sendMessage"))).toBe(false);
+        // Outro chat, outro texto ou link alterado: nada vai ao banco.
+        for (pendentes of [atualizacoes("/apagar", "99"), atualizacoes("ok"), atualizacoes("/apagar", "42", link + "x")]) {
+          chamadas.length = 0;
+          await cron();
+          expect(doBanco()).toEqual([]);
+        }
+      } finally {
+        globalThis.fetch = fetchAntes;
+      }
     });
 
     it("sem a permissão (ou tirada), volta a não ver a área", async () => {
