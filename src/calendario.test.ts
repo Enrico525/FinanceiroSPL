@@ -16,13 +16,14 @@ describe("calendário", () => {
     expect(ocorrenciasDoMes(contas, "2026-03").map((o) => o.data)).toEqual(["2026-03-31"]);
   });
 
-  it("valor e paga do mês; valor igual ao padrão não fica guardado", () => {
+  it("mensal: valor da conta só no primeiro mês; nos seguintes começa vazio até informar", () => {
     let c = mudarMes(conta({}), "2026-03", { valor: 12000 });
     c = mudarMes(c, "2026-03", { paga: true });
+    expect(ocorrenciasDoMes([c], "2026-01")[0]).toMatchObject({ valor: 10000, paga: false });
     expect(ocorrenciasDoMes([c], "2026-03")[0]).toMatchObject({ valor: 12000, paga: true });
-    expect(ocorrenciasDoMes([c], "2026-04")[0]).toMatchObject({ valor: 10000, paga: false });
-    c = mudarMes(mudarMes(c, "2026-03", { valor: 10000 }), "2026-03", { paga: false });
-    expect(c.meses).toEqual({});
+    expect(ocorrenciasDoMes([c], "2026-04")[0]).toMatchObject({ valor: null, paga: false });
+    c = mudarMes(c, "2026-03", { paga: false });
+    expect(c.meses).toEqual({ "2026-03": { valor: 12000 } });
   });
 
   it("pendências: vencidas não pagas e as de hoje e amanhã", () => {
@@ -30,6 +31,8 @@ describe("calendário", () => {
     const p = pendencias([c, conta({ id: "2", nome: "Água", mensal: false, vencimento: "2026-12-08" })], "2026-12-07");
     expect(p.vencidas.map((o) => o.data)).toEqual(["2026-11-10"]);
     expect(p.proximas.map((o) => o.conta.nome)).toEqual(["Água"]);
+    expect(p.vencidas[0].valor).toBeNull();
+    expect(p.semValor.map((o) => o.data)).toEqual(["2026-12-10"]);
   });
 });
 
