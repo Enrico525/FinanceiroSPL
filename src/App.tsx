@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apagarRepresados, buscarUsuario, listarContas, SESSAO_ENCERRADA, concluirConferencia, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
+import { apagarRepresados, buscarUsuario, listarContas, SESSAO_ENCERRADA, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
 import { PAGINAS } from "./paginas";
 import type { Pagina as PaginaLiberavel, AcaoConferencia, Conferencia, DecisoesConferencia, ItemLog, Represado } from "../shared/contrato";
 import { alertar, esquecerAlertas } from "./alerta";
@@ -186,7 +186,7 @@ export function App() {
     if (!c) {
       if (atual.current.versao !== null || tudo) {
         limparTudo();
-        setAvisoConferencia("A conferência do dia foi concluída por outra pessoa.");
+        setAvisoConferencia("A conferência do dia foi apagada do banco (limpeza da meia-noite).");
       }
       return;
     }
@@ -471,19 +471,6 @@ export function App() {
       setAberto(null);
       setAvisoRepresados("Conferência concluída: os dados foram apagados do banco.");
       await recarregarRepresados();
-    } catch (e) {
-      alert((e as Error).message);
-    }
-  };
-
-  // Apaga a conferência do dia do banco (os represados ficam) e limpa a tela; o log ganha uma linha "concluiu".
-  const concluirDoDia = async () => {
-    if (!confirm("Concluir a conferência do dia? Ela será apagada do banco para as duas pessoas. Os represados continuam guardados.")) return;
-    try {
-      await descarregar();
-      await concluirConferencia();
-      limparTudo();
-      setAvisoConferencia("Conferência do dia concluída: os dados foram apagados do banco.");
     } catch (e) {
       alert((e as Error).message);
     }
@@ -853,11 +840,7 @@ export function App() {
                           Trocar os recibos
                         </button>
                       </>
-                    ) : (
-                      <button type="button" className="botao botao--secundario" onClick={concluirDoDia}>
-                        Concluir conferência do dia
-                      </button>
-                    )}
+                    ) : null /* "Repasses juntados": sem botão de concluir; só o cron da meia-noite apaga (pedido do usuário, 07/12/2026) */}
                   </div>
 
                   {casos && pagina !== "represados" && separados.length > 0 && (

@@ -77,7 +77,7 @@ export function paraContas(linhas: Celula[][], mes = hoje().slice(0, 7)): { cont
     else if (valor === null) erros.push(`Linha ${linha} (${nome}): valor não entendido.`);
     else if (!vencimento) erros.push(`Linha ${linha} (${nome}): data de vencimento não entendida.`);
     else {
-      contas.push({ nome, descricao: iDesc < 0 ? "" : String(l[iDesc] ?? "").trim().slice(0, 500), cor: "", valor, vencimento, mensal: !!dia });
+      contas.push({ nome, descricao: iDesc < 0 ? "" : String(l[iDesc] ?? "").trim().slice(0, 500), cor: "", valor, vencimento, mensal: !!dia, parcelas: 0 });
       dias.push(dia);
     }
   });

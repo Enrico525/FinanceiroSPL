@@ -27,7 +27,7 @@ OpenAI
 - `POST /api/alerta`: manda ao Telegram (`worker/alerta.ts`) o alerta automático de possível bug (`{ tipo: "automatico", itens }`, `src/alerta.ts`: extrato sem destino ou repetido — `extratosSemDestino` —, soma do NIDO sem explicação, PDF recusado pela contagem, erro no leitor, erro de JavaScript não tratado) ou o "Avisar um problema" (`{ tipo: "manual", contrato, texto }`). Cada tipo de alerta vai com um provável motivo fixo, sem IA.
 - `GET /api/represados`, `POST /api/represados` (guardar), `POST /api/represados/apagar` (`{ ids }`): represados no Supabase (`worker/represados.ts`, REST sem biblioteca). Gatilho no banco grava o log (`represados_log`): uma linha por documento guardado e, depois de rodar o `supabase/represados.sql` atual no SQL Editor, uma "limpou" por limpeza (hoje ainda um "apagou" por documento).
 - `GET /api/contas`, `POST /api/contas` (`{ contas }`, 1 a 500: nova ou importadas), `POST /api/contas/mudar` (a conta inteira, com `meses`), `POST /api/contas/apagar` (`{ id }`): calendário de contas (`worker/contas.ts`, tabela `contas`), só com a página "calendario". Limitador da conferência (60/min).
-- `GET /api/conferencia[?versao=N]`, `POST /api/conferencia` (`{ versao, base?, decisoes, acoes }`), `POST /api/conferencia/apagar`: conferência do dia compartilhada (`worker/conferencia.ts`, tabela `conferencia`, uma linha). Com `versao`, a busca responde `{ mesma: true }` sem baixar os dados. Salvar só grava se o banco ainda está na versão da tela (senão `conferencia_mudou`, 409); `base` só vai quando os dados lidos mudaram. Cada ação vai para `conferencia_log` (só números). Limitador próprio, 60/min. Cron diário às 03:00 UTC (meia-noite de Brasília) apaga a conferência (os represados ficam) e mantém o Supabase grátis ativo.
+- `GET /api/conferencia[?versao=N]`, `POST /api/conferencia` (`{ versao, base?, decisoes, acoes }`): conferência do dia compartilhada (`worker/conferencia.ts`, tabela `conferencia`, uma linha). Com `versao`, a busca responde `{ mesma: true }` sem baixar os dados. Salvar só grava se o banco ainda está na versão da tela (senão `conferencia_mudou`, 409); `base` só vai quando os dados lidos mudaram. Cada ação vai para `conferencia_log` (só números). Limitador próprio, 60/min. Cron diário às 03:00 UTC (meia-noite de Brasília) apaga a conferência (os represados ficam) e mantém o Supabase grátis ativo.
 
 | Rota | Método | Descrição |
 |---|---|---|
@@ -65,7 +65,7 @@ Erros da API: `{ "erro": CodigoErro }` (ver `shared/contrato.ts`). O frontend tr
    ser filtrado por conta (Todos / Só Bradesco / Só Itaú). A conta de cada repasse pode ser trocada à mão
    (`contaDoRepasse`). A impressão é feita pelo navegador (`window.print`).
 7. "Sair", recarregar ou fechar a página apagam da tela registros, resultado, escolhas de conta e lançamentos
-   manuais. Em "Repasses juntados" eles continuam no banco até "Concluir conferência do dia" ou a meia-noite.
+   manuais. Em "Repasses juntados" eles continuam no banco até a meia-noite (o cron apaga).
 
 **Juntar PDF** (`src/pdf/juntar.ts`): copia as páginas originais dos extratos para um PDF novo, grava no próprio
 arquivo de qual PDF veio cada página e só **baixa** o resultado; o app lê esse PDF como qualquer outro.

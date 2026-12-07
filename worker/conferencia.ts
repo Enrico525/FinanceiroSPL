@@ -75,9 +75,9 @@ export async function salvarConferencia(env: Ambiente, pedido: PedidoConferencia
 export const registrarConflito = (env: Ambiente, usuario: string) =>
   registrar(env, [{ acao: "conflito", contrato: "", extrato: "" }], usuario);
 
-/** "Concluir conferência do dia" (`concluiu`) ou o cron da meia-noite (`limpeza_automatica`, só se havia algo). */
-export async function apagarConferencia(env: Ambiente, usuario: string, acao: "concluiu" | "limpeza_automatica"): Promise<void> {
+/** Cron da meia-noite: apaga a conferência do dia (`limpeza_automatica` no log, só se havia algo). */
+export async function apagarConferencia(env: Ambiente): Promise<void> {
   const r = await ok(rest(env, "conferencia?id=eq.1&select=id", { method: "DELETE", headers: { Prefer: "return=representation" } }));
   const apagou = ((await r.json()) as unknown[]).length > 0;
-  if (apagou || acao === "concluiu") await registrar(env, [{ acao, contrato: "", extrato: "" }], usuario);
+  if (apagou) await registrar(env, [{ acao: "limpeza_automatica", contrato: "", extrato: "" }], "limpeza automática");
 }

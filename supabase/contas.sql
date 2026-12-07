@@ -11,6 +11,7 @@ create table if not exists public.contas (
   valor bigint not null check (valor >= 0),
   vencimento date not null,
   mensal boolean not null default false,
+  parcelas integer not null default 0 check (parcelas between 0 and 360), -- mensal parcelada: só essa quantidade de meses (0 = sem fim)
   meses jsonb not null default '{}',
   criado_em timestamptz not null default now()
 );

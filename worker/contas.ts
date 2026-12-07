@@ -16,7 +16,7 @@ async function banco(env: AmbienteContas, caminho: string, init: RequestInit = {
 }
 
 export const listarContas = async (env: AmbienteContas): Promise<Conta[]> =>
-  (await banco(env, "contas?select=id,nome,descricao,cor,valor,vencimento,mensal,meses&order=vencimento,nome")).json();
+  (await banco(env, "contas?select=id,nome,descricao,cor,valor,vencimento,mensal,parcelas,meses&order=vencimento,nome")).json();
 
 export const criarContas = (env: AmbienteContas, contas: ContaNova[]) => banco(env, "contas", { method: "POST", body: JSON.stringify(contas) });
 

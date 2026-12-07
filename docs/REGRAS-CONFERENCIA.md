@@ -23,7 +23,7 @@ Cada regra tem teste em `src/nido/conferir.test.ts`. Qualquer mudança aqui prec
     confira e envie os próximos. "Recibos sem extrato" não aparece (seria todo o resto). Repasse em dobro só é
     detectado entre os extratos da mesma conferência, porque esse modo não guarda nada.
   - "Repasses juntados" é a **conferência do dia compartilhada**: fica guardada (só os dados lidos e as decisões)
-    até "Concluir conferência do dia" ou a meia-noite, e as escolhas abaixo valem para todas as usuárias.
+    até a meia-noite (apagada sozinha), e as escolhas abaixo valem para todas as usuárias.
 - Extrato com "PAGAMENTO AGUARDANDO EFETIVAÇÃO" (repasse ainda não pago) é conferido igual ao já pago.
 - **Leitura do cabeçalho do extrato:** o percentual "Taxa Adm: n %" fica na linha do inquilino; com nome de
   inquilino longo, o resto do nome e o percentual quebram para a linha de baixo, e o app lê de lá também (12655).

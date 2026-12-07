@@ -215,16 +215,12 @@ export default {
         return json(await lerConferencia(env, v === null ? null : Number(v)));
       }
 
-      if ((url.pathname === "/api/conferencia" || url.pathname === "/api/conferencia/apagar") && request.method === "POST") {
+      if (url.pathname === "/api/conferencia" && request.method === "POST") {
         if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
         // Limitador próprio: cada clique na conferência salva (o geral, 10/min, travaria).
         if (!(await env.LIMITADOR_CONFERENCIA.limit({ key: `conferencia:${usuario}` })).success) return erro("limite_requisicoes");
         const lido = await lerCorpo(request);
         if ("codigo" in lido) return erro(lido.codigo);
-        if (url.pathname === "/api/conferencia/apagar") {
-          await apagarConferencia(env, usuario, "concluiu");
-          return json({ ok: true });
-        }
         const pedido = PedidoConferencia.safeParse(lido.corpo);
         if (!pedido.success) return erro("requisicao_invalida");
         try {
@@ -310,7 +306,7 @@ export default {
   async scheduled(_controle: ScheduledController, env: Ambiente): Promise<void> {
     // Meia-noite de Brasília: a conferência do dia não passa para o dia seguinte (os represados ficam).
     // Também conta como atividade e impede o Supabase grátis de pausar.
-    await apagarConferencia(env, "limpeza automática", "limpeza_automatica").catch(() =>
+    await apagarConferencia(env).catch(() =>
       console.error(JSON.stringify({ evento: "erro_cron", codigo: "falha_banco" })),
     );
   },

@@ -185,13 +185,13 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
   .login__cartao { margin: 1.5rem 0 2.5rem; padding: 1.75rem 1.5rem; }
 }
 .campo { width: 100%; text-align: left; font-weight: 600; font-size: 0.9rem; display: flex; flex-direction: column; gap: 0.3rem; }
-.campo input {
+.campo input, .campo select {
   font: inherit; font-weight: 400; padding: 0.6rem 0.8rem; border: 1px solid var(--linha-forte);
   border-radius: var(--raio); background: var(--papel); color: var(--texto); transition: border-color var(--suave), background-color var(--suave);
 }
-.campo input:hover, .campo textarea:hover { border-color: var(--vinho); }
+.campo input:hover, .campo textarea:hover, .campo select:hover { border-color: var(--vinho); }
 .campo input:focus, .campo textarea:focus { border-color: var(--vinho); }
-.campo input:focus-visible, .campo textarea:focus-visible { outline: 3px solid var(--vinho); outline-offset: 1px; }
+.campo input:focus-visible, .campo textarea:focus-visible, .campo select:focus-visible { outline: 3px solid var(--vinho); outline-offset: 1px; }
 .campo textarea {
   font: inherit; font-weight: 400; padding: 0.6rem 0.8rem; border: 1px solid var(--linha-forte);
   border-radius: var(--raio); background: var(--papel); color: var(--texto); resize: vertical; min-height: 7.5rem;

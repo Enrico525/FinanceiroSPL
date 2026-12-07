@@ -90,8 +90,6 @@ export const lerConferencia = (versao: number | null) =>
 export const salvarConferencia = (pedido: PedidoConferencia) =>
   chamar<{ versao: number }>("/api/conferencia", { method: "POST", headers: DO_APP, body: JSON.stringify(pedido) });
 
-export const concluirConferencia = () =>
-  chamar<{ ok: true }>("/api/conferencia/apagar", { method: "POST", headers: DO_APP, body: "{}" });
 
 // Área do administrador (o principal do Secret ADMIN_EMAIL e as administradoras que ele nomeia; para as outras, o Worker responde 404).
 export type Usuaria = { id: string; email: string; criada: string | null; ultimoAcesso: string | null; bloqueada: boolean; admin: boolean; master: boolean; principal?: boolean; grupos: string[]; paginas: Pagina[] };
