@@ -29,8 +29,7 @@ dados lidos da conferência do dia (e dos represados) ficam guardados no Supabas
 - A tela salva sozinha 1 s depois de cada mudança e busca o que a outra pessoa mudou a cada 30 s e ao voltar para a
   aba. Se as duas salvarem ao mesmo tempo, aparece "A outra pessoa mudou a conferência ao mesmo tempo", a tela
   atualiza e é só repetir o último clique.
-- **Concluir conferência do dia** apaga do banco. Se ninguém concluir, ela é apagada sozinha à meia-noite (horário de
-  Brasília). Os represados **não** são apagados por isso.
+- A conferência do dia é apagada sozinha à meia-noite (horário de Brasília); não há botão para apagar antes. Os represados **não** são apagados por isso.
 - Cada ação (conferiu, excluiu, trocou conta, concluiu…) fica num log com quem e quando, só com números de
   contrato e extrato (tabela `conferencia_log` no Supabase, 30 dias).
 
@@ -90,7 +89,7 @@ dados lidos da conferência do dia (e dos represados) ficam guardados no Supabas
 4. **Conferência.** As regras de [docs/REGRAS-CONFERENCIA.md](docs/REGRAS-CONFERENCIA.md) são aplicadas em
    centavos inteiros (`src/nido/conferir.ts`). Não há IA em nenhuma etapa.
 5. **Resultado e relatório.** Em **Repasses juntados**, os dados lidos e as decisões ficam no Supabase até
-   “Concluir conferência do dia” ou a meia-noite. Em **Repasses únicos**, ficam só na memória da página (sair,
+   a meia-noite. Em **Repasses únicos**, ficam só na memória da página (sair,
    recarregar ou fechar apaga). Não há histórico de dias anteriores.
 
 O servidor (Worker) cuida do login, da conferência do dia, dos represados e dos alertas, e entrega o site. Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -109,7 +108,7 @@ O servidor (Worker) cuida do login, da conferência do dia, dos represados e dos
    - **Recibo sem extrato** e **Extrato sem recibo:** normalmente é arquivo que não foi enviado.
 6. Abra **Ver relatório de repasses**. Escolha a conta dos extratos sem banco, digite os lançamentos
    manuais, remova o que não entra no lote e escolha “Só Bradesco” ou “Só Itaú” para imprimir um relatório por conta.
-7. “Imprimir / salvar em PDF” guarda a cópia. No fim do dia, clique em **Concluir conferência do dia**.
+7. “Imprimir / salvar em PDF” guarda a cópia. À meia-noite a conferência do dia é apagada sozinha.
 
 ## Gerenciar acessos
 

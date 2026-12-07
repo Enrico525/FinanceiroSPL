@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Conta, ContaNova } from "../../shared/contrato";
 import { apagarConta, criarContas, mudarConta } from "../api";
-import { hoje, JANELA_DIAS, relatorioCsv, situacaoDoMes, somar, somarDia, mudarMes, ocorrenciasDoMes, pendencias, proximoMes, diasNoMes, type Ocorrencia } from "../calendario";
+import { hoje, JANELA_DIAS, relatorioCsv, situacaoDoMes, tipoDaConta, somar, somarDia, mudarMes, ocorrenciasDoMes, pendencias, proximoMes, diasNoMes, type Ocorrencia } from "../calendario";
 import { reais } from "../nido/conferir";
 import { dataNoMes, lerPlanilha, lerValor } from "../planilha";
 import { Janela } from "./Janela";
@@ -100,7 +100,9 @@ export function AvisoContas({ contas, aoMudar, aoAbrir }: { contas: Conta[] | nu
   );
 }
 
-type Edicao = { conta: Conta | null; nome: string; descricao: string; valor: string; vencimento: string; mensal: boolean };
+type Tipo = "avulsa" | "mensal" | "parcelada";
+type Edicao = { conta: Conta | null; nome: string; descricao: string; valor: string; vencimento: string; tipo: Tipo; parcelas: string };
+const tipoDe = (c: Conta): Tipo => (!c.mensal ? "avulsa" : c.parcelas ? "parcelada" : "mensal");
 
 export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMudar: () => Promise<void> }) {
   const dia = hoje();
@@ -159,7 +161,9 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
     if (!edicao) return;
     const valor = lerValor(edicao.valor);
     if (!edicao.nome.trim() || valor === null || !edicao.vencimento) return setErro("Preencha nome, valor (ex.: 1.234,56) e vencimento.");
-    const dados = { nome: edicao.nome.trim(), descricao: edicao.descricao.trim(), cor: edicao.conta?.cor ?? "", valor, vencimento: edicao.vencimento, mensal: edicao.mensal };
+    const parcelas = edicao.tipo === "parcelada" ? Number(edicao.parcelas) : 0;
+    if (edicao.tipo === "parcelada" && !(Number.isInteger(parcelas) && parcelas >= 2 && parcelas <= 360)) return setErro("Informe quantas parcelas (de 2 a 360).");
+    const dados = { nome: edicao.nome.trim(), descricao: edicao.descricao.trim(), cor: edicao.conta?.cor ?? "", valor, vencimento: edicao.vencimento, mensal: edicao.tipo !== "avulsa", parcelas };
     if (await gravar(() => (edicao.conta ? mudarConta({ ...edicao.conta, ...dados }) : criarContas([dados])))) {
       setEdicao(null);
       if (!edicao.conta) setMes(dados.vencimento.slice(0, 7));
@@ -209,7 +213,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
       <p className="subtitulo">Contas a pagar por data. Clique numa conta para marcar como paga, mudar o valor do mês, a cor ou editar; arraste para outro dia para mudar a data.</p>
 
       <div className="acoes calendario__barra">
-        <button type="button" className="botao" onClick={() => setEdicao({ conta: null, nome: "", descricao: "", valor: "", vencimento: dia, mensal: false })}>
+        <button type="button" className="botao" onClick={() => setEdicao({ conta: null, nome: "", descricao: "", valor: "", vencimento: dia, tipo: "avulsa", parcelas: "" })}>
           Nova conta
         </button>
         <label className="botao botao--secundario">
@@ -313,7 +317,10 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
                     }}
                     onClick={() => abrir(o)}
                   >
-                    <span>{o.conta.nome}</span>
+                    <span>
+                      {o.conta.nome}
+                      {o.parcela && ` (${o.parcela}/${o.conta.parcelas})`}
+                    </span>
                     <strong>{valorNaTela(o)}</strong>
                   </button>
                 ))}
@@ -342,7 +349,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
                 <td>{dataBr(o.data)}</td>
                 <td>
                   {o.conta.nome}
-                  {o.conta.mensal && " (mensal)"}
+                  {o.conta.mensal && ` (${tipoDaConta(o).toLowerCase()})`}
                   {o.conta.descricao && <small>{o.conta.descricao}</small>}
                 </td>
                 <td>{o.valor === null ? "—" : reais(o.valor)}</td>
@@ -370,7 +377,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
       {ocorrencia && (
         <Janela titulo={ocorrencia.conta.nome} aoFechar={() => setAberta(null)}>
           <p className="janela__texto">
-            Vence em {dataBr(ocorrencia.data)} · {ocorrencia.conta.mensal ? "mensal" : "avulsa"} · <strong>{ocorrencia.paga ? "paga" : situacao(ocorrencia, dia) === "vencida" ? "vencida" : "a pagar"}</strong>
+            Vence em {dataBr(ocorrencia.data)} · {tipoDaConta(ocorrencia).toLowerCase()} · <strong>{ocorrencia.paga ? "paga" : situacao(ocorrencia, dia) === "vencida" ? "vencida" : "a pagar"}</strong>
           </p>
           {ocorrencia.conta.descricao && <p className="calendario__descricao">{ocorrencia.conta.descricao}</p>}
           <div className="janela__form">
@@ -418,7 +425,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
                 onClick={() => {
                   const c = ocorrencia.conta;
                   setAberta(null);
-                  setEdicao({ conta: c, nome: c.nome, descricao: c.descricao, valor: valorEmTexto(c.valor), vencimento: c.vencimento, mensal: c.mensal });
+                  setEdicao({ conta: c, nome: c.nome, descricao: c.descricao, valor: valorEmTexto(c.valor), vencimento: c.vencimento, tipo: tipoDe(c), parcelas: c.parcelas ? String(c.parcelas) : "" });
                 }}
               >
                 Editar conta
@@ -488,16 +495,27 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
               <textarea value={edicao.descricao} maxLength={500} placeholder="O que é esta conta, de quem é, como pagar…" onChange={(e) => setEdicao({ ...edicao, descricao: e.target.value })} />
             </label>
             <label className="campo campo--curto">
-              {edicao.mensal ? "Valor do primeiro mês (nos seguintes, informado mês a mês)" : "Valor"}
+              {edicao.tipo === "mensal" ? "Valor do primeiro mês (nos seguintes, informado mês a mês)" : edicao.tipo === "parcelada" ? "Valor de cada parcela" : "Valor"}
               <input inputMode="decimal" placeholder="0,00" value={edicao.valor} required onChange={(e) => setEdicao({ ...edicao, valor: e.target.value })} />
             </label>
             <label className="campo campo--curto">
-              {edicao.mensal ? "Primeiro vencimento" : "Vencimento"}
+              {edicao.tipo === "avulsa" ? "Vencimento" : "Primeiro vencimento"}
               <input type="date" value={edicao.vencimento} required onChange={(e) => setEdicao({ ...edicao, vencimento: e.target.value })} />
             </label>
-            <label className="calendario__marcar">
-              <input type="checkbox" checked={edicao.mensal} onChange={(e) => setEdicao({ ...edicao, mensal: e.target.checked })} /> Mensal (repete todo mês no mesmo dia)
+            <label className="campo campo--curto">
+              Repete
+              <select value={edicao.tipo} onChange={(e) => setEdicao({ ...edicao, tipo: e.target.value as Tipo })}>
+                <option value="avulsa">Não (avulsa)</option>
+                <option value="mensal">Todo mês, sem fim</option>
+                <option value="parcelada">Parcelada</option>
+              </select>
             </label>
+            {edicao.tipo === "parcelada" && (
+              <label className="campo campo--curto">
+                Quantas parcelas (repete todo mês no mesmo dia)
+                <input type="number" min={2} max={360} required value={edicao.parcelas} onChange={(e) => setEdicao({ ...edicao, parcelas: e.target.value })} />
+              </label>
+            )}
             {erro && (
               <p className="erro" role="alert">
                 {erro}

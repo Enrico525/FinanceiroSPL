@@ -1,14 +1,20 @@
 // Calendário de contas: em que dia cada conta cai em cada mês. Datas "AAAA-MM-DD", meses "AAAA-MM".
 import type { Conta } from "../shared/contrato";
 
-/** `valor` null: mês seguinte de conta mensal ainda sem o valor (a pessoa informa a cada mês). */
-export type Ocorrencia = { conta: Conta; mes: string; data: string; valor: number | null; paga: boolean };
+/** `valor` null: mês seguinte de conta mensal ainda sem o valor (a pessoa informa a cada mês). `parcela`: nº da parcela. */
+export type Ocorrencia = { conta: Conta; mes: string; data: string; valor: number | null; paga: boolean; parcela?: number };
 
 const doisDigitos = (n: number) => String(n).padStart(2, "0");
 export const proximoMes = (mes: string, passo = 1) => {
   const [a, m] = mes.split("-").map(Number);
   const d = new Date(Date.UTC(a, m - 1 + passo, 1));
   return `${d.getUTCFullYear()}-${doisDigitos(d.getUTCMonth() + 1)}`;
+};
+/** Meses de `de` até `ate` (0 = mesmo mês). */
+const mesesEntre = (de: string, ate: string) => {
+  const [a1, m1] = de.split("-").map(Number);
+  const [a2, m2] = ate.split("-").map(Number);
+  return (a2 - a1) * 12 + m2 - m1;
 };
 export const diasNoMes = (mes: string) => {
   const [a, m] = mes.split("-").map(Number);
@@ -23,15 +29,18 @@ export const somarDia = (data: string, dias = 1) => new Date(Date.parse(`${data}
 /**
  * Contas do mês. A mensal cai no mesmo dia todo mês desde o vencimento (dia 31 vira o último dia em mês curto); o valor
  * da conta vale só para o primeiro mês e, nos seguintes, começa vazio até a pessoa informar (pedido do usuário).
+ * Parcelada (mensal com `parcelas`): só essa quantidade de meses, todas com o mesmo valor (dá para mudar no mês).
  */
 export function ocorrenciasDoMes(contas: Conta[], mes: string): Ocorrencia[] {
   return contas
     .flatMap((conta) => {
       const inicio = conta.vencimento.slice(0, 7);
       if (conta.mensal ? mes < inicio : mes !== inicio) return [];
+      const parcela = conta.mensal && conta.parcelas ? mesesEntre(inicio, mes) + 1 : undefined;
+      if (parcela && parcela > conta.parcelas) return [];
       const doMes = conta.meses[mes] ?? {};
       const dia = Math.min(doMes.dia ?? Number(conta.vencimento.slice(8)), diasNoMes(mes));
-      return [{ conta, mes, data: `${mes}-${doisDigitos(dia)}`, valor: doMes.valor ?? (mes === inicio ? conta.valor : null), paga: !!doMes.paga }];
+      return [{ conta, mes, data: `${mes}-${doisDigitos(dia)}`, valor: doMes.valor ?? (mes === inicio || parcela ? conta.valor : null), paga: !!doMes.paga, parcela }];
     })
     .sort((a, b) => a.data.localeCompare(b.data) || a.conta.nome.localeCompare(b.conta.nome));
 }
@@ -67,6 +76,9 @@ export function mudarMes(conta: Conta, mes: string, mudanca: { valor?: number; d
   return { ...conta, meses };
 }
 
+/** "Avulsa", "Mensal" ou "Parcela 2 de 10". */
+export const tipoDaConta = (o: Ocorrencia) => (o.parcela ? `Parcela ${o.parcela} de ${o.conta.parcelas}` : o.conta.mensal ? "Mensal" : "Avulsa");
+
 /** Situação da conta no relatório. */
 export const situacaoDoMes = (o: Ocorrencia, dia: string) => (o.paga ? "Paga" : o.valor === null ? "Sem valor" : o.data < dia ? "Vencida" : "A pagar");
 
@@ -78,7 +90,7 @@ export function relatorioCsv(doMes: Ocorrencia[], dia: string): string {
   const pago = somar(doMes.filter((o) => o.paga));
   const linhas = [
     ["Vencimento", "Conta", "Descrição", "Valor", "Situação", "Tipo"],
-    ...doMes.map((o) => [o.data.split("-").reverse().join("/"), o.conta.nome, o.conta.descricao, valor(o.valor), situacaoDoMes(o, dia), o.conta.mensal ? "Mensal" : "Avulsa"]),
+    ...doMes.map((o) => [o.data.split("-").reverse().join("/"), o.conta.nome, o.conta.descricao, valor(o.valor), situacaoDoMes(o, dia), tipoDaConta(o)]),
     [],
     ["", "Total do mês", "", valor(somar(doMes)), "", ""],
     ["", "Pago", "", valor(pago), "", ""],
