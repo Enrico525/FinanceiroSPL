@@ -1,4 +1,4 @@
-import { Conta, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoLimpar, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { Conta, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
 import { apagarGrupo, criarGrupo, ErroNomeRepetido, listarGrupos, mudarGrupo, paginasDosGrupos } from "./grupos";
 import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, definirMaster, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
 import { buscarRespostas, encerrarChamado, enviarAlerta, ErroAlerta, ErroSelo } from "./alerta";
@@ -8,9 +8,9 @@ import { apagarConferencia, ErroConflito, lerConferencia, registrarConflito, sal
 import { apagarConta, criarContas, listarContas, mudarConta } from "./contas";
 import { confirmarCodigo, entrar } from "./login";
 import { analisarComOpenAI, ErroAnalise } from "./openai";
-import { apagarRepresados, apagarTodosRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
+import { apagarRepresados, apagarTodosRepresados, pedirApagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
 import { erro, json, requisicaoDoApp } from "./resposta";
-import { apagarSessao } from "./sessao";
+import { apagarSessao, lerPedidoApagar } from "./sessao";
 
 // Margem sobre LIMITES.caracteresTotais para acentos (UTF-8) e escapes do JSON.
 const MAX_BYTES_CORPO = 4 * 1024 * 1024;
@@ -109,6 +109,14 @@ export default {
           if (pedido.data.represados) await apagarTodosRepresados(env, usuario);
           return json({ ok: true });
         }
+        if (url.pathname === "/api/admin/apagar-pedido") {
+          // Link do Telegram ("Pedir para apagar"): só o principal e os masters, e só os ids assinados no link.
+          const pedido = PedidoApagarPeloLink.safeParse(lido.corpo);
+          const assinado = pedido.success ? await lerPedidoApagar(pedido.data.token, env) : null;
+          if (!assinado || !chefe) return erro("requisicao_invalida");
+          await apagarRepresados(env, { ids: assinado.ids }, usuario);
+          return json({ ok: true });
+        }
         if (url.pathname === "/api/admin/usuarias") {
           const pedido = PedidoNovaUsuaria.safeParse(lido.corpo);
           if (!pedido.success) return erro("requisicao_invalida");
@@ -191,13 +199,24 @@ export default {
       // Represados: a lista e o guardar servem à conferência (Repasses únicos/juntados) e à página Represados;
       // concluir e apagar, só à página Represados. A conferência do dia é de "Repasses juntados".
       if (url.pathname.startsWith("/api/represados")) {
-        const apagar = url.pathname === "/api/represados/apagar";
+        const apagar = url.pathname === "/api/represados/apagar" || url.pathname === "/api/represados/pedir-apagar";
         if (!(await (apagar ? libera("represados") : libera("um", "geral", "represados")))) return erro("sem_permissao");
       }
       if (url.pathname.startsWith("/api/conferencia") && !(await libera("geral"))) return erro("sem_permissao");
 
       if (url.pathname === "/api/represados" && request.method === "GET") {
         return json(await listarRepresados(env));
+      }
+
+      if (url.pathname === "/api/represados/pedir-apagar" && request.method === "POST") {
+        if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
+        if (!(await env.LIMITADOR.limit({ key: `alerta:${usuario}` })).success) return erro("limite_requisicoes");
+        const lido = await lerCorpo(request);
+        if ("codigo" in lido) return erro(lido.codigo);
+        const pedido = PedidoPedirApagar.safeParse(lido.corpo);
+        if (!pedido.success) return erro("requisicao_invalida");
+        await pedirApagarRepresados(env, pedido.data, usuario, url.origin);
+        return json({ ok: true });
       }
 
       if ((url.pathname === "/api/represados" || url.pathname === "/api/represados/apagar") && request.method === "POST") {

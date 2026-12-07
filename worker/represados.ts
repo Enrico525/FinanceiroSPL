@@ -1,6 +1,8 @@
 // Repasses represados no Supabase (tabela em supabase/represados.sql), via REST (PostgREST), sem biblioteca.
 import type { PedidoApagar, PedidoGuardar, Represado } from "../shared/contrato";
+import { ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
+import { criarPedidoApagar } from "./sessao";
 
 export class ErroBanco extends Error {}
 
@@ -50,4 +52,37 @@ export async function apagarRepresados(env: Ambiente, { ids }: PedidoApagar, usu
 export async function apagarTodosRepresados(env: Ambiente, usuario: string): Promise<void> {
   // PostgREST não aceita DELETE sem filtro; todo id é positivo.
   await supabase(env, "represados?id=gt.0", { method: "DELETE", headers: { Prefer: "return=minimal", "X-Usuario": usuario } });
+}
+
+/**
+ * Depois de conferir uma caixa, a pessoa pede ao responsável para apagar: vai ao Telegram uma mensagem com os
+ * contratos (sem nome nem valor) e um botão com o link assinado; no app, o principal ou um master confirma no pop-up.
+ */
+export async function pedirApagarRepresados(env: Ambiente, { ids }: PedidoApagar, usuario: string, origem: string): Promise<void> {
+  if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) throw new ErroAlerta();
+  const linhas = (await (await supabase(env, `represados?id=in.(${ids.join(",")})&select=id,contrato:dados->>contrato`)).json()) as { id: number; contrato: string }[];
+  if (!linhas.length) throw new ErroBanco();
+  const contratos = [...new Set(linhas.map((l) => String(l.contrato).replace(/\D/g, "")))].filter(Boolean).sort((a, b) => Number(a) - Number(b));
+  const token = await criarPedidoApagar({ ids: linhas.map((l) => l.id), contratos, por: usuario }, env);
+  const texto = [
+    "Pedido para apagar represados (conferência feita)",
+    `Pedido por: ${usuario}`,
+    `Contratos: ${contratos.join(", ") || "-"}`,
+    `Documentos: ${linhas.length}`,
+    "Abra o link (vale 7 dias) e confirme no app.",
+  ].join("\n");
+  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: env.TELEGRAM_CHAT_ID,
+      text: texto,
+      link_preview_options: { is_disabled: true },
+      // Fragmento (#): o token não vai em log de servidor; a tela lê e abre o pop-up.
+      reply_markup: { inline_keyboard: [[{ text: "Abrir no app para apagar", url: `${origem}/#apagar=${token}` }]] },
+    }),
+  }).catch(() => {
+    throw new ErroAlerta();
+  });
+  if (!r.ok) throw new ErroAlerta();
 }

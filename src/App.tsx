@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { caixasDosRepresados } from "./represados";
-import { apagarRepresados, buscarUsuario, listarContas, SESSAO_ENCERRADA, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
+import { ApagarPeloLink } from "./components/ApagarPeloLink";
+import { apagarRepresados, pedirApagarRepresados, buscarUsuario, listarContas, SESSAO_ENCERRADA, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
 import { PAGINAS } from "./paginas";
 import type { Pagina as PaginaLiberavel, AcaoConferencia, Conferencia, DecisoesConferencia, ItemLog } from "../shared/contrato";
 import { alertar, esquecerAlertas } from "./alerta";
@@ -52,6 +53,8 @@ export function App() {
   const recarregarContas = () => listarContas().then(setContas);
   const [erroSessao, setErroSessao] = useState<string | null>(null);
   const [naoLogado, setNaoLogado] = useState(false);
+  // Link do Telegram "Pedir para apagar" (#apagar=token): guardado antes do login, abre o pop-up depois.
+  const [linkApagar, setLinkApagar] = useState(() => (location.hash.startsWith("#apagar=") ? location.hash.slice("#apagar=".length) : ""));
   const [arquivos, setArquivos] = useState<Arquivos>(VAZIO);
   // Dados lidos da conferência em tela (só em memória): permitem remover ou adicionar extratos e analisar de novo.
   const [base, setBase] = useState<{ recibos: Recibo[]; repasses: Repasse[]; anteriores: Repasse[] } | null>(null);
@@ -438,6 +441,23 @@ export function App() {
     }
   };
 
+  // Em vez de apagar, pede ao responsável: chega no Telegram com o link para ele confirmar no app.
+  const [pedindo, setPedindo] = useState(false);
+  const pedirApagar = async () => {
+    if (!confirm(`Pedir ao responsável para apagar os ${usados.length} documentos de ${grupoEmTela?.nome}? Ele recebe no Telegram e confirma.`)) return;
+    setPedindo(true);
+    try {
+      await pedirApagarRepresados(usados);
+      limparTudo();
+      setAberto(null);
+      setAvisoRepresados("Pedido enviado: o responsável recebeu no Telegram e vai apagar.");
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setPedindo(false);
+    }
+  };
+
   const pedirLimpeza = () => {
     if (casos && !confirm("Começar uma nova conferência? O resultado atual não poderá ser recuperado.")) return;
     limparTudo();
@@ -551,6 +571,17 @@ export function App() {
         </div>
       </header>
       {trocarSenha && <TrocarSenha aoTrocar={() => setTrocarSenha(false)} aoSair={encerrar} />}
+      {linkApagar && liberadas && (
+        <ApagarPeloLink
+          token={linkApagar}
+          pode={principal || master}
+          aoFechar={() => {
+            setLinkApagar("");
+            history.replaceState(null, "", location.pathname + location.search);
+            if (pagina === "represados") recarregarRepresados();
+          }}
+        />
+      )}
       <AvisoAtualizacao />
       <AvisosDeErro />
       {veCalendario && <AvisoContas contas={contas} aoMudar={recarregarContas} aoAbrir={pagina === "calendario" ? undefined : () => trocarPagina("calendario")} />}
@@ -778,6 +809,9 @@ export function App() {
                       <>
                         <button type="button" className="botao" onClick={concluirRepresados}>
                           Concluir e apagar do banco
+                        </button>
+                        <button type="button" className="botao botao--secundario" disabled={pedindo} onClick={pedirApagar}>
+                          {pedindo ? "Enviando pedido…" : "Pedir para apagar (Telegram)"}
                         </button>
                         <button type="button" className="botao botao--secundario" onClick={limparTudo}>
                           Voltar sem concluir
