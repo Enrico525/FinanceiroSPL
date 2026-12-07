@@ -514,3 +514,6 @@ strong.represado__valor { font-size: 1.05rem; }
   .calendario__dia { min-height: 0; }
   .calendario__semana-curta { display: inline; }
 }
+.calendario__conta--semvalor { background: var(--manual-fundo); border-color: var(--manual-borda); border-left-color: var(--manual); }
+.calendario__conta--semvalor strong { color: var(--manual); }
+.calendario__falta { color: var(--manual); font-weight: 600; }

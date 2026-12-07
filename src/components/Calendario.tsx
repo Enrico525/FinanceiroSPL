@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Conta, ContaNova } from "../../shared/contrato";
 import { apagarConta, criarContas, mudarConta } from "../api";
-import { hoje, mudarMes, ocorrenciasDoMes, pendencias, proximoMes, diasNoMes, type Ocorrencia } from "../calendario";
+import { hoje, somar, mudarMes, ocorrenciasDoMes, pendencias, proximoMes, diasNoMes, type Ocorrencia } from "../calendario";
 import { reais } from "../nido/conferir";
 import { lerPlanilha, lerValor } from "../planilha";
 import { Janela } from "./Janela";
@@ -11,19 +11,26 @@ const nomeDoMes = (mes: string) => ((s) => s[0].toUpperCase() + s.slice(1))(new 
 const dataBr = (d: string) => d.split("-").reverse().join("/");
 const valorEmTexto = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 const chave = (c: ContaNova) => `${c.nome.toLowerCase().replace(/\s+/g, " ")}|${c.valor}|${c.vencimento}`;
-const situacao = (o: Ocorrencia, dia: string) => (o.paga ? "paga" : o.data < dia ? "vencida" : "aberta");
+const situacao = (o: Ocorrencia, dia: string) => (o.paga ? "paga" : o.data < dia ? "vencida" : o.valor === null ? "semvalor" : "aberta");
+const valorNaTela = (o: Ocorrencia) => (o.valor === null ? "Informar valor" : reais(o.valor));
 
 /** Aviso em qualquer página: contas não pagas vencidas, de hoje e de amanhã. */
 export function AvisoContas({ contas, aoAbrir }: { contas: Conta[] | null; aoAbrir?: () => void }) {
-  const { vencidas, proximas } = useMemo(() => pendencias(contas ?? [], hoje()), [contas]);
-  if (!vencidas.length && !proximas.length) return null;
-  const soma = (l: Ocorrencia[]) => reais(l.reduce((s, o) => s + o.valor, 0));
+  const { vencidas, proximas, semValor } = useMemo(() => pendencias(contas ?? [], hoje()), [contas]);
+  if (!vencidas.length && !proximas.length && !semValor.length) return null;
+  const soma = (l: Ocorrencia[]) => {
+    const falta = l.filter((o) => o.valor === null).length;
+    const total = somar(l);
+    return !falta ? reais(total) : total ? `${reais(total)} + ${falta} sem valor` : "sem valor";
+  };
   return (
     <p className={`alerta aviso-topo${vencidas.length ? " aviso-contas--vencida" : ""}`} role="status">
       <strong>Contas a pagar: </strong>
       {vencidas.length > 0 && `${vencidas.length} vencida${vencidas.length > 1 ? "s" : ""} sem pagar (${soma(vencidas)})`}
       {vencidas.length > 0 && proximas.length > 0 && " · "}
       {proximas.length > 0 && `${proximas.length} vence${proximas.length > 1 ? "m" : ""} hoje ou amanhã (${soma(proximas)})`}
+      {(vencidas.length > 0 || proximas.length > 0) && semValor.length > 0 && " · "}
+      {semValor.length > 0 && `${semValor.length} mensa${semValor.length > 1 ? "is" : "l"} sem o valor deste mês`}
       {aoAbrir && (
         <>
           {" "}
@@ -49,9 +56,16 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
   const [ocupado, setOcupado] = useState(false);
 
   const doMes = useMemo(() => ocorrenciasDoMes(contas ?? [], mes), [contas, mes]);
-  const total = doMes.reduce((s, o) => s + o.valor, 0);
-  const pago = doMes.filter((o) => o.paga).reduce((s, o) => s + o.valor, 0);
+  const total = somar(doMes);
+  const pago = somar(doMes.filter((o) => o.paga));
+  const faltaValor = doMes.filter((o) => o.valor === null).length;
   const ocorrencia = aberta && contas ? ocorrenciasDoMes(contas, aberta.mes).find((o) => o.conta.id === aberta.id) : undefined;
+  // Mês sem valor: o cursor já vai para o campo (depois do pop-up abrir, que leva o foco para o "Fechar").
+  const campoValor = useRef<HTMLInputElement>(null);
+  const semValor = ocorrencia?.valor === null;
+  useEffect(() => {
+    if (semValor) campoValor.current?.focus();
+  }, [aberta, semValor]);
 
   // Toda gravação: mostra o erro e relê do banco (a outra pessoa pode ter mudado algo).
   const gravar = async (acao: () => Promise<unknown>) => {
@@ -71,7 +85,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
 
   const abrir = (o: Ocorrencia) => {
     setAberta({ id: o.conta.id, mes: o.mes });
-    setValorMes(valorEmTexto(o.valor));
+    setValorMes(o.valor === null ? "" : valorEmTexto(o.valor));
     setErro("");
   };
 
@@ -142,6 +156,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
       </div>
       <p className="calendario__resumo">
         Total do mês <strong>{reais(total)}</strong> · Pago <strong>{reais(pago)}</strong> · A pagar <strong>{reais(total - pago)}</strong>
+        {faltaValor > 0 && <span className="calendario__falta"> · {faltaValor} sem valor</span>}
       </p>
 
       {contas === null ? (
@@ -167,10 +182,10 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
                 {doDia.map((o) => (
                   <button key={o.conta.id} type="button" className={`calendario__conta calendario__conta--${situacao(o, dia)}`} onClick={() => abrir(o)}>
                     <span>{o.conta.nome}</span>
-                    <strong>{reais(o.valor)}</strong>
+                    <strong>{valorNaTela(o)}</strong>
                   </button>
                 ))}
-                {doDia.length > 1 && <span className="calendario__total">{reais(doDia.reduce((s, o) => s + o.valor, 0))}</span>}
+                {doDia.length > 1 && <span className="calendario__total">{reais(somar(doDia))}</span>}
               </div>
             );
           })}
@@ -183,12 +198,13 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
             Vence em {dataBr(ocorrencia.data)} · {ocorrencia.conta.mensal ? "mensal" : "avulsa"} · <strong>{ocorrencia.paga ? "paga" : situacao(ocorrencia, dia) === "vencida" ? "vencida" : "a pagar"}</strong>
           </p>
           <div className="janela__form">
-            <button type="button" className="botao" disabled={ocupado} onClick={() => gravar(() => mudarConta(mudarMes(ocorrencia.conta, ocorrencia.mes, { paga: !ocorrencia.paga })))}>
+            {ocorrencia.valor === null && !ocorrencia.paga && <p className="janela__nota">Mês novo: informe o valor de {nomeDoMes(ocorrencia.mes)} para esta conta.</p>}
+            <button type="button" className="botao" disabled={ocupado || (ocorrencia.valor === null && !ocorrencia.paga)} onClick={() => gravar(() => mudarConta(mudarMes(ocorrencia.conta, ocorrencia.mes, { paga: !ocorrencia.paga })))}>
               {ocorrencia.paga ? "Desmarcar paga" : "Marcar como paga"}
             </button>
             <label className="campo campo--curto">
               {ocorrencia.conta.mensal ? `Valor de ${nomeDoMes(ocorrencia.mes)}` : "Valor"}
-              <input inputMode="decimal" value={valorMes} onChange={(e) => setValorMes(e.target.value)} />
+              <input inputMode="decimal" placeholder="0,00" ref={campoValor} value={valorMes} onChange={(e) => setValorMes(e.target.value)} />
             </label>
             <div className="acoes">
               <button
@@ -250,7 +266,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
               <input value={edicao.nome} maxLength={120} required onChange={(e) => setEdicao({ ...edicao, nome: e.target.value })} />
             </label>
             <label className="campo campo--curto">
-              {edicao.mensal ? "Valor padrão (cada mês pode mudar)" : "Valor"}
+              {edicao.mensal ? "Valor do primeiro mês (nos seguintes, informado mês a mês)" : "Valor"}
               <input inputMode="decimal" placeholder="0,00" value={edicao.valor} required onChange={(e) => setEdicao({ ...edicao, valor: e.target.value })} />
             </label>
             <label className="campo campo--curto">

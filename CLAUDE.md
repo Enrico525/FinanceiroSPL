@@ -280,10 +280,12 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   descompactado pelo navegador; lê a primeira aba, `sheet1.xml`). Colunas: nome, valor e (previsão do) vencimento;
   linha com valor ou data ilegível aparece como "ficou de fora"; conta igual (nome, valor e vencimento) não entra de
   novo. A planilha não diz se é mensal: a pessoa marca na prévia ou na conta. Mensal repete no mesmo dia todo mês desde
-  o vencimento (dia 31 vira o último dia em mês curto); o valor de cada mês pode mudar (`meses`, só a diferença) e
-  cada mês é marcado como paga (`src/calendario.ts`). Totais do mês e do dia. **Aviso em qualquer página** (para quem
-  tem o calendário): não pagas vencidas (vermelho) e que vencem hoje ou amanhã; relê a cada 5 min com a aba à vista e
-  ao voltar para ela. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
+  o vencimento (dia 31 vira o último dia em mês curto); o valor da conta vale **só para o primeiro mês**: cada mês
+  seguinte começa sem valor ("Informar valor", âmbar) e a pessoa digita o valor novo (`meses`), sem poder marcar paga
+  antes (pedido do usuário, 07/12/2026). Cada mês é marcado como paga (`src/calendario.ts`). Totais do mês e do dia
+  (sem valor conta zero e aparece "n sem valor"). **Aviso em qualquer página** (para quem tem o calendário): não pagas
+  vencidas (vermelho), que vencem hoje ou amanhã e mensais sem o valor do mês atual; relê a cada 5 min com a aba à
+  vista e ao voltar para ela. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
 - Testes usam só dados fictícios. **Nunca** versionar PDFs ou textos reais (têm CPF, nomes, contas).
