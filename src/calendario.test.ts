@@ -32,13 +32,18 @@ describe("calendário", () => {
     expect(ocorrenciasDoMes([c], "2026-03")[0].data).toBe("2026-03-10");
   });
 
-  it("pendências: vencidas não pagas e as de hoje e amanhã", () => {
-    const c = mudarMes(conta({ vencimento: "2026-10-10" }), "2026-10", { paga: true });
-    const p = pendencias([c, conta({ id: "2", nome: "Água", mensal: false, vencimento: "2026-12-08" })], "2026-12-07");
-    expect(p.vencidas.map((o) => o.data)).toEqual(["2026-11-10"]);
-    expect(p.proximas.map((o) => o.conta.nome)).toEqual(["Água"]);
-    expect(p.vencidas[0].valor).toBeNull();
-    expect(p.semValor.map((o) => o.data)).toEqual(["2026-12-10"]);
+  it("pendências: de 2 dias antes a 2 depois uma a uma; paga não volta; antes disso, atrasadas", () => {
+    const luz = mudarMes(conta({ vencimento: "2026-10-10" }), "2026-10", { paga: true });
+    const avulsa = (id: string, vencimento: string) => conta({ id, nome: id, mensal: false, vencimento });
+    const contas = [luz, avulsa("antes", "2026-12-04"), avulsa("borda1", "2026-12-05"), avulsa("borda2", "2026-12-09"), avulsa("depois", "2026-12-10")];
+    let p = pendencias(contas, "2026-12-07");
+    expect(p.janela.map((o) => o.conta.nome)).toEqual(["borda1", "borda2"]);
+    expect(p.atrasadas.map((o) => o.conta.nome)).toEqual(["Luz", "antes"]); // luz de novembro, sem pagar
+    expect(p.semValor.map((o) => o.data)).toEqual(["2026-12-10"]); // luz de dezembro, depois da janela
+    p = pendencias([...contas.slice(0, 1), mudarMes(avulsa("borda1", "2026-12-05"), "2026-12", { paga: true })], "2026-12-07");
+    expect(p.janela).toEqual([]);
+    // Janela que cruza o mês: 31/12 olha até 02/01.
+    expect(pendencias([avulsa("janeiro", "2027-01-02")], "2026-12-31").janela).toHaveLength(1);
   });
 });
 

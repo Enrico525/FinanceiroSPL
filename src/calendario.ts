@@ -18,7 +18,7 @@ export const diasNoMes = (mes: string) => {
 export const hoje = () => new Date().toLocaleDateString("sv-SE");
 /** Soma dos valores (mês sem valor conta zero). */
 export const somar = (l: Ocorrencia[]) => l.reduce((s, o) => s + (o.valor ?? 0), 0);
-export const somarDia = (data: string) => new Date(Date.parse(`${data}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+export const somarDia = (data: string, dias = 1) => new Date(Date.parse(`${data}T00:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * Contas do mês. A mensal cai no mesmo dia todo mês desde o vencimento (dia 31 vira o último dia em mês curto); o valor
@@ -36,19 +36,24 @@ export function ocorrenciasDoMes(contas: Conta[], mes: string): Ocorrencia[] {
     .sort((a, b) => a.data.localeCompare(b.data) || a.conta.nome.localeCompare(b.conta.nome));
 }
 
-/** Não pagas: vencidas (antes de `dia`), as que vencem em `dia` ou no dia seguinte e as do mês ainda sem valor. */
-export function pendencias(contas: Conta[], dia: string): { vencidas: Ocorrencia[]; proximas: Ocorrencia[]; semValor: Ocorrencia[] } {
-  const amanha = somarDia(dia);
+/** Quantos dias antes e depois de hoje o aviso lista conta a conta (a data real varia 1 ou 2 dias). */
+export const JANELA_DIAS = 2;
+
+/**
+ * Não pagas para o aviso: `janela` de 2 dias antes a 2 dias depois de `dia` (uma a uma, para marcar paga),
+ * `atrasadas` antes disso e `semValor` as do mês atual, depois da janela, ainda sem o valor do mês.
+ */
+export function pendencias(contas: Conta[], dia: string): { atrasadas: Ocorrencia[]; janela: Ocorrencia[]; semValor: Ocorrencia[] } {
+  const inicio = somarDia(dia, -JANELA_DIAS);
+  const fim = somarDia(dia, JANELA_DIAS);
   const abertas: Ocorrencia[] = [];
-  if (contas.length) {
-    const ultimo = amanha.slice(0, 7);
-    for (let mes = contas.map((c) => c.vencimento.slice(0, 7)).sort()[0]; mes <= ultimo; mes = proximoMes(mes))
-      abertas.push(...ocorrenciasDoMes(contas, mes).filter((o) => !o.paga && o.data <= amanha));
-  }
+  if (contas.length)
+    for (let mes = contas.map((c) => c.vencimento.slice(0, 7)).sort()[0]; mes <= fim.slice(0, 7); mes = proximoMes(mes))
+      abertas.push(...ocorrenciasDoMes(contas, mes).filter((o) => !o.paga));
   return {
-    vencidas: abertas.filter((o) => o.data < dia),
-    proximas: abertas.filter((o) => o.data >= dia),
-    semValor: ocorrenciasDoMes(contas, dia.slice(0, 7)).filter((o) => !o.paga && o.valor === null),
+    atrasadas: abertas.filter((o) => o.data < inicio),
+    janela: abertas.filter((o) => o.data >= inicio && o.data <= fim),
+    semValor: abertas.filter((o) => o.data > fim && o.data.startsWith(dia.slice(0, 7)) && o.valor === null),
   };
 }
 
