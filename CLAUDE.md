@@ -11,7 +11,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   (Supabase Auth: e-mail e hash da senha); e o log dos represados (`represados_log`, sem nome nem valor, 30 dias);
   e a conferência do dia de "Repasses juntados" (`conferencia`, só dados lidos e decisões, até concluir ou a
   meia-noite) com o log dela (`conferencia_log`, só números, 30 dias); e os grupos de acesso (`grupos_acesso`: só nome
-  do grupo e páginas); e as contas do calendário (`contas`: nome, valor, vencimento, mensal e, por mês, valor e paga;
+  do grupo e páginas); e as contas do calendário (`contas`: nome, descrição, valor, vencimento, mensal e, por mês, valor e paga;
   até alguém apagar; pedido do usuário em 07/12/2026).
 - **O PDF original nunca sai do navegador.** Só o texto extraído (por página) vai ao Worker.
 - **Chave da OpenAI só como Secret** (`OPENAI_API_KEY`). Nunca no frontend, repositório ou logs.
@@ -277,7 +277,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Calendário de contas (07/12/2026, pedido do usuário): página "Calendário de contas" com as contas a pagar da Special
   numa grade do mês (lista no celular), guardadas no Supabase (`supabase/contas.sql`, `worker/contas.ts`). Conta
   digitada ("Nova conta") ou importada de planilha **.xlsx ou .csv** (`src/planilha.ts`, sem biblioteca: o .xlsx é
-  descompactado pelo navegador; lê a primeira aba, `sheet1.xml`). Colunas: nome, valor e (previsão do) vencimento;
+  descompactado pelo navegador; lê a primeira aba, `sheet1.xml`). Colunas: nome, valor e (previsão do) vencimento, e descrição se houver; Descrição opcional (até 500 letras) mostrada
+  só no pop-up da conta, não na grade (pedido do usuário);
   linha com valor ou data ilegível aparece como "ficou de fora"; conta igual (nome, valor e vencimento) não entra de
   novo. A planilha não diz se é mensal: a pessoa marca na prévia ou na conta. Mensal repete no mesmo dia todo mês desde
   o vencimento (dia 31 vira o último dia em mês curto); o valor da conta vale **só para o primeiro mês**: cada mês

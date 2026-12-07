@@ -43,7 +43,7 @@ export function AvisoContas({ contas, aoAbrir }: { contas: Conta[] | null; aoAbr
   );
 }
 
-type Edicao = { conta: Conta | null; nome: string; valor: string; vencimento: string; mensal: boolean };
+type Edicao = { conta: Conta | null; nome: string; descricao: string; valor: string; vencimento: string; mensal: boolean };
 
 export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMudar: () => Promise<void> }) {
   const dia = hoje();
@@ -93,7 +93,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
     if (!edicao) return;
     const valor = lerValor(edicao.valor);
     if (!edicao.nome.trim() || valor === null || !edicao.vencimento) return setErro("Preencha nome, valor (ex.: 1.234,56) e vencimento.");
-    const dados = { nome: edicao.nome.trim(), valor, vencimento: edicao.vencimento, mensal: edicao.mensal };
+    const dados = { nome: edicao.nome.trim(), descricao: edicao.descricao.trim(), valor, vencimento: edicao.vencimento, mensal: edicao.mensal };
     if (await gravar(() => (edicao.conta ? mudarConta({ ...edicao.conta, ...dados }) : criarContas([dados])))) {
       setEdicao(null);
       if (!edicao.conta) setMes(dados.vencimento.slice(0, 7));
@@ -118,7 +118,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
       <p className="subtitulo">Contas a pagar por data. Clique numa conta para marcar como paga, mudar o valor do mês ou editar.</p>
 
       <div className="acoes calendario__barra">
-        <button type="button" className="botao" onClick={() => setEdicao({ conta: null, nome: "", valor: "", vencimento: dia, mensal: false })}>
+        <button type="button" className="botao" onClick={() => setEdicao({ conta: null, nome: "", descricao: "", valor: "", vencimento: dia, mensal: false })}>
           Nova conta
         </button>
         <label className="botao botao--secundario">
@@ -197,6 +197,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
           <p className="janela__texto">
             Vence em {dataBr(ocorrencia.data)} · {ocorrencia.conta.mensal ? "mensal" : "avulsa"} · <strong>{ocorrencia.paga ? "paga" : situacao(ocorrencia, dia) === "vencida" ? "vencida" : "a pagar"}</strong>
           </p>
+          {ocorrencia.conta.descricao && <p className="calendario__descricao">{ocorrencia.conta.descricao}</p>}
           <div className="janela__form">
             {ocorrencia.valor === null && !ocorrencia.paga && <p className="janela__nota">Mês novo: informe o valor de {nomeDoMes(ocorrencia.mes)} para esta conta.</p>}
             <button type="button" className="botao" disabled={ocupado || (ocorrencia.valor === null && !ocorrencia.paga)} onClick={() => gravar(() => mudarConta(mudarMes(ocorrencia.conta, ocorrencia.mes, { paga: !ocorrencia.paga })))}>
@@ -225,7 +226,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
                 onClick={() => {
                   const c = ocorrencia.conta;
                   setAberta(null);
-                  setEdicao({ conta: c, nome: c.nome, valor: valorEmTexto(c.valor), vencimento: c.vencimento, mensal: c.mensal });
+                  setEdicao({ conta: c, nome: c.nome, descricao: c.descricao, valor: valorEmTexto(c.valor), vencimento: c.vencimento, mensal: c.mensal });
                 }}
               >
                 Editar conta
@@ -264,6 +265,10 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
             <label className="campo">
               Nome
               <input value={edicao.nome} maxLength={120} required onChange={(e) => setEdicao({ ...edicao, nome: e.target.value })} />
+            </label>
+            <label className="campo">
+              Descrição (opcional)
+              <textarea value={edicao.descricao} maxLength={500} placeholder="O que é esta conta, de quem é, como pagar…" onChange={(e) => setEdicao({ ...edicao, descricao: e.target.value })} />
             </label>
             <label className="campo campo--curto">
               {edicao.mensal ? "Valor do primeiro mês (nos seguintes, informado mês a mês)" : "Valor"}

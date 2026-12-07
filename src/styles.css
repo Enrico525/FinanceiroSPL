@@ -517,3 +517,4 @@ strong.represado__valor { font-size: 1.05rem; }
 .calendario__conta--semvalor { background: var(--manual-fundo); border-color: var(--manual-borda); border-left-color: var(--manual); }
 .calendario__conta--semvalor strong { color: var(--manual); }
 .calendario__falta { color: var(--manual); font-weight: 600; }
+.calendario__descricao { margin: 0.5rem 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--suave-texto); }
