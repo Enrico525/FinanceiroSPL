@@ -66,3 +66,23 @@ export function mudarMes(conta: Conta, mes: string, mudanca: { valor?: number; d
   else delete meses[mes];
   return { ...conta, meses };
 }
+
+/** Situação da conta no relatório. */
+export const situacaoDoMes = (o: Ocorrencia, dia: string) => (o.paga ? "Paga" : o.valor === null ? "Sem valor" : o.data < dia ? "Vencida" : "A pagar");
+
+/** Relatório do mês em CSV para o Excel em português (";", vírgula decimal, BOM para os acentos). */
+export function relatorioCsv(doMes: Ocorrencia[], dia: string): string {
+  const valor = (c: number | null) => (c === null ? "" : (c / 100).toFixed(2).replace(".", ","));
+  // Texto que começa com = + - @ viraria fórmula no Excel.
+  const campo = (s: string) => `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+  const pago = somar(doMes.filter((o) => o.paga));
+  const linhas = [
+    ["Vencimento", "Conta", "Descrição", "Valor", "Situação", "Tipo"],
+    ...doMes.map((o) => [o.data.split("-").reverse().join("/"), o.conta.nome, o.conta.descricao, valor(o.valor), situacaoDoMes(o, dia), o.conta.mensal ? "Mensal" : "Avulsa"]),
+    [],
+    ["", "Total do mês", "", valor(somar(doMes)), "", ""],
+    ["", "Pago", "", valor(pago), "", ""],
+    ["", "A pagar", "", valor(somar(doMes) - pago), "", ""],
+  ];
+  return "\uFEFF" + linhas.map((l) => l.map(campo).join(";")).join("\r\n");
+}

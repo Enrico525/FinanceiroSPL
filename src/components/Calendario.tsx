@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Conta, ContaNova } from "../../shared/contrato";
 import { apagarConta, criarContas, mudarConta } from "../api";
-import { hoje, JANELA_DIAS, somar, somarDia, mudarMes, ocorrenciasDoMes, pendencias, proximoMes, diasNoMes, type Ocorrencia } from "../calendario";
+import { hoje, JANELA_DIAS, relatorioCsv, situacaoDoMes, somar, somarDia, mudarMes, ocorrenciasDoMes, pendencias, proximoMes, diasNoMes, type Ocorrencia } from "../calendario";
 import { reais } from "../nido/conferir";
 import { dataNoMes, lerPlanilha, lerValor } from "../planilha";
 import { Janela } from "./Janela";
@@ -175,9 +175,18 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
   const vazios = new Date(`${mes}-01T12:00:00Z`).getUTCDay();
   const dias = Array.from({ length: diasNoMes(mes) }, (_, i) => `${mes}-${String(i + 1).padStart(2, "0")}`);
 
+  // Relatório do mês na tela: planilha (CSV para o Excel) ou impressão (a seção .so-impressao abaixo).
+  const baixarPlanilha = () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([relatorioCsv(doMes, dia)], { type: "text/csv;charset=utf-8" }));
+    link.download = `contas-${mes}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+
   return (
     <>
-      <h1>Calendário de contas</h1>
+      <h1 className="nao-imprimir">Calendário de contas</h1>
       <p className="subtitulo">Contas a pagar por data. Clique numa conta para marcar como paga, mudar o valor do mês ou editar.</p>
 
       <div className="acoes calendario__barra">
@@ -203,7 +212,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
         </p>
       )}
 
-      <div className="calendario__mes">
+      <div className="calendario__mes nao-imprimir">
         <button type="button" className="botao botao--secundario" aria-label="Mês anterior" onClick={() => setMes(proximoMes(mes, -1))}>
           ‹
         </button>
@@ -217,15 +226,24 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
           </button>
         )}
       </div>
-      <p className="calendario__resumo">
+      <p className="calendario__resumo nao-imprimir">
         Total do mês <strong>{reais(total)}</strong> · Pago <strong>{reais(pago)}</strong> · A pagar <strong>{reais(total - pago)}</strong>
         {faltaValor > 0 && <span className="calendario__falta"> · {faltaValor} sem valor</span>}
       </p>
+      <div className="acoes calendario__relatorio-botoes nao-imprimir">
+        <span>Relatório de {nomeDoMes(mes)}:</span>
+        <button type="button" className="botao botao--secundario" disabled={!doMes.length} onClick={baixarPlanilha}>
+          Baixar planilha
+        </button>
+        <button type="button" className="botao botao--secundario" disabled={!doMes.length} onClick={() => window.print()}>
+          Imprimir relatório
+        </button>
+      </div>
 
       {contas === null ? (
-        <p className="status">Carregando contas…</p>
+        <p className="status nao-imprimir">Carregando contas…</p>
       ) : (
-        <div className="calendario" role="grid" aria-label={`Contas de ${nomeDoMes(mes)}`}>
+        <div className="calendario nao-imprimir" role="grid" aria-label={`Contas de ${nomeDoMes(mes)}`}>
           {SEMANA.map((s) => (
             <div key={s} className="calendario__semana" role="columnheader">
               {s}
@@ -254,6 +272,49 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
           })}
         </div>
       )}
+
+      <section className="so-impressao calendario__impressao">
+        <h1>Contas a pagar · {nomeDoMes(mes)}</h1>
+        <p>Relatório gerado em {dataBr(dia)}.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Vencimento</th>
+              <th>Conta</th>
+              <th>Valor</th>
+              <th>Situação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {doMes.map((o) => (
+              <tr key={o.conta.id}>
+                <td>{dataBr(o.data)}</td>
+                <td>
+                  {o.conta.nome}
+                  {o.conta.mensal && " (mensal)"}
+                  {o.conta.descricao && <small>{o.conta.descricao}</small>}
+                </td>
+                <td>{o.valor === null ? "—" : reais(o.valor)}</td>
+                <td>{situacaoDoMes(o, dia)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={2}>Total do mês</td>
+              <td colSpan={2}>{reais(total)}</td>
+            </tr>
+            <tr>
+              <td colSpan={2}>Pago</td>
+              <td colSpan={2}>{reais(pago)}</td>
+            </tr>
+            <tr>
+              <td colSpan={2}>A pagar{faltaValor > 0 && ` (mais ${faltaValor} sem valor)`}</td>
+              <td colSpan={2}>{reais(total - pago)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </section>
 
       {ocorrencia && (
         <Janela titulo={ocorrencia.conta.nome} aoFechar={() => setAberta(null)}>

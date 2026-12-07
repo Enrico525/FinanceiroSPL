@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Conta } from "../shared/contrato";
-import { mudarMes, ocorrenciasDoMes, pendencias } from "./calendario";
+import { mudarMes, ocorrenciasDoMes, pendencias, relatorioCsv } from "./calendario";
 import { lerCsv, lerData, lerValor, lerXlsx, paraContas } from "./planilha";
 
 const conta = (c: Partial<Conta>): Conta => ({ id: "1", nome: "Luz", descricao: "", valor: 10000, vencimento: "2026-01-31", mensal: true, meses: {}, ...c });
@@ -110,3 +110,23 @@ async function zip(arquivos: Record<string, string>): Promise<Uint8Array> {
   const fim = cabecalho(22, [[0, 0x06054b50, 4], [10, Object.keys(arquivos).length, 2], [12, dir, 4], [16, pos, 4]]);
   return new Uint8Array(await new Blob([...partes, ...centrais, fim]).arrayBuffer());
 }
+
+describe("relatório do mês", () => {
+  it("CSV com situação, totais e sem virar fórmula no Excel", () => {
+    const c = mudarMes(conta({ nome: "=SOMA(A1)", vencimento: "2026-12-05", descricao: 'Medidor "2"' }), "2026-12", { paga: true });
+    const csv = relatorioCsv(
+      ocorrenciasDoMes([c, conta({ id: "2", nome: "Água", mensal: false, vencimento: "2026-12-10", valor: 123456 }), conta({ id: "3", nome: "Gás", vencimento: "2026-11-20" })], "2026-12"),
+      "2026-12-15",
+    );
+    expect(csv.split("\r\n")).toEqual([
+      '\uFEFF"Vencimento";"Conta";"Descrição";"Valor";"Situação";"Tipo"',
+      `"05/12/2026";"'=SOMA(A1)";"Medidor ""2""";"100,00";"Paga";"Mensal"`,
+      '"10/12/2026";"Água";"";"1234,56";"Vencida";"Avulsa"',
+      '"20/12/2026";"Gás";"";"";"Sem valor";"Mensal"',
+      "",
+      '"";"Total do mês";"";"1334,56";"";""',
+      '"";"Pago";"";"100,00";"";""',
+      '"";"A pagar";"";"1234,56";"";""',
+    ]);
+  });
+});
