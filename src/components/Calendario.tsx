@@ -3,14 +3,15 @@ import type { Conta, ContaNova } from "../../shared/contrato";
 import { apagarConta, criarContas, mudarConta } from "../api";
 import { hoje, JANELA_DIAS, somar, somarDia, mudarMes, ocorrenciasDoMes, pendencias, proximoMes, diasNoMes, type Ocorrencia } from "../calendario";
 import { reais } from "../nido/conferir";
-import { lerPlanilha, lerValor } from "../planilha";
+import { dataNoMes, lerPlanilha, lerValor } from "../planilha";
 import { Janela } from "./Janela";
 
 const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const nomeDoMes = (mes: string) => ((s) => s[0].toUpperCase() + s.slice(1))(new Date(`${mes}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }));
 const dataBr = (d: string) => d.split("-").reverse().join("/");
 const valorEmTexto = (c: number) => (c / 100).toFixed(2).replace(".", ",");
-const chave = (c: ContaNova) => `${c.nome.toLowerCase().replace(/\s+/g, " ")}|${c.valor}|${c.vencimento}`;
+// Mesma conta: avulsa pelo nome, valor e data; mensal pelo nome e dia (o valor e o mês mudam).
+const chave = (c: ContaNova) => `${c.nome.toLowerCase().replace(/\s+/g, " ")}|${c.mensal ? `m|${c.vencimento.slice(8)}` : `${c.valor}|${c.vencimento}`}`;
 const situacao = (o: Ocorrencia, dia: string) => (o.paga ? "paga" : o.data < dia ? "vencida" : o.valor === null ? "semvalor" : "aberta");
 const valorNaTela = (o: Ocorrencia) => (o.valor === null ? "Informar valor" : reais(o.valor));
 
@@ -103,7 +104,8 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
   const [mes, setMes] = useState(dia.slice(0, 7));
   const [aberta, setAberta] = useState<{ id: string; mes: string } | null>(null);
   const [edicao, setEdicao] = useState<Edicao | null>(null);
-  const [importadas, setImportadas] = useState<{ contas: ContaNova[]; erros: string[]; repetidas: number } | null>(null);
+  // `dias`: planilha só com o dia do mês (contas mensais); a pessoa escolhe em que mês começam (`mesInicio`).
+  const [importadas, setImportadas] = useState<{ contas: ContaNova[]; dias: (number | null)[]; mesInicio: string; erros: string[]; repetidas: number } | null>(null);
   const [valorMes, setValorMes] = useState("");
   const [dataMes, setDataMes] = useState("");
   const [erro, setErro] = useState("");
@@ -159,8 +161,14 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
     if (!arquivo) return;
     const lido = await lerPlanilha(arquivo);
     const existentes = new Set((contas ?? []).map(chave));
-    const novas = lido.contas.filter((c) => !existentes.has(chave(c)));
-    setImportadas({ contas: novas, erros: lido.erros, repetidas: lido.contas.length - novas.length });
+    const fica = lido.contas.map((c) => !existentes.has(chave(c)));
+    setImportadas({
+      contas: lido.contas.filter((_, i) => fica[i]),
+      dias: lido.dias.filter((_, i) => fica[i]),
+      mesInicio: dia.slice(0, 7),
+      erros: lido.erros,
+      repetidas: fica.filter((f) => !f).length,
+    });
   };
 
   // Grade do mês: dias em branco antes do dia 1 para começar no dia da semana certo.
@@ -383,6 +391,24 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
             {importadas.repetidas > 0 && <p className="janela__nota">{importadas.repetidas} conta(s) já estavam no calendário (mesmo nome, valor e vencimento) e não entram de novo.</p>}
             {importadas.contas.length ? (
               <>
+                {importadas.dias.some((d) => d !== null) && (
+                  <label className="campo campo--curto">
+                    A planilha só tem o dia: as contas mensais começam no mês
+                    <input
+                      type="month"
+                      required
+                      value={importadas.mesInicio}
+                      onChange={(e) =>
+                        /^\d{4}-\d{2}$/.test(e.target.value) &&
+                        setImportadas({
+                          ...importadas,
+                          mesInicio: e.target.value,
+                          contas: importadas.contas.map((c, i) => ((d) => (d === null ? c : { ...c, vencimento: dataNoMes(e.target.value, d) }))(importadas.dias[i])),
+                        })
+                      }
+                    />
+                  </label>
+                )}
                 <p className="janela__texto">Marque as contas que repetem todo mês.</p>
                 <table className="calendario__importar">
                   <thead>

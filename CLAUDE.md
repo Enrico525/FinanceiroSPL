@@ -277,7 +277,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Calendário de contas (07/12/2026, pedido do usuário): página "Calendário de contas" com as contas a pagar da Special
   numa grade do mês (lista no celular), guardadas no Supabase (`supabase/contas.sql`, `worker/contas.ts`). Conta
   digitada ("Nova conta") ou importada de planilha **.xlsx ou .csv** (`src/planilha.ts`, sem biblioteca: o .xlsx é
-  descompactado pelo navegador; lê a primeira aba, `sheet1.xml`). Colunas: nome, valor e (previsão do) vencimento, e descrição se houver; Descrição opcional (até 500 letras) mostrada
+  descompactado pelo navegador; lê a primeira aba, `sheet1.xml`). Colunas: nome, valor e (previsão do) vencimento ou "Data", e descrição se houver. Data só com o dia do
+  mês (planilha do Google do usuário, NOME/DATA/VALOR, 07/12/2026): a conta vira mensal e a prévia pede o mês em que
+  começa (padrão: o atual); conta mensal igual é a de mesmo nome e dia (o valor muda), não entra de novo; Descrição opcional (até 500 letras) mostrada
   só no pop-up da conta, não na grade (pedido do usuário);
   linha com valor ou data ilegível aparece como "ficou de fora"; conta igual (nome, valor e vencimento) não entra de
   novo. A planilha não diz se é mensal: a pessoa marca na prévia ou na conta. Mensal repete no mesmo dia todo mês desde
