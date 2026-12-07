@@ -604,7 +604,7 @@ export function App() {
       {trocarSenha && <TrocarSenha aoTrocar={() => setTrocarSenha(false)} aoSair={encerrar} />}
       <AvisoAtualizacao />
       <AvisosDeErro />
-      {veCalendario && <AvisoContas contas={contas} aoAbrir={pagina === "calendario" ? undefined : () => trocarPagina("calendario")} />}
+      {veCalendario && <AvisoContas contas={contas} aoMudar={recarregarContas} aoAbrir={pagina === "calendario" ? undefined : () => trocarPagina("calendario")} />}
       {avisoSair && (
         <p className="alerta aviso-topo" role="status">
           O login simulado de desenvolvimento (DEV_EMAIL) está ativo, então não há sessão para encerrar. Para testar o

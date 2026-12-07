@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Conta, ContaNova } from "../../shared/contrato";
 import { apagarConta, criarContas, mudarConta } from "../api";
-import { hoje, somar, mudarMes, ocorrenciasDoMes, pendencias, proximoMes, diasNoMes, type Ocorrencia } from "../calendario";
+import { hoje, JANELA_DIAS, somar, somarDia, mudarMes, ocorrenciasDoMes, pendencias, proximoMes, diasNoMes, type Ocorrencia } from "../calendario";
 import { reais } from "../nido/conferir";
 import { lerPlanilha, lerValor } from "../planilha";
 import { Janela } from "./Janela";
@@ -14,32 +14,85 @@ const chave = (c: ContaNova) => `${c.nome.toLowerCase().replace(/\s+/g, " ")}|${
 const situacao = (o: Ocorrencia, dia: string) => (o.paga ? "paga" : o.data < dia ? "vencida" : o.valor === null ? "semvalor" : "aberta");
 const valorNaTela = (o: Ocorrencia) => (o.valor === null ? "Informar valor" : reais(o.valor));
 
-/** Aviso em qualquer página: contas não pagas vencidas, de hoje e de amanhã. */
-export function AvisoContas({ contas, aoAbrir }: { contas: Conta[] | null; aoAbrir?: () => void }) {
-  const { vencidas, proximas, semValor } = useMemo(() => pendencias(contas ?? [], hoje()), [contas]);
-  if (!vencidas.length && !proximas.length && !semValor.length) return null;
+/**
+ * Aviso em qualquer página: as contas não pagas de 2 dias antes a 2 dias depois de hoje, uma a uma, com "Paga" para
+ * dar baixa ali mesmo (paga some do aviso); vencidas há mais tempo e mensais do mês sem valor, resumidas.
+ */
+export function AvisoContas({ contas, aoMudar, aoAbrir }: { contas: Conta[] | null; aoMudar: () => Promise<void>; aoAbrir?: () => void }) {
+  const dia = hoje();
+  const { atrasadas, janela, semValor } = useMemo(() => pendencias(contas ?? [], dia), [contas, dia]);
+  const [ocupado, setOcupado] = useState("");
+  const [erro, setErro] = useState("");
+  if (!atrasadas.length && !janela.length && !semValor.length) return null;
   const soma = (l: Ocorrencia[]) => {
     const falta = l.filter((o) => o.valor === null).length;
     const total = somar(l);
     return !falta ? reais(total) : total ? `${reais(total)} + ${falta} sem valor` : "sem valor";
   };
+  const curta = (d: string) => dataBr(d).slice(0, 5);
+  const marcarPaga = async (o: Ocorrencia) => {
+    setOcupado(o.conta.id + o.mes);
+    setErro("");
+    try {
+      await mudarConta(mudarMes(o.conta, o.mes, { paga: true }));
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      await aoMudar().catch(() => undefined);
+      setOcupado("");
+    }
+  };
   return (
-    <p className={`alerta aviso-topo${vencidas.length ? " aviso-contas--vencida" : ""}`} role="status">
-      <strong>Contas a pagar: </strong>
-      {vencidas.length > 0 && `${vencidas.length} vencida${vencidas.length > 1 ? "s" : ""} sem pagar (${soma(vencidas)})`}
-      {vencidas.length > 0 && proximas.length > 0 && " · "}
-      {proximas.length > 0 && `${proximas.length} vence${proximas.length > 1 ? "m" : ""} hoje ou amanhã (${soma(proximas)})`}
-      {(vencidas.length > 0 || proximas.length > 0) && semValor.length > 0 && " · "}
-      {semValor.length > 0 && `${semValor.length} mensa${semValor.length > 1 ? "is" : "l"} sem o valor deste mês`}
-      {aoAbrir && (
-        <>
-          {" "}
+    <section className={`alerta aviso-topo aviso-contas${atrasadas.length || janela.some((o) => o.data < dia) ? " aviso-contas--vencida" : ""}`} aria-label="Contas a pagar">
+      <div className="aviso-contas__topo">
+        <strong>
+          Contas a pagar de {curta(somarDia(dia, -JANELA_DIAS))} a {curta(somarDia(dia, JANELA_DIAS))}
+        </strong>
+        {aoAbrir && (
           <button type="button" className="botao botao--texto" onClick={aoAbrir}>
             Abrir calendário
           </button>
-        </>
+        )}
+      </div>
+      {janela.length > 0 ? (
+        <ul className="aviso-contas__lista">
+          {janela.map((o) => (
+            <li key={o.conta.id + o.mes} className={`aviso-contas__item aviso-contas__item--${situacao(o, dia)}`}>
+              <span className="aviso-contas__data">
+                {curta(o.data)}
+                {o.data === dia && " · hoje"}
+              </span>
+              <span className="aviso-contas__nome">{o.conta.nome}</span>
+              <strong>{o.valor === null ? "sem valor" : reais(o.valor)}</strong>
+              {o.valor === null ? (
+                <span className="aviso-contas__falta">informe o valor no calendário</span>
+              ) : (
+                <button type="button" className="botao botao--secundario" disabled={!!ocupado} onClick={() => marcarPaga(o)}>
+                  {ocupado === o.conta.id + o.mes ? "Salvando…" : "✓ Paga"}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="aviso-contas__linha">Nenhuma conta a pagar nesses dias.</p>
       )}
-    </p>
+      {atrasadas.length > 0 && (
+        <p className="aviso-contas__linha">
+          Mais {atrasadas.length} vencida{atrasadas.length > 1 ? "s" : ""} há mais tempo sem pagar ({soma(atrasadas)}).
+        </p>
+      )}
+      {semValor.length > 0 && (
+        <p className="aviso-contas__linha">
+          {semValor.length} mensa{semValor.length > 1 ? "is" : "l"} deste mês ainda sem valor.
+        </p>
+      )}
+      {erro && (
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+      )}
+    </section>
   );
 }
 

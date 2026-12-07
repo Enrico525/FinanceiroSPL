@@ -285,8 +285,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   seguinte começa sem valor ("Informar valor", âmbar) e a pessoa digita o valor novo (`meses`), sem poder marcar paga
   antes (pedido do usuário, 07/12/2026). A data também varia 1 ou 2 dias: cada mês nasce no dia de sempre e o
   pop-up muda só a daquele mês, dentro do mês (`meses[mes].dia`); a avulsa muda o vencimento dela. Cada mês é marcado como paga (`src/calendario.ts`). Totais do mês e do dia
-  (sem valor conta zero e aparece "n sem valor"). **Aviso em qualquer página** (para quem tem o calendário): não pagas
-  vencidas (vermelho), que vencem hoje ou amanhã e mensais sem o valor do mês atual; relê a cada 5 min com a aba à
+  (sem valor conta zero e aparece "n sem valor"). **Aviso em qualquer página** (para quem tem o calendário, 07/12/2026): lista uma a uma as
+  não pagas de **2 dias antes a 2 dias depois de hoje** (a data real varia), cada uma com "✓ Paga" para dar baixa ali
+  mesmo (paga some e não volta; sem valor pede o valor no calendário); vencidas há mais tempo e mensais do mês sem
+  valor numa linha resumida; relê a cada 5 min com a aba à
   vista e ao voltar para ela. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).

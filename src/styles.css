@@ -518,3 +518,20 @@ strong.represado__valor { font-size: 1.05rem; }
 .calendario__conta--semvalor strong { color: var(--manual); }
 .calendario__falta { color: var(--manual); font-weight: 600; }
 .calendario__descricao { margin: 0.5rem 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--suave-texto); }
+.aviso-contas { display: flex; flex-direction: column; gap: 0.5rem; }
+.aviso-contas__topo { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.aviso-contas__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.aviso-contas__item {
+  display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto 7.5rem; align-items: center; gap: 0.75rem;
+  padding: 0.35rem 0.5rem 0.35rem 0.75rem; background: var(--papel); border: 1px solid var(--linha); border-left: 3px solid var(--linha-forte); border-radius: var(--raio);
+}
+.aviso-contas__item--vencida { border-left-color: var(--diverge); }
+.aviso-contas__item--semvalor { border-left-color: var(--manual); }
+.aviso-contas__item strong { font-variant-numeric: tabular-nums; }
+.aviso-contas__item .botao { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
+.aviso-contas__data { font-variant-numeric: tabular-nums; color: var(--suave-texto); font-size: 0.9rem; }
+.aviso-contas__item--vencida .aviso-contas__data { color: var(--diverge); font-weight: 600; }
+.aviso-contas__nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aviso-contas__falta { font-size: 0.8rem; color: var(--manual); }
+.aviso-contas__linha { margin: 0; }
+@media (max-width: 760px) { .aviso-contas__item { grid-template-columns: 1fr auto; } }
