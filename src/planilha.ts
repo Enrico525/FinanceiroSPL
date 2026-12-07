@@ -1,6 +1,7 @@
 // Lê a planilha de contas (.xlsx ou .csv) no navegador, sem biblioteca: colunas nome, valor e (previsão do) vencimento.
 // O .xlsx é um zip de XML: o navegador descompacta (DecompressionStream) e o texto é lido aqui.
 import type { ContaNova } from "../shared/contrato";
+import { diasNoMes, hoje } from "./calendario";
 
 type Celula = string | number;
 export const LIMITE_BYTES_PLANILHA = 5 * 1024 * 1024;
@@ -37,30 +38,51 @@ export function lerData(v: Celula): string | null {
   return data.toISOString().slice(0, 10);
 }
 
-/** Acha o cabeçalho (nome, valor, venc…; descrição se houver) e monta as contas; linhas com problema viram erro, não somem. */
-export function paraContas(linhas: Celula[][]): { contas: ContaNova[]; erros: string[] } {
+/** Só o dia do mês (1 a 31), como na planilha de contas mensais; null se não for. */
+function soDia(v: Celula): number | null {
+  const n = typeof v === "number" ? v : /^\s*\d{1,2}\s*$/.test(v) ? Number(v) : NaN;
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : null;
+}
+/** Coluna do vencimento: "vencimento"/"previsão do vencimento" ou, sem ela, "data". */
+const colunaVenc = (cab: string[]) => ((i) => (i >= 0 ? i : cab.findIndex((x) => x.startsWith("data"))))(cab.findIndex((x) => x.includes("venc")));
+
+/** Data do dia `dia` no mês `mes` (dia 31 vira o último dia em mês curto). */
+export const dataNoMes = (mes: string, dia: number) => `${mes}-${String(Math.min(dia, diasNoMes(mes))).padStart(2, "0")}`;
+
+/**
+ * Acha o cabeçalho (nome, valor, vencimento ou data; descrição se houver) e monta as contas; linhas com problema viram
+ * erro, não somem. Quando a data é só o dia do mês, a conta é mensal e começa em `mes` (`dias[i]` guarda o dia, para a
+ * tela trocar o mês).
+ */
+export function paraContas(linhas: Celula[][], mes = hoje().slice(0, 7)): { contas: ContaNova[]; erros: string[]; dias: (number | null)[] } {
   const ini = linhas.findIndex((l) => {
     const c = l.map((x) => simples(String(x)));
-    return c.some((x) => x.includes("nome")) && c.some((x) => x.includes("valor")) && c.some((x) => x.includes("venc"));
+    return c.some((x) => x.includes("nome")) && c.some((x) => x.includes("valor")) && colunaVenc(c) >= 0;
   });
-  if (ini < 0) return { contas: [], erros: ["Não achei as colunas nome, valor e vencimento na primeira aba da planilha."] };
+  if (ini < 0) return { contas: [], dias: [], erros: ["Não achei as colunas nome, valor e vencimento (ou data) na primeira aba da planilha."] };
   const cab = linhas[ini].map((x) => simples(String(x)));
-  const [iNome, iValor, iVenc, iDesc] = ["nome", "valor", "venc", "descri"].map((n) => cab.findIndex((x) => x.includes(n)));
+  const [iNome, iValor, iDesc] = ["nome", "valor", "descri"].map((n) => cab.findIndex((x) => x.includes(n)));
+  const iVenc = colunaVenc(cab);
   const contas: ContaNova[] = [];
+  const dias: (number | null)[] = [];
   const erros: string[] = [];
   linhas.slice(ini + 1).forEach((l, i) => {
     if (l.every((x) => String(x).trim() === "")) return;
     const linha = ini + i + 2;
     const nome = String(l[iNome] ?? "").trim().slice(0, 120);
     const valor = lerValor(l[iValor] ?? "");
-    const vencimento = lerData(l[iVenc] ?? "");
+    const dia = soDia(l[iVenc] ?? "");
+    const vencimento = dia ? dataNoMes(mes, dia) : lerData(l[iVenc] ?? "");
     if (!nome) erros.push(`Linha ${linha}: sem nome.`);
     else if (valor === null) erros.push(`Linha ${linha} (${nome}): valor não entendido.`);
     else if (!vencimento) erros.push(`Linha ${linha} (${nome}): data de vencimento não entendida.`);
-    else contas.push({ nome, descricao: iDesc < 0 ? "" : String(l[iDesc] ?? "").trim().slice(0, 500), valor, vencimento, mensal: false });
+    else {
+      contas.push({ nome, descricao: iDesc < 0 ? "" : String(l[iDesc] ?? "").trim().slice(0, 500), valor, vencimento, mensal: !!dia });
+      dias.push(dia);
+    }
   });
-  if (contas.length > LIMITE_LINHAS) return { contas: [], erros: [`A planilha tem mais de ${LIMITE_LINHAS} contas; divida em partes.`] };
-  return { contas, erros };
+  if (contas.length > LIMITE_LINHAS) return { contas: [], dias: [], erros: [`A planilha tem mais de ${LIMITE_LINHAS} contas; divida em partes.`] };
+  return { contas, erros, dias };
 }
 
 /** CSV do Excel: separador ";" (Excel em português) ou ",", campos entre aspas. */
@@ -145,8 +167,8 @@ export async function lerXlsx(bytes: Uint8Array): Promise<Celula[][]> {
 }
 
 /** Lê o arquivo escolhido (.xlsx ou .csv). */
-export async function lerPlanilha(arquivo: File): Promise<{ contas: ContaNova[]; erros: string[] }> {
-  if (arquivo.size > LIMITE_BYTES_PLANILHA) return { contas: [], erros: ["Planilha grande demais (mais de 5 MB)."] };
+export async function lerPlanilha(arquivo: File): Promise<ReturnType<typeof paraContas>> {
+  if (arquivo.size > LIMITE_BYTES_PLANILHA) return { contas: [], dias: [], erros: ["Planilha grande demais (mais de 5 MB)."] };
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
   try {
     if (/\.csv$/i.test(arquivo.name)) {
@@ -160,6 +182,6 @@ export async function lerPlanilha(arquivo: File): Promise<{ contas: ContaNova[];
     }
     return paraContas(await lerXlsx(bytes));
   } catch {
-    return { contas: [], erros: ["Não consegui ler o arquivo. Use a planilha do Excel (.xlsx) ou salve como CSV."] };
+    return { contas: [], dias: [], erros: ["Não consegui ler o arquivo. Use a planilha do Excel (.xlsx) ou salve como CSV."] };
   }
 }

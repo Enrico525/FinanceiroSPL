@@ -60,8 +60,21 @@ describe("planilha", () => {
     expect(paraContas(linhas)).toEqual({
       contas: [{ nome: "Luz; sede", descricao: "Medidor 2", valor: 120000, vencimento: "2026-12-10", mensal: false }],
       erros: ["Linha 4 (Água): valor não entendido."],
+      dias: [null],
     });
     expect(paraContas([["a", "b"]]).erros).toHaveLength(1);
+  });
+
+  it("planilha com NOME, DATA (só o dia) e VALOR: contas mensais no mês escolhido", () => {
+    const linhas = [["", "", ""], ["NOME", "DATA", "VALOR"], ["Água", 1, 2205.04], ["Seguro", 31, "R$ 1.792,60"], ["Sem data", "", 10]];
+    expect(paraContas(linhas, "2027-02")).toEqual({
+      contas: [
+        { nome: "Água", descricao: "", valor: 220504, vencimento: "2027-02-01", mensal: true },
+        { nome: "Seguro", descricao: "", valor: 179260, vencimento: "2027-02-28", mensal: true },
+      ],
+      dias: [1, 31],
+      erros: ["Linha 5 (Sem data): data de vencimento não entendida."],
+    });
   });
 
   it("xlsx: textos compartilhados, número e data do Excel", async () => {
@@ -70,7 +83,7 @@ describe("planilha", () => {
       '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>' +
       '<row r="2"><c r="A2" t="s"><v>3</v></c><c r="B2"><v>150.5</v></c><c r="C2" s="1"><v>46366</v></c></row></sheetData></worksheet>';
     const contas = paraContas(await lerXlsx(await zip({ "xl/sharedStrings.xml": shared, "xl/worksheets/sheet1.xml": folha })));
-    expect(contas).toEqual({ contas: [{ nome: "Luz & força", descricao: "", valor: 15050, vencimento: "2026-12-10", mensal: false }], erros: [] });
+    expect(contas).toEqual({ contas: [{ nome: "Luz & força", descricao: "", valor: 15050, vencimento: "2026-12-10", mensal: false }], erros: [], dias: [null] });
   });
 });
 
