@@ -64,7 +64,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   usava ficou sem grupo até ser colocado). Administradores veem todas. Criam, renomeiam e apagam grupos e põem as
   pessoas neles: o principal e as administradoras nomeadas (estas só em contas comuns). O Worker confere em cada
   chamada: conferência do dia só com "Repasses juntados"; lista e guardar represados com Repasses únicos, juntados
-  ou Represados; concluir e apagar represados só com Represados. Juntar PDF não usa o Worker (só some da lateral).
+  ou Represados; concluir e apagar represados só com Represados e sendo administrador (desde 07/12/2026). Juntar PDF não usa o Worker (só some da lateral).
   A tela relê as páginas a cada 30 s, junto com a conferência da sessão.
   Páginas exclusivas (04/12/2026, pedido do usuário, para o calendário): fora dos grupos, cada conta pode ter páginas
   só dela em `app_metadata.paginas`, marcadas no mesmo pop-up "Grupos (n)"; somam com as dos grupos.
@@ -226,7 +226,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   com o link `/#apagar=<token>` (JWT HS256 com os ids, audience "apagar", 7 dias; no fragmento, não vai a log). Abrir o
   link no app (depois do login, se precisar) mostra um pop-up com os nomes e "Apagar do banco"; **só o principal e os
   masters** apagam (`/api/admin/apagar-pedido`), e só os ids assinados. Apagar direto no Telegram (botão de callback)
-  exigiria webhook, que derruba o `getUpdates` do chat; por isso é link. "Concluir e apagar do banco" continua.
+  exigiria webhook, que derruba o `getUpdates` do chat; por isso é link. "Concluir e apagar do banco" ficou **só para
+  administradores** (07/12/2026, pedido do usuário; o Worker recusa `/api/represados/apagar` às outras contas).
   `/apagar` no Telegram (07/12/2026, pedido do usuário): respondido em cima do pedido, apaga os ids do link do
   próprio pedido (assinatura conferida; só do chat do responsável). Quem lê é um **cron de cada 30 minutos**
   (`*/30 * * * *`, `apagarPedidosRespondidos`; era de cada minuto, aumentado a pedido do usuário), com `getUpdates` sem confirmar;
