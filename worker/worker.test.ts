@@ -316,8 +316,8 @@ describe("resposta da OpenAI", () => {
 
 describe("represados (Supabase)", () => {
   const recibo = { arquivo: "r.pdf", pagina: 1, contrato: "1", locatario: "Fulano", locador: "Beltrano", endereco: "Rua A", vencimento: "10/11/2026", linhas: [], pago: 100 };
-  const pedir = async (caminho: string, corpo?: unknown) => {
-    const env = await ambiente();
+  const pedir = async (caminho: string, corpo?: unknown, extra: Partial<Ambiente> = {}) => {
+    const env = await ambiente(extra);
     const token = await criarSessao(ID, env);
     const headers: Record<string, string> = { Cookie: `${COOKIE_SESSAO}=${token}`, Origin: URL_APP, "X-Requested-With": "plataforma-financeira", "Content-Type": "application/json" };
     return worker.fetch(new Request(`${URL_APP}${caminho}`, corpo === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(corpo) }), env);
@@ -348,13 +348,16 @@ describe("represados (Supabase)", () => {
     falsoSupabase();
     expect((await pedir("/api/represados", { recibos: [{ ...recibo, extra: 1 }], repasses: [] })).status).toBe(400);
     expect((await pedir("/api/represados", { recibos: [], repasses: [] })).status).toBe(400);
-    expect((await pedir("/api/represados/apagar", { ids: ["1); drop"] })).status).toBe(400);
+    expect((await pedir("/api/represados/apagar", { ids: ["1); drop"] }, { ADMIN_EMAIL: EMAIL })).status).toBe(400);
     expect(doBanco()).toHaveLength(0);
   });
 
   it("apaga só os ids pedidos e lista", async () => {
     falsoSupabase();
-    expect((await pedir("/api/represados/apagar", { ids: [3, 7] })).status).toBe(200);
+    // Quem não é administrador não apaga direto (pede pelo "Pedir para apagar").
+    expect((await pedir("/api/represados/apagar", { ids: [3, 7] })).status).toBe(403);
+    expect(doBanco()).toHaveLength(0);
+    expect((await pedir("/api/represados/apagar", { ids: [3, 7] }, { ADMIN_EMAIL: EMAIL })).status).toBe(200);
     expect(doBanco()[0].url).toBe("https://banco.exemplo.supabase.co/rest/v1/represados?id=in.(3,7)");
     expect(doBanco()[0].init.method).toBe("DELETE");
     expect((doBanco()[0].init.headers as Record<string, string>)["X-Usuario"]).toBe(EMAIL);

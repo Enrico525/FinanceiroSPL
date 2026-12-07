@@ -807,10 +807,13 @@ export function App() {
                       </button>
                     ) : pagina === "represados" ? (
                       <>
-                        <button type="button" className="botao" onClick={concluirRepresados}>
-                          Concluir e apagar do banco
-                        </button>
-                        <button type="button" className="botao botao--secundario" disabled={pedindo} onClick={pedirApagar}>
+                        {/* Só administradores apagam direto; os outros pedem ao responsável (o Worker confere de novo). */}
+                        {admin && (
+                          <button type="button" className="botao" onClick={concluirRepresados}>
+                            Concluir e apagar do banco
+                          </button>
+                        )}
+                        <button type="button" className={`botao ${admin ? "botao--secundario" : ""}`} disabled={pedindo} onClick={pedirApagar}>
                           {pedindo ? "Enviando pedido…" : "Pedir para apagar"}
                         </button>
                         <button type="button" className="botao botao--secundario" onClick={limparTudo}>

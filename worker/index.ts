@@ -201,6 +201,8 @@ export default {
       if (url.pathname.startsWith("/api/represados")) {
         const apagar = url.pathname === "/api/represados/apagar" || url.pathname === "/api/represados/pedir-apagar";
         if (!(await (apagar ? libera("represados") : libera("um", "geral", "represados")))) return erro("sem_permissao");
+        // "Concluir e apagar do banco" só para administradores; os outros usam "Pedir para apagar" (07/12/2026).
+        if (url.pathname === "/api/represados/apagar" && !admin) return erro("sem_permissao");
       }
       if (url.pathname.startsWith("/api/conferencia") && !(await libera("geral"))) return erro("sem_permissao");
 
