@@ -1,10 +1,11 @@
-import { PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { Conta, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
 import { apagarGrupo, criarGrupo, ErroNomeRepetido, listarGrupos, mudarGrupo, paginasDosGrupos } from "./grupos";
 import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, definirMaster, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
 import { buscarRespostas, encerrarChamado, enviarAlerta, ErroAlerta, ErroSelo } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
 import { apagarConferencia, ErroConflito, lerConferencia, registrarConflito, salvarConferencia } from "./conferencia";
+import { apagarConta, criarContas, listarContas, mudarConta } from "./contas";
 import { confirmarCodigo, entrar } from "./login";
 import { analisarComOpenAI, ErroAnalise } from "./openai";
 import { apagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
@@ -233,6 +234,31 @@ export default {
           await registrarConflito(env, usuario).catch(() => undefined);
           return erro("conferencia_mudou");
         }
+      }
+
+      // Calendário de contas: só com a página liberada.
+      if (url.pathname.startsWith("/api/contas")) {
+        if (!(await libera("calendario"))) return erro("sem_permissao");
+        if (url.pathname === "/api/contas" && request.method === "GET") return json(await listarContas(env));
+        if (request.method !== "POST" || !requisicaoDoApp(request, url)) return erro("requisicao_invalida");
+        // Limitador da conferência: marcar paga é clique a clique.
+        if (!(await env.LIMITADOR_CONFERENCIA.limit({ key: `contas:${usuario}` })).success) return erro("limite_requisicoes");
+        const lido = await lerCorpo(request);
+        if ("codigo" in lido) return erro(lido.codigo);
+        if (url.pathname === "/api/contas") {
+          const pedido = PedidoContas.safeParse(lido.corpo);
+          if (!pedido.success) return erro("requisicao_invalida");
+          await criarContas(env, pedido.data.contas);
+        } else if (url.pathname === "/api/contas/mudar") {
+          const pedido = Conta.safeParse(lido.corpo);
+          if (!pedido.success) return erro("requisicao_invalida");
+          await mudarConta(env, pedido.data);
+        } else if (url.pathname === "/api/contas/apagar") {
+          const pedido = PedidoUsuaria.safeParse(lido.corpo);
+          if (!pedido.success) return erro("requisicao_invalida");
+          await apagarConta(env, pedido.data.id);
+        } else return json({ erro: "requisicao_invalida" }, 404);
+        return json({ ok: true });
       }
 
       if (url.pathname === "/api/alerta" && request.method === "POST") {

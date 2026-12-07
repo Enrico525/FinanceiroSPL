@@ -375,6 +375,50 @@ describe("represados (Supabase)", () => {
   });
 });
 
+describe("calendário de contas (Supabase)", () => {
+  const CONTA = "1c1c1c1c-1111-4222-8333-944445555666";
+  const nova = { nome: "Conta de luz", valor: 12345, vencimento: "2026-12-10", mensal: true };
+  const pedir = async (caminho: string, corpo?: unknown) => {
+    const env = await ambiente();
+    const token = await criarSessao(ID, env);
+    const headers: Record<string, string> = { Cookie: `${COOKIE_SESSAO}=${token}`, Origin: URL_APP, "X-Requested-With": "plataforma-financeira", "Content-Type": "application/json" };
+    chamadas.length = 0;
+    return worker.fetch(new Request(`${URL_APP}${caminho}`, corpo === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(corpo) }), env);
+  };
+
+  it("sem a página liberada, recusa sem chamar o banco", async () => {
+    expect(await (await pedir("/api/contas")).json()).toEqual({ erro: "sem_permissao" });
+    expect(doBanco()).toHaveLength(0);
+  });
+
+  it("lista, cria, muda e apaga com a página liberada", async () => {
+    paginasDoGrupo = ["calendario"];
+    expect((await pedir("/api/contas")).status).toBe(200);
+    expect(doBanco()[0].url).toBe("https://banco.exemplo.supabase.co/rest/v1/contas?select=id,nome,valor,vencimento,mensal,meses&order=vencimento,nome");
+
+    expect((await pedir("/api/contas", { contas: [nova] })).status).toBe(200);
+    expect(JSON.parse(doBanco()[0].init.body as string)).toEqual([nova]);
+
+    const meses = { "2026-12": { valor: 15000, paga: true } };
+    expect((await pedir("/api/contas/mudar", { ...nova, id: CONTA, meses })).status).toBe(200);
+    expect(doBanco()[0]).toMatchObject({ url: expect.stringContaining(`contas?id=eq.${CONTA}`), init: { method: "PATCH" } });
+    expect(JSON.parse(doBanco()[0].init.body as string)).toEqual({ ...nova, meses });
+
+    expect((await pedir("/api/contas/apagar", { id: CONTA })).status).toBe(200);
+    expect(doBanco()[0]).toMatchObject({ url: expect.stringContaining(`contas?id=eq.${CONTA}`), init: { method: "DELETE" } });
+  });
+
+  it("recusa data impossível, valor negativo, campo a mais e id fora do formato", async () => {
+    paginasDoGrupo = ["calendario"];
+    expect((await pedir("/api/contas", { contas: [{ ...nova, vencimento: "2026-02-30" }] })).status).toBe(400);
+    expect((await pedir("/api/contas", { contas: [{ ...nova, valor: -1 }] })).status).toBe(400);
+    expect((await pedir("/api/contas", { contas: [{ ...nova, extra: 1 }] })).status).toBe(400);
+    expect((await pedir("/api/contas/mudar", { ...nova, id: "1); drop", meses: {} })).status).toBe(400);
+    expect((await pedir("/api/contas/mudar", { ...nova, id: CONTA, meses: { "2026-13": { paga: true } } })).status).toBe(400);
+    expect(doBanco()).toHaveLength(0);
+  });
+});
+
 describe("conferência compartilhada (Supabase)", () => {
   const pedir = async (caminho: string, corpo?: unknown) => {
     const env = await ambiente();

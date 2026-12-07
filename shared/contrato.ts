@@ -258,6 +258,20 @@ export const PedidoMinhaSenha = z.strictObject({ senha: Senha });
 export const PedidoAdmin = z.strictObject({ id: IdUsuaria, admin: z.boolean() });
 export type PedidoAdmin = z.infer<typeof PedidoAdmin>;
 
+// Calendário de contas (worker/contas.ts). Datas "AAAA-MM-DD", meses "AAAA-MM", valores em centavos.
+const DataIso = z.string().refine((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), "data inválida");
+const ValorConta = z.number().int().min(0).max(100_000_000_000);
+export const ContaNova = z.strictObject({ nome: z.string().trim().min(1).max(120), valor: ValorConta, vencimento: DataIso, mensal: z.boolean() });
+export type ContaNova = z.infer<typeof ContaNova>;
+/** Por mês: o valor daquele mês (quando difere do padrão) e se foi paga. */
+const MesDaConta = z.strictObject({ valor: ValorConta.optional(), paga: z.boolean().optional() });
+export const Conta = ContaNova.extend({
+  id: z.uuid(),
+  meses: z.record(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), MesDaConta).refine((m) => Object.keys(m).length <= 1200, "meses demais"),
+});
+export type Conta = z.infer<typeof Conta>;
+export const PedidoContas = z.strictObject({ contas: z.array(ContaNova).min(1).max(500) });
+
 export type CodigoErro =
   | "falha_banco"
   | "usuaria_recusada"

@@ -1,0 +1,349 @@
+import { useMemo, useState } from "react";
+import type { Conta, ContaNova } from "../../shared/contrato";
+import { apagarConta, criarContas, mudarConta } from "../api";
+import { hoje, mudarMes, ocorrenciasDoMes, pendencias, proximoMes, diasNoMes, type Ocorrencia } from "../calendario";
+import { reais } from "../nido/conferir";
+import { lerPlanilha, lerValor } from "../planilha";
+import { Janela } from "./Janela";
+
+const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const nomeDoMes = (mes: string) => ((s) => s[0].toUpperCase() + s.slice(1))(new Date(`${mes}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }));
+const dataBr = (d: string) => d.split("-").reverse().join("/");
+const valorEmTexto = (c: number) => (c / 100).toFixed(2).replace(".", ",");
+const chave = (c: ContaNova) => `${c.nome.toLowerCase().replace(/\s+/g, " ")}|${c.valor}|${c.vencimento}`;
+const situacao = (o: Ocorrencia, dia: string) => (o.paga ? "paga" : o.data < dia ? "vencida" : "aberta");
+
+/** Aviso em qualquer página: contas não pagas vencidas, de hoje e de amanhã. */
+export function AvisoContas({ contas, aoAbrir }: { contas: Conta[] | null; aoAbrir?: () => void }) {
+  const { vencidas, proximas } = useMemo(() => pendencias(contas ?? [], hoje()), [contas]);
+  if (!vencidas.length && !proximas.length) return null;
+  const soma = (l: Ocorrencia[]) => reais(l.reduce((s, o) => s + o.valor, 0));
+  return (
+    <p className={`alerta aviso-topo${vencidas.length ? " aviso-contas--vencida" : ""}`} role="status">
+      <strong>Contas a pagar: </strong>
+      {vencidas.length > 0 && `${vencidas.length} vencida${vencidas.length > 1 ? "s" : ""} sem pagar (${soma(vencidas)})`}
+      {vencidas.length > 0 && proximas.length > 0 && " · "}
+      {proximas.length > 0 && `${proximas.length} vence${proximas.length > 1 ? "m" : ""} hoje ou amanhã (${soma(proximas)})`}
+      {aoAbrir && (
+        <>
+          {" "}
+          <button type="button" className="botao botao--texto" onClick={aoAbrir}>
+            Abrir calendário
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
+
+type Edicao = { conta: Conta | null; nome: string; valor: string; vencimento: string; mensal: boolean };
+
+export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMudar: () => Promise<void> }) {
+  const dia = hoje();
+  const [mes, setMes] = useState(dia.slice(0, 7));
+  const [aberta, setAberta] = useState<{ id: string; mes: string } | null>(null);
+  const [edicao, setEdicao] = useState<Edicao | null>(null);
+  const [importadas, setImportadas] = useState<{ contas: ContaNova[]; erros: string[]; repetidas: number } | null>(null);
+  const [valorMes, setValorMes] = useState("");
+  const [erro, setErro] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+
+  const doMes = useMemo(() => ocorrenciasDoMes(contas ?? [], mes), [contas, mes]);
+  const total = doMes.reduce((s, o) => s + o.valor, 0);
+  const pago = doMes.filter((o) => o.paga).reduce((s, o) => s + o.valor, 0);
+  const ocorrencia = aberta && contas ? ocorrenciasDoMes(contas, aberta.mes).find((o) => o.conta.id === aberta.id) : undefined;
+
+  // Toda gravação: mostra o erro e relê do banco (a outra pessoa pode ter mudado algo).
+  const gravar = async (acao: () => Promise<unknown>) => {
+    setOcupado(true);
+    setErro("");
+    try {
+      await acao();
+      return true;
+    } catch (e) {
+      setErro((e as Error).message);
+      return false;
+    } finally {
+      await aoMudar().catch(() => undefined);
+      setOcupado(false);
+    }
+  };
+
+  const abrir = (o: Ocorrencia) => {
+    setAberta({ id: o.conta.id, mes: o.mes });
+    setValorMes(valorEmTexto(o.valor));
+    setErro("");
+  };
+
+  const salvarEdicao = async () => {
+    if (!edicao) return;
+    const valor = lerValor(edicao.valor);
+    if (!edicao.nome.trim() || valor === null || !edicao.vencimento) return setErro("Preencha nome, valor (ex.: 1.234,56) e vencimento.");
+    const dados = { nome: edicao.nome.trim(), valor, vencimento: edicao.vencimento, mensal: edicao.mensal };
+    if (await gravar(() => (edicao.conta ? mudarConta({ ...edicao.conta, ...dados }) : criarContas([dados])))) {
+      setEdicao(null);
+      if (!edicao.conta) setMes(dados.vencimento.slice(0, 7));
+    }
+  };
+
+  const importar = async (arquivo: File | undefined) => {
+    if (!arquivo) return;
+    const lido = await lerPlanilha(arquivo);
+    const existentes = new Set((contas ?? []).map(chave));
+    const novas = lido.contas.filter((c) => !existentes.has(chave(c)));
+    setImportadas({ contas: novas, erros: lido.erros, repetidas: lido.contas.length - novas.length });
+  };
+
+  // Grade do mês: dias em branco antes do dia 1 para começar no dia da semana certo.
+  const vazios = new Date(`${mes}-01T12:00:00Z`).getUTCDay();
+  const dias = Array.from({ length: diasNoMes(mes) }, (_, i) => `${mes}-${String(i + 1).padStart(2, "0")}`);
+
+  return (
+    <>
+      <h1>Calendário de contas</h1>
+      <p className="subtitulo">Contas a pagar por data. Clique numa conta para marcar como paga, mudar o valor do mês ou editar.</p>
+
+      <div className="acoes calendario__barra">
+        <button type="button" className="botao" onClick={() => setEdicao({ conta: null, nome: "", valor: "", vencimento: dia, mensal: false })}>
+          Nova conta
+        </button>
+        <label className="botao botao--secundario">
+          Importar planilha (.xlsx ou .csv)
+          <input
+            type="file"
+            accept=".xlsx,.csv"
+            hidden
+            onChange={(e) => {
+              void importar(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      </div>
+      {erro && !aberta && !edicao && (
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+      )}
+
+      <div className="calendario__mes">
+        <button type="button" className="botao botao--secundario" aria-label="Mês anterior" onClick={() => setMes(proximoMes(mes, -1))}>
+          ‹
+        </button>
+        <h2>{nomeDoMes(mes)}</h2>
+        <button type="button" className="botao botao--secundario" aria-label="Próximo mês" onClick={() => setMes(proximoMes(mes))}>
+          ›
+        </button>
+        {mes !== dia.slice(0, 7) && (
+          <button type="button" className="botao botao--texto" onClick={() => setMes(dia.slice(0, 7))}>
+            Voltar para hoje
+          </button>
+        )}
+      </div>
+      <p className="calendario__resumo">
+        Total do mês <strong>{reais(total)}</strong> · Pago <strong>{reais(pago)}</strong> · A pagar <strong>{reais(total - pago)}</strong>
+      </p>
+
+      {contas === null ? (
+        <p className="status">Carregando contas…</p>
+      ) : (
+        <div className="calendario" role="grid" aria-label={`Contas de ${nomeDoMes(mes)}`}>
+          {SEMANA.map((s) => (
+            <div key={s} className="calendario__semana" role="columnheader">
+              {s}
+            </div>
+          ))}
+          {Array.from({ length: vazios }, (_, i) => (
+            <div key={`v${i}`} className="calendario__dia calendario__dia--vazio" />
+          ))}
+          {dias.map((d) => {
+            const doDia = doMes.filter((o) => o.data === d);
+            return (
+              <div key={d} className={`calendario__dia${d === dia ? " calendario__dia--hoje" : ""}${doDia.length ? "" : " calendario__dia--livre"}`} role="gridcell">
+                <span className="calendario__numero">
+                  {Number(d.slice(8))}
+                  <span className="calendario__semana-curta"> {SEMANA[new Date(`${d}T12:00:00Z`).getUTCDay()]}</span>
+                </span>
+                {doDia.map((o) => (
+                  <button key={o.conta.id} type="button" className={`calendario__conta calendario__conta--${situacao(o, dia)}`} onClick={() => abrir(o)}>
+                    <span>{o.conta.nome}</span>
+                    <strong>{reais(o.valor)}</strong>
+                  </button>
+                ))}
+                {doDia.length > 1 && <span className="calendario__total">{reais(doDia.reduce((s, o) => s + o.valor, 0))}</span>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {ocorrencia && (
+        <Janela titulo={ocorrencia.conta.nome} aoFechar={() => setAberta(null)}>
+          <p className="janela__texto">
+            Vence em {dataBr(ocorrencia.data)} · {ocorrencia.conta.mensal ? "mensal" : "avulsa"} · <strong>{ocorrencia.paga ? "paga" : situacao(ocorrencia, dia) === "vencida" ? "vencida" : "a pagar"}</strong>
+          </p>
+          <div className="janela__form">
+            <button type="button" className="botao" disabled={ocupado} onClick={() => gravar(() => mudarConta(mudarMes(ocorrencia.conta, ocorrencia.mes, { paga: !ocorrencia.paga })))}>
+              {ocorrencia.paga ? "Desmarcar paga" : "Marcar como paga"}
+            </button>
+            <label className="campo campo--curto">
+              {ocorrencia.conta.mensal ? `Valor de ${nomeDoMes(ocorrencia.mes)}` : "Valor"}
+              <input inputMode="decimal" value={valorMes} onChange={(e) => setValorMes(e.target.value)} />
+            </label>
+            <div className="acoes">
+              <button
+                type="button"
+                className="botao botao--secundario"
+                disabled={ocupado}
+                onClick={() => {
+                  const valor = lerValor(valorMes);
+                  if (valor === null) return setErro("Valor não entendido (ex.: 1.234,56).");
+                  void gravar(() => mudarConta(ocorrencia.conta.mensal ? mudarMes(ocorrencia.conta, ocorrencia.mes, { valor }) : { ...ocorrencia.conta, valor }));
+                }}
+              >
+                Salvar valor
+              </button>
+              <button
+                type="button"
+                className="botao botao--secundario"
+                onClick={() => {
+                  const c = ocorrencia.conta;
+                  setAberta(null);
+                  setEdicao({ conta: c, nome: c.nome, valor: valorEmTexto(c.valor), vencimento: c.vencimento, mensal: c.mensal });
+                }}
+              >
+                Editar conta
+              </button>
+              <button
+                type="button"
+                className="botao botao--texto"
+                disabled={ocupado}
+                onClick={async () => {
+                  const c = ocorrencia.conta;
+                  if (!confirm(c.mensal ? `Apagar "${c.nome}" de todos os meses?` : `Apagar "${c.nome}"?`)) return;
+                  if (await gravar(() => apagarConta(c.id))) setAberta(null);
+                }}
+              >
+                Apagar conta
+              </button>
+            </div>
+            {erro && (
+              <p className="erro" role="alert">
+                {erro}
+              </p>
+            )}
+          </div>
+        </Janela>
+      )}
+
+      {edicao && (
+        <Janela titulo={edicao.conta ? "Editar conta" : "Nova conta"} aoFechar={() => (setEdicao(null), setErro(""))}>
+          <form
+            className="janela__form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void salvarEdicao();
+            }}
+          >
+            <label className="campo">
+              Nome
+              <input value={edicao.nome} maxLength={120} required onChange={(e) => setEdicao({ ...edicao, nome: e.target.value })} />
+            </label>
+            <label className="campo campo--curto">
+              {edicao.mensal ? "Valor padrão (cada mês pode mudar)" : "Valor"}
+              <input inputMode="decimal" placeholder="0,00" value={edicao.valor} required onChange={(e) => setEdicao({ ...edicao, valor: e.target.value })} />
+            </label>
+            <label className="campo campo--curto">
+              {edicao.mensal ? "Primeiro vencimento" : "Vencimento"}
+              <input type="date" value={edicao.vencimento} required onChange={(e) => setEdicao({ ...edicao, vencimento: e.target.value })} />
+            </label>
+            <label className="calendario__marcar">
+              <input type="checkbox" checked={edicao.mensal} onChange={(e) => setEdicao({ ...edicao, mensal: e.target.checked })} /> Mensal (repete todo mês no mesmo dia)
+            </label>
+            {erro && (
+              <p className="erro" role="alert">
+                {erro}
+              </p>
+            )}
+            <div className="acoes janela__acoes">
+              <button type="submit" className="botao" disabled={ocupado}>
+                Salvar
+              </button>
+            </div>
+          </form>
+        </Janela>
+      )}
+
+      {importadas && (
+        <Janela titulo="Importar planilha" aoFechar={() => (setImportadas(null), setErro(""))}>
+          <div className="janela__form">
+            {importadas.erros.length > 0 && (
+              <div className="alerta">
+                <strong>Ficaram de fora:</strong>
+                <ul>
+                  {importadas.erros.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {importadas.repetidas > 0 && <p className="janela__nota">{importadas.repetidas} conta(s) já estavam no calendário (mesmo nome, valor e vencimento) e não entram de novo.</p>}
+            {importadas.contas.length ? (
+              <>
+                <p className="janela__texto">Marque as contas que repetem todo mês.</p>
+                <table className="calendario__importar">
+                  <thead>
+                    <tr>
+                      <th>Nome</th>
+                      <th>Valor</th>
+                      <th>Vencimento</th>
+                      <th>Mensal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {importadas.contas.map((c, i) => (
+                      <tr key={i}>
+                        <td>{c.nome}</td>
+                        <td>{reais(c.valor)}</td>
+                        <td>{dataBr(c.vencimento)}</td>
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={`${c.nome} é mensal`}
+                            checked={c.mensal}
+                            onChange={(e) => setImportadas({ ...importadas, contas: importadas.contas.map((x, j) => (j === i ? { ...x, mensal: e.target.checked } : x)) })}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : (
+              <p className="janela__texto">Nenhuma conta nova para adicionar.</p>
+            )}
+            {erro && (
+              <p className="erro" role="alert">
+                {erro}
+              </p>
+            )}
+            <div className="acoes janela__acoes">
+              {importadas.contas.length > 0 && (
+                <button
+                  type="button"
+                  className="botao"
+                  disabled={ocupado}
+                  onClick={async () => {
+                    if (await gravar(() => criarContas(importadas.contas))) setImportadas(null);
+                  }}
+                >
+                  Adicionar {importadas.contas.length} conta{importadas.contas.length > 1 ? "s" : ""}
+                </button>
+              )}
+            </div>
+          </div>
+        </Janela>
+      )}
+    </>
+  );
+}
