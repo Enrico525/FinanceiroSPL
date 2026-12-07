@@ -811,7 +811,7 @@ export function App() {
                           Concluir e apagar do banco
                         </button>
                         <button type="button" className="botao botao--secundario" disabled={pedindo} onClick={pedirApagar}>
-                          {pedindo ? "Enviando pedido…" : "Pedir para apagar (Telegram)"}
+                          {pedindo ? "Enviando pedido…" : "Pedir para apagar"}
                         </button>
                         <button type="button" className="botao botao--secundario" onClick={limparTudo}>
                           Voltar sem concluir

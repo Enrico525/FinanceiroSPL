@@ -221,7 +221,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   (`supabase/represados.sql`; sem `truncate`/`references`/`trigger`, que o Supabase dá por padrão, e a função
   `rls_auto_enable` criada pelo Supabase sem `execute` para `public`/`anon`/`authenticated`). Alerta "RLS sem
   políticas" é intencional; proteção contra senha vazada não existe no plano grátis. O cron diário da conferência do dia também mantém o Supabase grátis ativo.
-  Pedir para apagar (07/12/2026, pedido do usuário): na caixa em conferência, "Pedir para apagar (Telegram)" manda ao
+  Pedir para apagar (07/12/2026, pedido do usuário): na caixa em conferência, "Pedir para apagar" manda ao
   responsável uma mensagem com quem pediu, os nºs de contrato e quantos documentos (sem nome nem valor) e um botão
   com o link `/#apagar=<token>` (JWT HS256 com os ids, audience "apagar", 7 dias; no fragmento, não vai a log). Abrir o
   link no app (depois do login, se precisar) mostra um pop-up com os nomes e "Apagar do banco"; **só o principal e os
