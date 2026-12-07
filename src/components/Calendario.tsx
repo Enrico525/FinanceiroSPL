@@ -52,6 +52,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
   const [edicao, setEdicao] = useState<Edicao | null>(null);
   const [importadas, setImportadas] = useState<{ contas: ContaNova[]; erros: string[]; repetidas: number } | null>(null);
   const [valorMes, setValorMes] = useState("");
+  const [dataMes, setDataMes] = useState("");
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
 
@@ -86,6 +87,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
   const abrir = (o: Ocorrencia) => {
     setAberta({ id: o.conta.id, mes: o.mes });
     setValorMes(o.valor === null ? "" : valorEmTexto(o.valor));
+    setDataMes(o.data);
     setErro("");
   };
 
@@ -207,18 +209,35 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
               {ocorrencia.conta.mensal ? `Valor de ${nomeDoMes(ocorrencia.mes)}` : "Valor"}
               <input inputMode="decimal" placeholder="0,00" ref={campoValor} value={valorMes} onChange={(e) => setValorMes(e.target.value)} />
             </label>
+            <label className="campo campo--curto">
+              {ocorrencia.conta.mensal ? `Vencimento de ${nomeDoMes(ocorrencia.mes)}` : "Vencimento"}
+              {/* Mensal: muda só o dia daquele mês (a conta que vem 1 ou 2 dias antes ou depois). */}
+              <input
+                type="date"
+                required
+                value={dataMes}
+                min={ocorrencia.conta.mensal ? `${ocorrencia.mes}-01` : undefined}
+                max={ocorrencia.conta.mensal ? `${ocorrencia.mes}-${diasNoMes(ocorrencia.mes)}` : undefined}
+                onChange={(e) => setDataMes(e.target.value)}
+              />
+            </label>
             <div className="acoes">
               <button
                 type="button"
                 className="botao botao--secundario"
                 disabled={ocupado}
                 onClick={() => {
-                  const valor = lerValor(valorMes);
+                  // Mês ainda sem valor: dá para salvar só a data.
+                  const valor = valorMes.trim() || ocorrencia.valor !== null ? lerValor(valorMes) : undefined;
                   if (valor === null) return setErro("Valor não entendido (ex.: 1.234,56).");
-                  void gravar(() => mudarConta(ocorrencia.conta.mensal ? mudarMes(ocorrencia.conta, ocorrencia.mes, { valor }) : { ...ocorrencia.conta, valor }));
+                  if (!dataMes || (ocorrencia.conta.mensal && !dataMes.startsWith(ocorrencia.mes))) return setErro(`Escolha uma data em ${nomeDoMes(ocorrencia.mes)}.`);
+                  const c = ocorrencia.conta;
+                  void gravar(() =>
+                    mudarConta(c.mensal ? mudarMes(c, ocorrencia.mes, { valor, dia: Number(dataMes.slice(8)) }) : { ...c, valor: valor ?? c.valor, vencimento: dataMes }),
+                  );
                 }}
               >
-                Salvar valor
+                Salvar valor e data
               </button>
               <button
                 type="button"

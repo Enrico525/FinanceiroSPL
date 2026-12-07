@@ -1,6 +1,7 @@
 -- Calendário de contas (07/12/2026): contas a pagar da Special, digitadas ou importadas de planilha.
 -- `valor` em centavos; `mensal` repete no mesmo dia todo mês a partir de `vencimento`; `meses` guarda, por mês
--- ("2026-12"), o valor daquele mês (quando muda) e se foi paga: { "2026-12": { "valor": 12345, "paga": true } }.
+-- ("2026-12"), o valor daquele mês, o dia do vencimento quando muda e se foi paga:
+-- { "2026-12": { "valor": 12345, "dia": 11, "paga": true } }.
 -- Rodar uma vez no SQL Editor do projeto Supabase (o mesmo dos represados).
 create table if not exists public.contas (
   id uuid primary key default gen_random_uuid(),
