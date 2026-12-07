@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import type { Conta } from "../shared/contrato";
+import { mudarMes, ocorrenciasDoMes, pendencias } from "./calendario";
+import { lerCsv, lerData, lerValor, lerXlsx, paraContas } from "./planilha";
+
+const conta = (c: Partial<Conta>): Conta => ({ id: "1", nome: "Luz", valor: 10000, vencimento: "2026-01-31", mensal: true, meses: {}, ...c });
+
+describe("calendário", () => {
+  it("mensal repete desde o vencimento e usa o último dia em mês curto; avulsa só no mês dela", () => {
+    const contas = [conta({}), conta({ id: "2", nome: "Avulsa", mensal: false, vencimento: "2026-02-05" })];
+    expect(ocorrenciasDoMes(contas, "2025-12")).toEqual([]);
+    expect(ocorrenciasDoMes(contas, "2026-02").map((o) => [o.conta.nome, o.data])).toEqual([
+      ["Avulsa", "2026-02-05"],
+      ["Luz", "2026-02-28"],
+    ]);
+    expect(ocorrenciasDoMes(contas, "2026-03").map((o) => o.data)).toEqual(["2026-03-31"]);
+  });
+
+  it("valor e paga do mês; valor igual ao padrão não fica guardado", () => {
+    let c = mudarMes(conta({}), "2026-03", { valor: 12000 });
+    c = mudarMes(c, "2026-03", { paga: true });
+    expect(ocorrenciasDoMes([c], "2026-03")[0]).toMatchObject({ valor: 12000, paga: true });
+    expect(ocorrenciasDoMes([c], "2026-04")[0]).toMatchObject({ valor: 10000, paga: false });
+    c = mudarMes(mudarMes(c, "2026-03", { valor: 10000 }), "2026-03", { paga: false });
+    expect(c.meses).toEqual({});
+  });
+
+  it("pendências: vencidas não pagas e as de hoje e amanhã", () => {
+    const c = mudarMes(conta({ vencimento: "2026-10-10" }), "2026-10", { paga: true });
+    const p = pendencias([c, conta({ id: "2", nome: "Água", mensal: false, vencimento: "2026-12-08" })], "2026-12-07");
+    expect(p.vencidas.map((o) => o.data)).toEqual(["2026-11-10"]);
+    expect(p.proximas.map((o) => o.conta.nome)).toEqual(["Água"]);
+  });
+});
+
+describe("planilha", () => {
+  it("valores e datas no jeito brasileiro e do Excel", () => {
+    expect(["R$ 1.234,56", "1234,5", "1.234", "12.5", 99.9].map(lerValor)).toEqual([123456, 123450, 123400, 1250, 9990]);
+    expect(["abc", "-3", "1,2,3"].map(lerValor)).toEqual([null, null, null]);
+    expect(["10/12/2026", "1/2/26", "2026-12-10", 46366].map(lerData)).toEqual(["2026-12-10", "2026-02-01", "2026-12-10", "2026-12-10"]);
+    expect(["31/02/2026", "ontem"].map(lerData)).toEqual([null, null]);
+  });
+
+  it("CSV com ponto e vírgula e aspas; linha ruim vira erro", () => {
+    const linhas = lerCsv('Relatório\r\nNome;Valor;Previsão do vencimento\r\n"Luz; sede";"1.200,00";10/12/2026\r\nÁgua;abc;11/12/2026\r\n;;\r\n');
+    expect(paraContas(linhas)).toEqual({
+      contas: [{ nome: "Luz; sede", valor: 120000, vencimento: "2026-12-10", mensal: false }],
+      erros: ["Linha 4 (Água): valor não entendido."],
+    });
+    expect(paraContas([["a", "b"]]).erros).toHaveLength(1);
+  });
+
+  it("xlsx: textos compartilhados, número e data do Excel", async () => {
+    const shared = '<sst><si><t>nome</t></si><si><t>valor</t></si><si><t>previsão do vencimento</t></si><si><r><t>Luz &amp; </t></r><r><t>força</t></r></si></sst>';
+    const folha =
+      '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>' +
+      '<row r="2"><c r="A2" t="s"><v>3</v></c><c r="B2"><v>150.5</v></c><c r="C2" s="1"><v>46366</v></c></row></sheetData></worksheet>';
+    const contas = paraContas(await lerXlsx(await zip({ "xl/sharedStrings.xml": shared, "xl/worksheets/sheet1.xml": folha })));
+    expect(contas).toEqual({ contas: [{ nome: "Luz & força", valor: 15050, vencimento: "2026-12-10", mensal: false }], erros: [] });
+  });
+});
+
+/** Zip mínimo (deflate, sem CRC: o leitor não confere). */
+async function zip(arquivos: Record<string, string>): Promise<Uint8Array> {
+  const enc = new TextEncoder();
+  const partes: Uint8Array<ArrayBuffer>[] = [];
+  const centrais: Uint8Array<ArrayBuffer>[] = [];
+  const cabecalho = (tam: number, campos: [number, number, 2 | 4][]) => {
+    const b = new Uint8Array(tam);
+    const dv = new DataView(b.buffer);
+    for (const [pos, v, n] of campos) n === 2 ? dv.setUint16(pos, v, true) : dv.setUint32(pos, v, true);
+    return b;
+  };
+  let pos = 0;
+  for (const [nome, texto] of Object.entries(arquivos)) {
+    const n = enc.encode(nome);
+    const dados = new Uint8Array(await new Response(new Blob([enc.encode(texto)]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+    partes.push(cabecalho(30, [[0, 0x04034b50, 4], [8, 8, 2], [18, dados.length, 4], [26, n.length, 2]]), n, dados);
+    centrais.push(cabecalho(46, [[0, 0x02014b50, 4], [10, 8, 2], [20, dados.length, 4], [28, n.length, 2], [42, pos, 4]]), n);
+    pos += 30 + n.length + dados.length;
+  }
+  const dir = centrais.reduce((t, b) => t + b.length, 0);
+  const fim = cabecalho(22, [[0, 0x06054b50, 4], [10, Object.keys(arquivos).length, 2], [12, dir, 4], [16, pos, 4]]);
+  return new Uint8Array(await new Blob([...partes, ...centrais, fim]).arrayBuffer());
+}

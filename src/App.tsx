@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apagarRepresados, buscarUsuario, SESSAO_ENCERRADA, concluirConferencia, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
+import { apagarRepresados, buscarUsuario, listarContas, SESSAO_ENCERRADA, concluirConferencia, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
 import { PAGINAS } from "./paginas";
 import type { Pagina as PaginaLiberavel, AcaoConferencia, Conferencia, DecisoesConferencia, ItemLog, Represado } from "../shared/contrato";
 import { alertar, esquecerAlertas } from "./alerta";
@@ -17,6 +17,8 @@ import { AvisosDeErro } from "./components/AvisosDeErro";
 import { Administrador } from "./components/Administrador";
 import { Configuracoes } from "./components/Configuracoes";
 import { TrocarSenha } from "./components/TrocarSenha";
+import { AvisoContas, Calendario } from "./components/Calendario";
+import type { Conta as ContaAPagar } from "../shared/contrato";
 
 type Lado = "recibos" | "repasses" | "anteriores";
 /** geral: todos os extratos de uma vez. um: um extrato por vez, mantendo os recibos carregados. */
@@ -43,6 +45,10 @@ export function App() {
   // Páginas que os grupos de acesso liberam (o Worker confere de novo em cada chamada).
   const [liberadas, setLiberadas] = useState<PaginaLiberavel[] | null>(null);
   const [avisoSair, setAvisoSair] = useState(false);
+  // Calendário de contas: carregado para quem tem a página, para o aviso de vencidas aparecer em qualquer página.
+  const [contas, setContas] = useState<ContaAPagar[] | null>(null);
+  const veCalendario = !!liberadas?.includes("calendario");
+  const recarregarContas = () => listarContas().then(setContas);
   const [erroSessao, setErroSessao] = useState<string | null>(null);
   const [naoLogado, setNaoLogado] = useState(false);
   const [arquivos, setArquivos] = useState<Arquivos>(VAZIO);
@@ -538,6 +544,19 @@ export function App() {
     };
   }, [usuario]);
 
+  // Relê as contas ao entrar, a cada 5 min com a aba à vista e ao voltar para ela (poupa o limite de requisições).
+  useEffect(() => {
+    if (!veCalendario) return setContas(null);
+    const buscar = () => document.visibilityState === "visible" && listarContas().then(setContas, () => undefined);
+    buscar();
+    const timer = window.setInterval(buscar, 5 * 60_000);
+    document.addEventListener("visibilitychange", buscar);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", buscar);
+    };
+  }, [veCalendario]);
+
   const encerrar = async () => {
     if (desenvolvimento && usuario?.includes("@")) return setAvisoSair(true); // login simulado
     if (casos && !compartilhada && !confirm("Sair agora apaga o resultado da conferência. Continuar?")) return;
@@ -585,6 +604,7 @@ export function App() {
       {trocarSenha && <TrocarSenha aoTrocar={() => setTrocarSenha(false)} aoSair={encerrar} />}
       <AvisoAtualizacao />
       <AvisosDeErro />
+      {veCalendario && <AvisoContas contas={contas} aoAbrir={pagina === "calendario" ? undefined : () => trocarPagina("calendario")} />}
       {avisoSair && (
         <p className="alerta aviso-topo" role="status">
           O login simulado de desenvolvimento (DEV_EMAIL) está ativo, então não há sessão para encerrar. Para testar o
@@ -627,10 +647,7 @@ export function App() {
                   </>
                 )
               ) : pagina === "calendario" ? (
-                <>
-                  <h1>Calendário de contas</h1>
-                  <p className="subtitulo">Em construção.</p>
-                </>
+                <Calendario contas={contas} aoMudar={recarregarContas} />
               ) : pagina === "juntar" ? (
                 <>
                   <h1>Juntar PDF</h1>

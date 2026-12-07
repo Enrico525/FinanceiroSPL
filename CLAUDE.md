@@ -11,7 +11,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   (Supabase Auth: e-mail e hash da senha); e o log dos represados (`represados_log`, sem nome nem valor, 30 dias);
   e a conferência do dia de "Repasses juntados" (`conferencia`, só dados lidos e decisões, até concluir ou a
   meia-noite) com o log dela (`conferencia_log`, só números, 30 dias); e os grupos de acesso (`grupos_acesso`: só nome
-  do grupo e páginas).
+  do grupo e páginas); e as contas do calendário (`contas`: nome, valor, vencimento, mensal e, por mês, valor e paga;
+  até alguém apagar; pedido do usuário em 07/12/2026).
 - **O PDF original nunca sai do navegador.** Só o texto extraído (por página) vai ao Worker.
 - **Chave da OpenAI só como Secret** (`OPENAI_API_KEY`). Nunca no frontend, repositório ou logs.
 - Chamadas à OpenAI sempre com `store: false`, sem tools, saída em JSON Schema estrito.
@@ -57,7 +58,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   mexe (senha, apagar) em usuárias comuns e na própria senha; conta de administradora só o principal mexe; a conta do
   principal ninguém mexe (só ele troca a própria senha); ninguém apaga a si mesmo. Pedido do usuário.
 - Grupos de acesso (04/12/2026, pedido do usuário): cada grupo libera **página por página** (Juntar PDF, Repasses
-  únicos, Repasses juntados, Represados, Calendário de contas — este em construção, 04/12/2026, para uma conta só além dos administradores). Tabela `grupos_acesso`
+  únicos, Repasses juntados, Represados, Calendário de contas — este pronto em 07/12/2026, para uma conta só além dos administradores). Tabela `grupos_acesso`
   (`supabase/grupos.sql`, `worker/grupos.ts`); quem está em cada grupo fica em `app_metadata.grupos` (lista de ids).
   A pessoa pode estar em vários grupos e soma as páginas; **sem grupo, não vê nenhuma** (decisão do usuário: quem já
   usava ficou sem grupo até ser colocado). Administradores veem todas. Criam, renomeiam e apagam grupos e põem as
@@ -273,6 +274,16 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   ou trocar recibos" (dois retângulos lado a lado, só em "Repasses juntados"). Recibo novo substitui os recibos do
   mesmo contrato e vencimento, como o extrato (confirmado pelo negócio). Recibo só de represado é separado e
   guardado como na conferência (os extratos já na tela entram de contexto em `separar`).
+- Calendário de contas (07/12/2026, pedido do usuário): página "Calendário de contas" com as contas a pagar da Special
+  numa grade do mês (lista no celular), guardadas no Supabase (`supabase/contas.sql`, `worker/contas.ts`). Conta
+  digitada ("Nova conta") ou importada de planilha **.xlsx ou .csv** (`src/planilha.ts`, sem biblioteca: o .xlsx é
+  descompactado pelo navegador; lê a primeira aba, `sheet1.xml`). Colunas: nome, valor e (previsão do) vencimento;
+  linha com valor ou data ilegível aparece como "ficou de fora"; conta igual (nome, valor e vencimento) não entra de
+  novo. A planilha não diz se é mensal: a pessoa marca na prévia ou na conta. Mensal repete no mesmo dia todo mês desde
+  o vencimento (dia 31 vira o último dia em mês curto); o valor de cada mês pode mudar (`meses`, só a diferença) e
+  cada mês é marcado como paga (`src/calendario.ts`). Totais do mês e do dia. **Aviso em qualquer página** (para quem
+  tem o calendário): não pagas vencidas (vermelho) e que vencem hoje ou amanhã; relê a cada 5 min com a aba à vista e
+  ao voltar para ela. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
 - Testes usam só dados fictícios. **Nunca** versionar PDFs ou textos reais (têm CPF, nomes, contas).

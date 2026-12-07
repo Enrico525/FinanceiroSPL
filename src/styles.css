@@ -474,3 +474,43 @@ strong.represado__valor { font-size: 1.05rem; }
 .chat__msg { align-self: flex-start; max-width: 85%; padding: 0.55rem 0.8rem; border-radius: var(--raio); background: var(--creme); border: 1px solid var(--linha); white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat__msg--minha { align-self: flex-end; background: var(--papel); }
 .chat__quem { display: block; font-size: 0.8rem; color: var(--suave-texto); margin-bottom: 0.15rem; }
+
+/* Calendário de contas */
+.aviso-contas--vencida { background: var(--diverge-fundo); border-color: var(--diverge-borda); border-left-color: var(--diverge); }
+.calendario__barra { margin-top: 0; }
+.calendario__mes { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.5rem; }
+.calendario__mes h2 { margin: 0; min-width: 12ch; text-align: center; font-family: var(--serifa); font-weight: 600; font-size: 1.6rem; color: var(--vinho); }
+.calendario__mes .botao--secundario { padding: 0.3rem 0.8rem; font-size: 1.2rem; line-height: 1; }
+.calendario__resumo { margin: 0.6rem 0 1rem; color: var(--suave-texto); font-variant-numeric: tabular-nums; }
+.calendario__resumo strong { color: var(--texto); }
+.calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.calendario__semana { font-size: 0.8rem; font-weight: 600; color: var(--suave-texto); text-align: center; padding: 0.25rem 0; }
+.calendario__dia { min-height: 6.5rem; background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 0.3rem; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.calendario__dia--vazio { background: none; border: none; }
+.calendario__dia--hoje { border: 2px solid var(--vinho); }
+.calendario__numero { font-size: 0.85rem; font-weight: 600; color: var(--suave-texto); }
+.calendario__dia--hoje .calendario__numero { color: var(--vinho); }
+.calendario__semana-curta { display: none; }
+.calendario__conta {
+  display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; cursor: pointer;
+  font: inherit; font-size: 0.78rem; line-height: 1.25; padding: 0.25rem 0.35rem; border-radius: 5px;
+  background: var(--creme); border: 1px solid var(--linha); border-left: 3px solid var(--linha-forte); color: var(--texto);
+}
+.calendario__conta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.calendario__conta strong { font-variant-numeric: tabular-nums; }
+.calendario__conta:hover { border-color: var(--vinho); }
+.calendario__conta:focus-visible { outline: 3px solid var(--vinho); outline-offset: 1px; }
+.calendario__conta--paga { background: var(--ok-fundo); border-color: var(--ok-borda); border-left-color: var(--ok); }
+.calendario__conta--paga span { text-decoration: line-through; text-decoration-color: rgb(0 0 0 / 0.3); }
+.calendario__conta--vencida { background: var(--diverge-fundo); border-color: var(--diverge-borda); border-left-color: var(--diverge); }
+.calendario__total { margin-top: auto; font-size: 0.75rem; font-weight: 600; text-align: right; color: var(--suave-texto); font-variant-numeric: tabular-nums; }
+.calendario__marcar { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+.calendario__importar { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.calendario__importar th, .calendario__importar td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--linha); }
+/* Celular: vira lista só com os dias que têm conta. */
+@media (max-width: 760px) {
+  .calendario { display: flex; flex-direction: column; }
+  .calendario__semana, .calendario__dia--vazio, .calendario__dia--livre { display: none; }
+  .calendario__dia { min-height: 0; }
+  .calendario__semana-curta { display: inline; }
+}

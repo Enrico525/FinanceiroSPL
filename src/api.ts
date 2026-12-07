@@ -1,4 +1,4 @@
-import type { Pagina, CodigoErro, Conferencia, PedidoAlerta, RespostaChat, Selado, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
+import type { Conta, ContaNova, Pagina, CodigoErro, Conferencia, PedidoAlerta, RespostaChat, Selado, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
 
 const MENSAGENS: Record<CodigoErro, string> = {
   nao_autenticado: "Sua sessão terminou. Recarregue a página para entrar novamente.",
@@ -123,3 +123,10 @@ export const definirAdmin = (id: string, admin: boolean) =>
 export const definirMaster = (id: string, master: boolean) =>
   chamar<{ ok: true }>("/api/admin/usuarias/master", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, admin: master }) });
 export const lerLogs = () => chamar<{ conferencia: LinhaLog[]; represados: LinhaLog[] }>("/api/admin/logs");
+
+// Calendário de contas (só com a página liberada).
+export const listarContas = () => chamar<Conta[]>("/api/contas");
+export const criarContas = (contas: ContaNova[]) =>
+  chamar<{ ok: true }>("/api/contas", { method: "POST", headers: DO_APP, body: JSON.stringify({ contas }) });
+export const mudarConta = (conta: Conta) => chamar<{ ok: true }>("/api/contas/mudar", { method: "POST", headers: DO_APP, body: JSON.stringify(conta) });
+export const apagarConta = (id: string) => chamar<{ ok: true }>("/api/contas/apagar", { method: "POST", headers: DO_APP, body: JSON.stringify({ id }) });
