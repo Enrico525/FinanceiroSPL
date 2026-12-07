@@ -2,7 +2,7 @@
 import type { PedidoApagar, PedidoGuardar, Represado } from "../shared/contrato";
 import { ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
-import { criarPedidoApagar } from "./sessao";
+import { criarPedidoApagar, lerPedidoApagar } from "./sessao";
 
 export class ErroBanco extends Error {}
 
@@ -69,7 +69,7 @@ export async function pedirApagarRepresados(env: Ambiente, { ids }: PedidoApagar
     `Pedido por: ${usuario}`,
     `Contratos: ${contratos.join(", ") || "-"}`,
     `Documentos: ${linhas.length}`,
-    "Abra o link (vale 7 dias) e confirme no app.",
+    "Abra o link (vale 7 dias) e confirme no app, ou responda /apagar em cima desta mensagem (apaga em até 1 minuto).",
   ].join("\n");
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
     method: "POST",
@@ -85,4 +85,46 @@ export async function pedirApagarRepresados(env: Ambiente, { ids }: PedidoApagar
     throw new ErroAlerta();
   });
   if (!r.ok) throw new ErroAlerta();
+}
+
+const ehApagar = (texto: string) => /^\/?apagar(@\w+)?$/i.test(texto.trim());
+
+/**
+ * Cron de cada minuto: "/apagar" respondido pelo responsável em cima de um pedido apaga os ids assinados no link do
+ * pedido. Lê as pendentes do bot (getUpdates sem confirmar, como o chat), então vê a mesma resposta por 24 h: só avisa
+ * quando apagou algo de fato, e a segunda vez não acha mais nada.
+ */
+export async function apagarPedidosRespondidos(env: Ambiente): Promise<void> {
+  if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getUpdates?allowed_updates=%5B%22message%22%5D`);
+  if (!r.ok) throw new ErroAlerta();
+  type Msg = {
+    text?: unknown;
+    chat?: { id?: unknown };
+    reply_to_message?: { message_id?: unknown; reply_markup?: { inline_keyboard?: { url?: unknown }[][] } };
+  };
+  const { result } = (await r.json()) as { result?: { message?: Msg }[] };
+  for (const { message: m } of result ?? []) {
+    if (!m || String(m.chat?.id) !== env.TELEGRAM_CHAT_ID || typeof m.text !== "string" || !ehApagar(m.text)) continue;
+    const url = m.reply_to_message?.reply_markup?.inline_keyboard?.flat().find((b) => typeof b.url === "string" && b.url.includes("#apagar="))?.url;
+    // Só o link assinado vale: sem ele (ou alterado), a resposta é ignorada.
+    const pedido = typeof url === "string" ? await lerPedidoApagar(url.split("#apagar=")[1], env) : null;
+    if (!pedido) continue;
+    const apagados = (await (
+      await supabase(env, `represados?id=in.(${pedido.ids.join(",")})&select=id`, {
+        method: "DELETE",
+        headers: { Prefer: "return=representation", "X-Usuario": "Telegram (responsável)" },
+      })
+    ).json()) as unknown[];
+    if (!apagados.length) continue;
+    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: env.TELEGRAM_CHAT_ID,
+        text: `✅ Apagados ${apagados.length} documento(s) dos represados (contratos ${pedido.contratos.join(", ") || "-"}).`,
+        reply_parameters: { message_id: m.reply_to_message?.message_id, allow_sending_without_reply: true },
+      }),
+    }).catch(() => undefined);
+  }
 }

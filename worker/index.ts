@@ -8,7 +8,7 @@ import { apagarConferencia, ErroConflito, lerConferencia, registrarConflito, sal
 import { apagarConta, criarContas, listarContas, mudarConta } from "./contas";
 import { confirmarCodigo, entrar } from "./login";
 import { analisarComOpenAI, ErroAnalise } from "./openai";
-import { apagarRepresados, apagarTodosRepresados, pedirApagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
+import { apagarPedidosRespondidos, apagarRepresados, apagarTodosRepresados, pedirApagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
 import { erro, json, requisicaoDoApp } from "./resposta";
 import { apagarSessao, lerPedidoApagar } from "./sessao";
 
@@ -330,7 +330,10 @@ export default {
     }
   },
 
-  async scheduled(_controle: ScheduledController, env: Ambiente): Promise<void> {
+  async scheduled(controle: ScheduledController, env: Ambiente): Promise<void> {
+    // Cada minuto: "/apagar" respondido no Telegram em cima de um pedido de apagar represados.
+    if (controle.cron !== "0 3 * * *")
+      return apagarPedidosRespondidos(env).catch(() => console.error(JSON.stringify({ evento: "erro_cron", codigo: "falha_apagar_telegram" })));
     // Meia-noite de Brasília: a conferência do dia não passa para o dia seguinte (os represados ficam).
     // Também conta como atividade e impede o Supabase grátis de pausar.
     await apagarConferencia(env).catch(() =>
