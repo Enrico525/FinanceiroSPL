@@ -878,41 +878,6 @@ describe("área do administrador", () => {
       }
     });
 
-    it("pedir para apagar a conferência do dia: link até a meia-noite; principal/master ou /apagar apagam", async () => {
-      const TG = { ...NOMEADA, TELEGRAM_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" };
-      rest = { status: 200, corpo: '[{"id":1}]' };
-      expect((await chamar("/api/conferencia/pedir-apagar", {}, TG)).status).toBe(200);
-      const msg = JSON.parse(chamadas.find((c) => c.url.includes("api.telegram.org"))!.init.body as string);
-      expect(msg.text).toContain("conferência do dia");
-      const link: string = msg.reply_markup.inline_keyboard[0][0].url;
-      const token = link.split("#apagar=")[1];
-      const exp = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp * 1000;
-      expect(exp - Date.now()).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
-
-      chamadas.length = 0;
-      expect((await chamar("/api/admin/apagar-pedido", { token }, TG)).status).toBe(404); // não é administrador
-      usuaria = { id: ID, email: EMAIL, app_metadata: { master: true } };
-      expect((await chamar("/api/admin/apagar-pedido", { token }, TG)).status).toBe(200);
-      expect(doBanco().map((c) => c.url.split("/rest/v1/")[1])).toEqual(["conferencia?id=eq.1&select=id", "conferencia_log"]);
-      expect(doBanco().some((c) => c.url.includes("represados"))).toBe(false);
-
-      // "/apagar" no Telegram em cima do pedido também apaga (cron de cada 30 minutos).
-      const env = await ambiente(TG);
-      const fetchAntes = globalThis.fetch;
-      globalThis.fetch = (async (url: string, init: RequestInit = {}) =>
-        url.includes("/getUpdates")
-          ? Response.json({ result: [{ message: { text: "/apagar", chat: { id: 42 }, reply_to_message: { message_id: 9, reply_markup: { inline_keyboard: [[{ url: link }]] } } } }] })
-          : fetchAntes(url, init)) as typeof fetch;
-      try {
-        chamadas.length = 0;
-        await worker.scheduled({ cron: "*/30 * * * *" } as ScheduledController, env);
-        expect(doBanco()[0].url).toContain("conferencia?id=eq.1");
-        expect(JSON.parse(chamadas.find((c) => c.url.includes("sendMessage"))!.init.body as string).text).toContain("Conferência do dia");
-      } finally {
-        globalThis.fetch = fetchAntes;
-      }
-    });
-
     it("sem a permissão (ou tirada), volta a não ver a área", async () => {
       usuaria = { id: ID, email: EMAIL, app_metadata: { admin: false } };
       expect((await chamar("/api/admin/usuarias", undefined, NOMEADA)).status).toBe(404);

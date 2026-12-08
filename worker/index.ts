@@ -4,7 +4,7 @@ import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos
 import { buscarRespostas, encerrarChamado, enviarAlerta, ErroAlerta, ErroSelo } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
-import { apagarConferencia, pedirApagarConferencia, ErroConflito, lerConferencia, registrarConflito, salvarConferencia } from "./conferencia";
+import { apagarConferencia, ErroConflito, lerConferencia, registrarConflito, salvarConferencia } from "./conferencia";
 import { apagarConta, criarContas, listarContas, mudarConta } from "./contas";
 import { confirmarCodigo, entrar } from "./login";
 import { analisarComOpenAI, ErroAnalise } from "./openai";
@@ -114,8 +114,7 @@ export default {
           const pedido = PedidoApagarPeloLink.safeParse(lido.corpo);
           const assinado = pedido.success ? await lerPedidoApagar(pedido.data.token, env) : null;
           if (!assinado || !chefe) return erro("requisicao_invalida");
-          if (assinado.conferencia) await apagarConferencia(env, usuario);
-          else await apagarRepresados(env, { ids: assinado.ids }, usuario);
+          await apagarRepresados(env, { ids: assinado.ids }, usuario);
           return json({ ok: true });
         }
         if (url.pathname === "/api/admin/usuarias") {
@@ -236,13 +235,6 @@ export default {
           if (!pedido.success) return erro("requisicao_invalida");
           await apagarRepresados(env, pedido.data, usuario);
         }
-        return json({ ok: true });
-      }
-
-      if (url.pathname === "/api/conferencia/pedir-apagar" && request.method === "POST") {
-        if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
-        if (!(await env.LIMITADOR.limit({ key: `alerta:${usuario}` })).success) return erro("limite_requisicoes");
-        await pedirApagarConferencia(env, usuario, url.origin);
         return json({ ok: true });
       }
 

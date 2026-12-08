@@ -3,10 +3,10 @@ import { apagarPeloLink, listarRepresados } from "../api";
 import { Janela } from "./Janela";
 
 /** Lê o que o link pede só para mostrar; quem confere a assinatura é o Worker ao apagar. */
-function lerToken(token: string): { ids: number[]; contratos: string[]; por: string; exp: number; conferencia?: true } | null {
+function lerToken(token: string): { ids: number[]; contratos: string[]; por: string; exp: number } | null {
   try {
     const p = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
-    return Array.isArray(p.ids) || p.conferencia === true ? p : null;
+    return Array.isArray(p.ids) ? p : null;
   } catch {
     return null;
   }
@@ -22,7 +22,7 @@ export function ApagarPeloLink({ token, pode, aoFechar }: { token: string; pode:
   const vencido = !pedido || pedido.exp * 1000 < Date.now();
 
   useEffect(() => {
-    if (!pode || vencido || pedido.conferencia) return;
+    if (!pode || vencido) return;
     listarRepresados().then((r) => {
       const ids = new Set(pedido.ids);
       const meus = r.itens.filter((i) => ids.has(i.id));
@@ -44,24 +44,13 @@ export function ApagarPeloLink({ token, pode, aoFechar }: { token: string; pode:
   };
 
   return (
-    <Janela titulo={pedido?.conferencia ? "Pedido para apagar a conferência do dia" : "Pedido para apagar represados"} aoFechar={aoFechar}>
+    <Janela titulo="Pedido para apagar represados" aoFechar={aoFechar}>
       {!pode ? (
         <p>Só o administrador principal ou um adm master pode apagar pelo link.</p>
       ) : vencido ? (
-        <p>Este link não vale mais (venceu ou está incompleto). Apague pela página Administrador.</p>
+        <p>Este link não vale mais (passou de 7 dias ou está incompleto). Apague pela página Administrador.</p>
       ) : estado === "feito" ? (
         <p role="status">Pronto: os documentos foram apagados do banco.</p>
-      ) : pedido.conferencia ? (
-        <>
-          <p>
-            Pedido por <strong>{pedido.por}</strong>: apagar a <strong>conferência do dia</strong> (Repasses juntados)? Não dá para desfazer.
-          </p>
-          <div className="acoes">
-            <button type="button" className="botao" disabled={estado === "apagando"} onClick={apagar}>
-              {estado === "apagando" ? "Apagando…" : "Apagar do banco"}
-            </button>
-          </div>
-        </>
       ) : (
         <>
           <p>

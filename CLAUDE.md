@@ -283,10 +283,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   conta, lançamentos manuais); salva 1 s depois da última mudança e busca a cada 30 s (só com a aba à vista, 04/12/2026) e ao voltar para a aba.
   Versão no banco: se as duas salvam juntas, a segunda recebe "a outra pessoa mudou", a tela recarrega e ela repete
   o clique (nada se perde em silêncio). Sem botão de concluir (tirado em 07/12/2026, pedido do
-  usuário; rota `/api/conferencia/apagar` removida): só o cron das 03:00 UTC (meia-noite de Brasília) apaga.
-  "Pedir para apagar" (08/12/2026, pedido do usuário): com a conferência na tela, manda ao Telegram o pedido de apagar
-  a conferência do dia, igual ao dos represados (link com pop-up ou `/apagar`; só principal e masters), com o token
-  marcado `conferencia` e válido só até a meia-noite de Brasília, para não apagar a conferência de outro dia. **Os represados nunca são apagados por isso.**
+  usuário; rota `/api/conferencia/apagar` removida): só o cron das 03:00 UTC (meia-noite de Brasília) apaga. **Os represados nunca são apagados por isso.**
   Total do NIDO digitado e pesquisas não são guardados; "Repasses únicos" continua só na memória. Log
   `conferencia_log` (pedido do negócio): uma linha por ação (conferiu, analisou de novo, excluiu, restaurou,
   liberou/desfez, aceitou/desfez, trocou conta, lançou/tirou manual, concluiu, limpeza automática, conflito) com
