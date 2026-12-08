@@ -43,3 +43,18 @@ revoke execute on function public.conferencia_log_limpar() from public, anon, au
 drop trigger if exists conferencia_log_limpar on public.conferencia_log;
 create trigger conferencia_log_limpar after insert on public.conferencia_log
   for each statement execute function public.conferencia_log_limpar();
+
+-- Conferências concluídas no dia ("Concluir conferência", 08/12/2026): a tela de quem concluiu fica limpa para outra
+-- conferência, e o administrador vê e baixa estas na página Administrador. Só dados lidos e decisões, como a
+-- `conferencia`; apagadas pelo cron à meia-noite de Brasília (ou pelo "Limpar" do administrador).
+create table if not exists public.conferencias_concluidas (
+  id bigint generated always as identity primary key,
+  base jsonb not null,
+  decisoes jsonb not null,
+  concluida_por text not null,
+  concluida_em timestamptz not null default now()
+);
+alter table public.conferencias_concluidas enable row level security;
+revoke all on public.conferencias_concluidas from anon, authenticated, service_role;
+grant select, insert, delete on public.conferencias_concluidas to service_role;
+grant usage on sequence public.conferencias_concluidas_id_seq to service_role;

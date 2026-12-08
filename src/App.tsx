@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { caixasDosRepresados } from "./represados";
 import { ApagarPeloLink } from "./components/ApagarPeloLink";
-import { apagarRepresados, pedirApagarRepresados, buscarUsuario, listarContas, SESSAO_ENCERRADA, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
+import { apagarRepresados, concluirConferencia, pedirApagarRepresados, buscarUsuario, listarContas, SESSAO_ENCERRADA, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
 import { PAGINAS } from "./paginas";
 import type { Pagina as PaginaLiberavel, AcaoConferencia, Conferencia, DecisoesConferencia, ItemLog } from "../shared/contrato";
 import { alertar, esquecerAlertas } from "./alerta";
@@ -190,7 +190,7 @@ export function App() {
     if (!c) {
       if (atual.current.versao !== null || tudo) {
         limparTudo();
-        setAvisoConferencia("A conferência do dia foi apagada do banco (limpeza da meia-noite ou pelo administrador).");
+        setAvisoConferencia("A conferência do dia foi concluída ou apagada (por outra pessoa, pela limpeza da meia-noite ou pelo administrador).");
       }
       return;
     }
@@ -246,6 +246,27 @@ export function App() {
     if (!pendente.current) return fila.current;
     clearTimeout(pendente.current);
     return (fila.current = fila.current.then(salvar));
+  };
+
+  // "Concluir conferência": não apaga do banco; vai para as concluídas do dia (o administrador vê até a meia-noite) e a
+  // tela fica limpa para outra conferência.
+  const [concluindo, setConcluindo] = useState(false);
+  const concluirDoDia = async () => {
+    if (!confirm("Concluir a conferência? A tela fica limpa para outra conferência; o administrador continua vendo esta até a meia-noite.")) return;
+    setConcluindo(true);
+    try {
+      await descarregar();
+      const versao = atual.current.versao;
+      if (versao === null) throw new Error("A conferência ainda não foi salva no banco. Tente de novo em alguns segundos.");
+      await concluirConferencia(versao);
+      limparTudo();
+      setAvisoConferencia("Conferência concluída. Pode começar outra.");
+    } catch (e) {
+      alert((e as Error).message);
+      if (e instanceof ErroApi && e.codigo === "conferencia_mudou") await buscar(true);
+    } finally {
+      setConcluindo(false);
+    }
   };
 
   useEffect(() => {
@@ -839,7 +860,11 @@ export function App() {
                           Trocar os recibos
                         </button>
                       </>
-                    ) : null /* "Repasses juntados": sem botão de concluir; só o cron da meia-noite apaga (pedido do usuário, 07/12/2026) */}
+                    ) : compartilhada ? (
+                      <button type="button" className="botao" disabled={concluindo} onClick={concluirDoDia}>
+                        {concluindo ? "Concluindo…" : "Concluir conferência"}
+                      </button>
+                    ) : null}
                   </div>
 
                   {casos && pagina !== "represados" && separados.length > 0 && (

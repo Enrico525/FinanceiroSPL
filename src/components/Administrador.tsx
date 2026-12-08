@@ -20,6 +20,7 @@ import {
   type Represados,
   deslogarUsuaria,
   lerConferencia,
+  listarConcluidas,
   lerLogs,
   listarUsuarias,
   trocarSenha,
@@ -207,16 +208,22 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
     if (u) acao(u);
   };
 
+  const baixar = (dados: unknown, nome: string) => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" }));
+    link.download = nome;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
   const copiarConferencia = () =>
     fazer(async () => {
       const r = await lerConferencia(null);
-      if (!("conferencia" in r) || !r.conferencia) throw new Error("Não há conferência do dia guardada agora.");
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([JSON.stringify(r.conferencia, null, 2)], { type: "application/json" }));
-      link.download = `conferencia-do-dia-${new Date().toISOString().slice(0, 10)}.json`;
-      link.click();
-      URL.revokeObjectURL(link.href);
-    }, "Cópia da conferência do dia salva no computador.");
+      if (!("conferencia" in r) || !r.conferencia) throw new Error("Não há conferência em andamento agora.");
+      baixar(r.conferencia, `conferencia-do-dia-${new Date().toISOString().slice(0, 10)}.json`);
+    }, "Cópia da conferência em andamento salva no computador.");
+  // Concluídas hoje ("Concluir conferência" em Repasses juntados): ficam até a limpeza da meia-noite.
+  const [concluidas, setConcluidas] = useState<Awaited<ReturnType<typeof listarConcluidas>> | null>(null);
+  const verConcluidas = () => fazer(async () => setConcluidas(await listarConcluidas()), "");
 
   return (
     <>
@@ -270,7 +277,7 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
             <legend>Limpar o banco de dados</legend>
             <label>
               <input type="checkbox" checked={limparConferencia} onChange={(e) => setLimparConferencia(e.target.checked)} /> Conferência do dia (Repasses
-              juntados)
+              juntados), a em andamento e as concluídas hoje
             </label>
             <label>
               <input type="checkbox" checked={limparRepresados} onChange={(e) => setLimparRepresados(e.target.checked)} /> Todos os represados guardados (os
@@ -524,8 +531,35 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
           cuidado).
         </p>
         <button type="button" className="botao botao--secundario" disabled={ocupado} onClick={copiarConferencia}>
-          Baixar cópia da conferência do dia
+          Baixar cópia da conferência em andamento
         </button>
+        <h3>Concluídas hoje</h3>
+        <p className="caso__meta">As conferências que alguém concluiu hoje. A limpeza da meia-noite apaga todas.</p>
+        <button type="button" className="botao botao--secundario" disabled={ocupado} onClick={verConcluidas}>
+          {concluidas ? "Atualizar a lista" : "Ver as concluídas hoje"}
+        </button>
+        {concluidas &&
+          (concluidas.length === 0 ? (
+            <p className="caso__meta">Nenhuma conferência concluída hoje.</p>
+          ) : (
+            <ul>
+              {concluidas.map((c) => {
+                const quando = new Date(c.concluida_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+                return (
+                  <li key={c.id}>
+                    {quando} · {c.concluida_por} · {c.base.repasses.length} extrato(s), {c.base.recibos.length} recibo(s){" "}
+                    <button
+                      type="button"
+                      className="botao botao--texto"
+                      onClick={() => baixar(c, `conferencia-concluida-${c.concluida_em.slice(0, 10)}-${quando.replace(":", "h")}.json`)}
+                    >
+                      Baixar
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
       </section>
 
       <section className="admin">

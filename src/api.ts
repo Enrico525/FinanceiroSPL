@@ -1,4 +1,4 @@
-import type { Conta, ContaNova, Pagina, CodigoErro, Conferencia, PedidoAlerta, RespostaChat, Selado, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
+import type { Conta, ContaNova, Pagina, CodigoErro, Conferencia, ConferenciaConcluida, PedidoAlerta, RespostaChat, Selado, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
 
 const MENSAGENS: Record<CodigoErro, string> = {
   nao_autenticado: "Sua sessão terminou. Recarregue a página para entrar novamente.",
@@ -93,6 +93,11 @@ export const encerrarChamado = (grupos: Selado[], avisar: boolean) =>
 export const lerConferencia = (versao: number | null) =>
   chamar<{ mesma: true } | { conferencia: Conferencia | null }>(`/api/conferencia${versao ? `?versao=${versao}` : ""}`);
 
+/** "Concluir conferência": a do banco vai para as concluídas do dia (o administrador vê) e a tela fica livre. */
+export const concluirConferencia = (versao: number) =>
+  chamar<{ ok: true }>("/api/conferencia/concluir", { method: "POST", headers: DO_APP, body: JSON.stringify({ versao }) });
+/** Só administradores: as conferências concluídas hoje, com os dados para baixar. */
+export const listarConcluidas = () => chamar<ConferenciaConcluida[]>("/api/admin/conferencias");
 export const salvarConferencia = (pedido: PedidoConferencia) =>
   chamar<{ versao: number }>("/api/conferencia", { method: "POST", headers: DO_APP, body: JSON.stringify(pedido) });
 

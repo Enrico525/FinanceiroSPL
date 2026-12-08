@@ -1,5 +1,5 @@
 // Conferência do dia compartilhada (supabase/conferencia.sql): uma linha só (id = 1), via REST (PostgREST).
-import type { Conferencia, ItemLog, PedidoConferencia } from "../shared/contrato";
+import type { Conferencia, ConferenciaConcluida, ItemLog, PedidoConferencia } from "../shared/contrato";
 import type { Ambiente } from "./ambiente";
 import { ErroBanco } from "./represados";
 
@@ -77,8 +77,39 @@ export const registrarConflito = (env: Ambiente, usuario: string) =>
 
 /** Cron da meia-noite (ou administrador, com `usuario`): apaga a conferência do dia; loga só se havia algo. */
 export async function apagarConferencia(env: Ambiente, usuario?: string): Promise<void> {
-  const r = await ok(rest(env, "conferencia?id=eq.1&select=id", { method: "DELETE", headers: { Prefer: "return=representation" } }));
-  const apagou = ((await r.json()) as unknown[]).length > 0;
+  const apagar = async (caminho: string) =>
+    ((await (await ok(rest(env, caminho, { method: "DELETE", headers: { Prefer: "return=representation" } }))).json()) as unknown[]).length > 0;
+  // A conferência em andamento e as concluídas no dia.
+  const apagou = [await apagar("conferencia?id=eq.1&select=id"), await apagar("conferencias_concluidas?id=gt.0&select=id")].includes(true);
   if (apagou)
     await registrar(env, [{ acao: usuario ? "limpou_admin" : "limpeza_automatica", contrato: "", extrato: "" }], usuario ?? "limpeza automática");
+}
+
+/**
+ * "Concluir conferência" (08/12/2026): a conferência em andamento vai para `conferencias_concluidas` (o administrador vê
+ * e baixa até a meia-noite) e a linha da tela sai, para começar outra. Copia antes de apagar: se a outra pessoa mudou
+ * no meio, desfaz a cópia e recusa (ErroConflito), sem perder nada.
+ */
+export async function concluirConferencia(env: Ambiente, versao: number, usuario: string): Promise<void> {
+  const [linha] = (await (await ok(rest(env, "conferencia?select=versao,base,decisoes&id=eq.1"))).json()) as Conferencia[];
+  if (!linha || linha.versao !== versao) throw new ErroConflito();
+  const copia = await ok(
+    rest(env, "conferencias_concluidas?select=id", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ base: linha.base, decisoes: linha.decisoes, concluida_por: usuario }),
+    }),
+  );
+  const [{ id }] = (await copia.json()) as { id: number }[];
+  const saiu = await ok(rest(env, `conferencia?id=eq.1&versao=eq.${versao}&select=id`, { method: "DELETE", headers: { Prefer: "return=representation" } }));
+  if (!((await saiu.json()) as unknown[]).length) {
+    await rest(env, `conferencias_concluidas?id=eq.${id}`, { method: "DELETE" });
+    throw new ErroConflito();
+  }
+  await registrar(env, [{ acao: "concluiu", contrato: "", extrato: "" }], usuario);
+}
+
+/** Área do administrador: as conferências concluídas hoje, com os dados para baixar. */
+export async function listarConcluidas(env: Ambiente): Promise<ConferenciaConcluida[]> {
+  return (await (await ok(rest(env, "conferencias_concluidas?select=id,concluida_por,concluida_em,base,decisoes&order=id"))).json()) as ConferenciaConcluida[];
 }
