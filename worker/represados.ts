@@ -1,7 +1,6 @@
 // Repasses represados no Supabase (tabela em supabase/represados.sql), via REST (PostgREST), sem biblioteca.
 import type { PedidoApagar, PedidoGuardar, Represado } from "../shared/contrato";
 import { ErroAlerta } from "./alerta";
-import { apagarConferencia } from "./conferencia";
 import type { Ambiente } from "./ambiente";
 import { criarPedidoApagar, lerPedidoApagar } from "./sessao";
 
@@ -72,12 +71,6 @@ export async function pedirApagarRepresados(env: Ambiente, { ids }: PedidoApagar
     `Documentos: ${linhas.length}`,
     "Abra o link (vale 7 dias) e confirme no app, ou responda /apagar em cima desta mensagem (apaga em até 30 minutos).",
   ].join("\n");
-  await mandarPedido(env, texto, `${origem}/#apagar=${token}`);
-}
-
-/** Pedido de apagar no Telegram do responsável, com o botão do link assinado. */
-export async function mandarPedido(env: Ambiente, texto: string, link: string): Promise<void> {
-  if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) throw new ErroAlerta();
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -86,7 +79,7 @@ export async function mandarPedido(env: Ambiente, texto: string, link: string): 
       text: texto,
       link_preview_options: { is_disabled: true },
       // Fragmento (#): o token não vai em log de servidor; a tela lê e abre o pop-up.
-      reply_markup: { inline_keyboard: [[{ text: "Abrir no app para apagar", url: link }]] },
+      reply_markup: { inline_keyboard: [[{ text: "Abrir no app para apagar", url: `${origem}/#apagar=${token}` }]] },
     }),
   }).catch(() => {
     throw new ErroAlerta();
@@ -117,25 +110,21 @@ export async function apagarPedidosRespondidos(env: Ambiente): Promise<void> {
     // Só o link assinado vale: sem ele (ou alterado), a resposta é ignorada.
     const pedido = typeof url === "string" ? await lerPedidoApagar(url.split("#apagar=")[1], env) : null;
     if (!pedido) continue;
-    const quem = "Telegram (responsável)";
-    if (pedido.conferencia) {
-      if (await apagarConferencia(env, quem)) await responder(env, m.reply_to_message?.message_id, "✅ Conferência do dia (Repasses juntados) apagada.");
-      continue;
-    }
     const apagados = (await (
       await supabase(env, `represados?id=in.(${pedido.ids.join(",")})&select=id`, {
         method: "DELETE",
-        headers: { Prefer: "return=representation", "X-Usuario": quem },
+        headers: { Prefer: "return=representation", "X-Usuario": "Telegram (responsável)" },
       })
     ).json()) as unknown[];
-    if (apagados.length)
-      await responder(env, m.reply_to_message?.message_id, `✅ Apagados ${apagados.length} documento(s) dos represados (contratos ${pedido.contratos.join(", ") || "-"}).`);
+    if (!apagados.length) continue;
+    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: env.TELEGRAM_CHAT_ID,
+        text: `✅ Apagados ${apagados.length} documento(s) dos represados (contratos ${pedido.contratos.join(", ") || "-"}).`,
+        reply_parameters: { message_id: m.reply_to_message?.message_id, allow_sending_without_reply: true },
+      }),
+    }).catch(() => undefined);
   }
 }
-
-const responder = (env: Ambiente, mensagem: unknown, texto: string) =>
-  fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: texto, reply_parameters: { message_id: mensagem, allow_sending_without_reply: true } }),
-  }).catch(() => undefined);

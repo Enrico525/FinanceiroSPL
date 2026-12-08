@@ -10,7 +10,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   **Exceções, no Supabase:** os represados (ver Decisões), só os dados lidos e só até concluir; e as contas de login
   (Supabase Auth: e-mail e hash da senha); e o log dos represados (`represados_log`, sem nome nem valor, 30 dias);
   e a conferência do dia de "Repasses juntados" (`conferencia`, só dados lidos e decisões, até concluir ou a
-  meia-noite) com o log dela (`conferencia_log`, só números, 30 dias); e os grupos de acesso (`grupos_acesso`: só nome
+  meia-noite; as concluídas ficam em `conferencias_concluidas` até a meia-noite, só para o administrador) com o log dela (`conferencia_log`, só números, 30 dias); e os grupos de acesso (`grupos_acesso`: só nome
   do grupo e páginas); e as contas do calendário (`contas`: nome, descrição, cor, valor, vencimento, mensal, parcelas e, por mês, valor, dia e paga;
   até alguém apagar; pedido do usuário em 07/12/2026).
 - **O PDF original nunca sai do navegador.** Só o texto extraído (por página) vai ao Worker.
@@ -282,11 +282,12 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   lidos (nunca o PDF) e as decisões (excluídos, já pagos liberados, represados separados na leva, aceitos, trocas de
   conta, lançamentos manuais); salva 1 s depois da última mudança e busca a cada 30 s (só com a aba à vista, 04/12/2026) e ao voltar para a aba.
   Versão no banco: se as duas salvam juntas, a segunda recebe "a outra pessoa mudou", a tela recarrega e ela repete
-  o clique (nada se perde em silêncio). Sem botão de concluir (tirado em 07/12/2026, pedido do
-  usuário; rota `/api/conferencia/apagar` removida): só o cron das 03:00 UTC (meia-noite de Brasília) apaga.
-  "Pedir para apagar" (08/12/2026, pedido do usuário): com a conferência na tela, manda ao Telegram o pedido de apagar
-  a conferência do dia, igual ao dos represados (link com pop-up ou `/apagar`; só principal e masters), com o token
-  marcado `conferencia` e válido só até a meia-noite de Brasília, para não apagar a conferência de outro dia. **Os represados nunca são apagados por isso.**
+  o clique (nada se perde em silêncio). "Concluir conferência" (08/12/2026, pedido do usuário; o
+  "Concluir" de antes, que apagava, saiu em 07/12 e a rota `/api/conferencia/apagar` não existe mais): **não apaga** —
+  copia a conferência para `conferencias_concluidas` (quem e quando) e só então tira a linha da tela, para começar
+  outra (`concluirConferencia`; mudança da outra pessoa no meio desfaz a cópia e dá "a outra pessoa mudou"). Na
+  página Administrador, "Concluídas hoje" lista e baixa cada uma em JSON. O cron das 03:00 UTC (meia-noite de
+  Brasília) apaga a em andamento e as concluídas; o "Limpar" do administrador também. **Os represados nunca são apagados por isso.**
   Total do NIDO digitado e pesquisas não são guardados; "Repasses únicos" continua só na memória. Log
   `conferencia_log` (pedido do negócio): uma linha por ação (conferiu, analisou de novo, excluiu, restaurou,
   liberou/desfez, aceitou/desfez, trocou conta, lançou/tirou manual, concluiu, limpeza automática, conflito) com

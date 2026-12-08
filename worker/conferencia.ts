@@ -1,8 +1,7 @@
 // Conferência do dia compartilhada (supabase/conferencia.sql): uma linha só (id = 1), via REST (PostgREST).
-import type { Conferencia, ItemLog, PedidoConferencia } from "../shared/contrato";
+import type { Conferencia, ConferenciaConcluida, ItemLog, PedidoConferencia } from "../shared/contrato";
 import type { Ambiente } from "./ambiente";
-import { ErroBanco, mandarPedido } from "./represados";
-import { criarPedidoApagar } from "./sessao";
+import { ErroBanco } from "./represados";
 
 /** A outra pessoa salvou antes (versão do banco mudou). */
 export class ErroConflito extends Error {}
@@ -77,29 +76,40 @@ export const registrarConflito = (env: Ambiente, usuario: string) =>
   registrar(env, [{ acao: "conflito", contrato: "", extrato: "" }], usuario);
 
 /** Cron da meia-noite (ou administrador, com `usuario`): apaga a conferência do dia; loga só se havia algo. */
-export async function apagarConferencia(env: Ambiente, usuario?: string): Promise<boolean> {
-  const r = await ok(rest(env, "conferencia?id=eq.1&select=id", { method: "DELETE", headers: { Prefer: "return=representation" } }));
-  const apagou = ((await r.json()) as unknown[]).length > 0;
+export async function apagarConferencia(env: Ambiente, usuario?: string): Promise<void> {
+  const apagar = async (caminho: string) =>
+    ((await (await ok(rest(env, caminho, { method: "DELETE", headers: { Prefer: "return=representation" } }))).json()) as unknown[]).length > 0;
+  // A conferência em andamento e as concluídas no dia.
+  const apagou = [await apagar("conferencia?id=eq.1&select=id"), await apagar("conferencias_concluidas?id=gt.0&select=id")].includes(true);
   if (apagou)
     await registrar(env, [{ acao: usuario ? "limpou_admin" : "limpeza_automatica", contrato: "", extrato: "" }], usuario ?? "limpeza automática");
-  return apagou;
 }
 
 /**
- * "Pedir para apagar" em Repasses juntados: link no Telegram para o principal ou um master apagar a conferência do dia.
- * Vale só até a meia-noite de Brasília (03:00 UTC): depois disso o cron já apagou e seria a conferência de outro dia.
+ * "Concluir conferência" (08/12/2026): a conferência em andamento vai para `conferencias_concluidas` (o administrador vê
+ * e baixa até a meia-noite) e a linha da tela sai, para começar outra. Copia antes de apagar: se a outra pessoa mudou
+ * no meio, desfaz a cópia e recusa (ErroConflito), sem perder nada.
  */
-export async function pedirApagarConferencia(env: Ambiente, usuario: string, origem: string, agora = Date.now()): Promise<void> {
-  const r = await ok(rest(env, "conferencia?id=eq.1&select=id"));
-  if (!((await r.json()) as unknown[]).length) throw new ErroBanco();
-  const corte = new Date(agora);
-  corte.setUTCHours(3, 0, 0, 0);
-  if (corte.getTime() <= agora) corte.setUTCDate(corte.getUTCDate() + 1);
-  const token = await criarPedidoApagar({ ids: [], contratos: [], por: usuario, conferencia: true }, env, Math.ceil((corte.getTime() - agora) / 1000));
-  const texto = [
-    "Pedido para apagar a conferência do dia (Repasses juntados)",
-    `Pedido por: ${usuario}`,
-    "Abra o link (vale até a meia-noite) e confirme no app, ou responda /apagar em cima desta mensagem (apaga em até 30 minutos).",
-  ].join("\n");
-  await mandarPedido(env, texto, `${origem}/#apagar=${token}`);
+export async function concluirConferencia(env: Ambiente, versao: number, usuario: string): Promise<void> {
+  const [linha] = (await (await ok(rest(env, "conferencia?select=versao,base,decisoes&id=eq.1"))).json()) as Conferencia[];
+  if (!linha || linha.versao !== versao) throw new ErroConflito();
+  const copia = await ok(
+    rest(env, "conferencias_concluidas?select=id", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ base: linha.base, decisoes: linha.decisoes, concluida_por: usuario }),
+    }),
+  );
+  const [{ id }] = (await copia.json()) as { id: number }[];
+  const saiu = await ok(rest(env, `conferencia?id=eq.1&versao=eq.${versao}&select=id`, { method: "DELETE", headers: { Prefer: "return=representation" } }));
+  if (!((await saiu.json()) as unknown[]).length) {
+    await rest(env, `conferencias_concluidas?id=eq.${id}`, { method: "DELETE" });
+    throw new ErroConflito();
+  }
+  await registrar(env, [{ acao: "concluiu", contrato: "", extrato: "" }], usuario);
+}
+
+/** Área do administrador: as conferências concluídas hoje, com os dados para baixar. */
+export async function listarConcluidas(env: Ambiente): Promise<ConferenciaConcluida[]> {
+  return (await (await ok(rest(env, "conferencias_concluidas?select=id,concluida_por,concluida_em,base,decisoes&order=id"))).json()) as ConferenciaConcluida[];
 }

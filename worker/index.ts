@@ -1,10 +1,10 @@
-import { Conta, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { Conta, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoConcluir, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
 import { apagarGrupo, criarGrupo, ErroNomeRepetido, listarGrupos, mudarGrupo, paginasDosGrupos } from "./grupos";
 import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, definirMaster, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
 import { buscarRespostas, encerrarChamado, enviarAlerta, ErroAlerta, ErroSelo } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
-import { apagarConferencia, pedirApagarConferencia, ErroConflito, lerConferencia, registrarConflito, salvarConferencia } from "./conferencia";
+import { apagarConferencia, concluirConferencia, ErroConflito, lerConferencia, listarConcluidas, registrarConflito, salvarConferencia } from "./conferencia";
 import { apagarConta, criarContas, listarContas, mudarConta } from "./contas";
 import { confirmarCodigo, entrar } from "./login";
 import { analisarComOpenAI, ErroAnalise } from "./openai";
@@ -78,6 +78,7 @@ export default {
         if (request.method === "GET") {
           if (url.pathname === "/api/admin/usuarias") return json(await listarUsuarias(env));
           if (url.pathname === "/api/admin/logs") return json(await lerLogs(env));
+          if (url.pathname === "/api/admin/conferencias") return json(await listarConcluidas(env));
           if (url.pathname === "/api/admin/grupos") return json(await listarGrupos(env));
           return json({ erro: "requisicao_invalida" }, 404);
         }
@@ -114,8 +115,7 @@ export default {
           const pedido = PedidoApagarPeloLink.safeParse(lido.corpo);
           const assinado = pedido.success ? await lerPedidoApagar(pedido.data.token, env) : null;
           if (!assinado || !chefe) return erro("requisicao_invalida");
-          if (assinado.conferencia) await apagarConferencia(env, usuario);
-          else await apagarRepresados(env, { ids: assinado.ids }, usuario);
+          await apagarRepresados(env, { ids: assinado.ids }, usuario);
           return json({ ok: true });
         }
         if (url.pathname === "/api/admin/usuarias") {
@@ -239,17 +239,25 @@ export default {
         return json({ ok: true });
       }
 
-      if (url.pathname === "/api/conferencia/pedir-apagar" && request.method === "POST") {
-        if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
-        if (!(await env.LIMITADOR.limit({ key: `alerta:${usuario}` })).success) return erro("limite_requisicoes");
-        await pedirApagarConferencia(env, usuario, url.origin);
-        return json({ ok: true });
-      }
-
       if (url.pathname === "/api/conferencia" && request.method === "GET") {
         const v = url.searchParams.get("versao");
         if (v !== null && !/^[1-9][0-9]{0,9}$/.test(v)) return erro("requisicao_invalida");
         return json(await lerConferencia(env, v === null ? null : Number(v)));
+      }
+
+      if (url.pathname === "/api/conferencia/concluir" && request.method === "POST") {
+        if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
+        const lido = await lerCorpo(request);
+        if ("codigo" in lido) return erro(lido.codigo);
+        const pedido = PedidoConcluir.safeParse(lido.corpo);
+        if (!pedido.success) return erro("requisicao_invalida");
+        try {
+          await concluirConferencia(env, pedido.data.versao, usuario);
+          return json({ ok: true });
+        } catch (e) {
+          if (!(e instanceof ErroConflito)) throw e;
+          return erro("conferencia_mudou");
+        }
       }
 
       if (url.pathname === "/api/conferencia" && request.method === "POST") {

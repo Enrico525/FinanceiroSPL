@@ -195,6 +195,10 @@ export const PedidoConferencia = z.strictObject({
   acoes: z.array(ItemLog).max(100),
 });
 export type PedidoConferencia = z.infer<typeof PedidoConferencia>;
+/** "Concluir conferência": a versão que a tela tem (se a outra pessoa mudou depois, recusa). */
+export const PedidoConcluir = z.strictObject({ versao: z.int().positive() });
+/** Conferência concluída no dia (só o administrador vê, até a meia-noite). */
+export type ConferenciaConcluida = { id: number; concluida_por: string; concluida_em: string; base: BaseConferencia; decisoes: DecisoesConferencia };
 export type Conferencia = { versao: number; base: BaseConferencia; decisoes: DecisoesConferencia };
 
 // Alertas no Telegram (worker/alerta.ts): sinais de bug no app, não divergência de contrato. Nunca nome, CPF, conta

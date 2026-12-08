@@ -492,14 +492,54 @@ describe("conferência compartilhada (Supabase)", () => {
     expect(doBanco()).toEqual([]);
   });
 
-  it("cron da meia-noite apaga só a conferência e só loga se havia algo", async () => {
+  it("concluir: copia para as concluídas e só então tira a da tela; versão velha ou mudança no meio recusa sem perder", async () => {
+    const linha = JSON.stringify([{ versao: 3, base, decisoes }]);
+    let saiu = '[{"id":1}]';
+    const fetchAntes = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+      if (!url.includes("/rest/v1/conferencia")) return fetchAntes(url, init);
+      chamadas.push({ url, init });
+      if (url.includes("conferencia?select=")) return new Response(linha);
+      if (url.includes("conferencias_concluidas?select=id")) return new Response('[{"id":9}]');
+      if (url.includes("conferencia?id=eq.1&versao=")) return new Response(saiu);
+      return new Response("[]");
+    }) as typeof fetch;
+    try {
+      chamadas.length = 0;
+      expect((await pedir("/api/conferencia/concluir", { versao: 2 })).corpo).toEqual({ erro: "conferencia_mudou" });
+      expect(doBanco().map((c) => c.init.method ?? "GET")).toEqual(["GET"]);
+
+      chamadas.length = 0;
+      expect((await pedir("/api/conferencia/concluir", { versao: 3 })).status).toBe(200);
+      const passos = doBanco().map((c) => [c.init.method ?? "GET", c.url.split("/rest/v1/")[1]]);
+      expect(passos).toEqual([
+        ["GET", "conferencia?select=versao,base,decisoes&id=eq.1"],
+        ["POST", "conferencias_concluidas?select=id"],
+        ["DELETE", "conferencia?id=eq.1&versao=eq.3&select=id"],
+        ["POST", "conferencia_log"],
+      ]);
+      expect(corpoDe(1)).toEqual({ base, decisoes, concluida_por: EMAIL });
+      expect(corpoDe(3)).toEqual([{ acao: "concluiu", contrato: "", extrato: "", feito_por: EMAIL }]);
+
+      // A outra pessoa salvou entre a leitura e o apagar: a cópia sai e a conferência continua na tela.
+      saiu = "[]";
+      chamadas.length = 0;
+      expect((await pedir("/api/conferencia/concluir", { versao: 3 })).corpo).toEqual({ erro: "conferencia_mudou" });
+      expect(doBanco().at(-1)!.init.method).toBe("DELETE");
+      expect(doBanco().at(-1)!.url).toContain("conferencias_concluidas?id=eq.9");
+    } finally {
+      globalThis.fetch = fetchAntes;
+    }
+  });
+
+  it("cron da meia-noite apaga só a conferência (e as concluídas) e só loga se havia algo", async () => {
     const cron = async () => worker.scheduled({ cron: "0 3 * * *" } as ScheduledController, await ambiente());
     banco(200, "[]");
     await cron();
-    expect(doBanco().map((c) => c.url)).toEqual(["https://banco.exemplo.supabase.co/rest/v1/conferencia?id=eq.1&select=id"]);
+    expect(doBanco().map((c) => c.url.split("/rest/v1/")[1])).toEqual(["conferencia?id=eq.1&select=id", "conferencias_concluidas?id=gt.0&select=id"]);
     banco(200, '[{"id":1}]');
     await cron();
-    expect(corpoDe(1)).toEqual([{ acao: "limpeza_automatica", contrato: "", extrato: "", feito_por: "limpeza automática" }]);
+    expect(corpoDe(2)).toEqual([{ acao: "limpeza_automatica", contrato: "", extrato: "", feito_por: "limpeza automática" }]);
     expect(doBanco().some((c) => c.url.includes("represados"))).toBe(false);
   });
 });
@@ -815,10 +855,10 @@ describe("área do administrador", () => {
       rest = { status: 200, corpo: '[{"id":1}]' };
       expect((await chamar("/api/admin/limpar", { conferencia: true, represados: true }, NOMEADA)).status).toBe(200);
       const urls = doBanco().map((c) => c.url.split("/rest/v1/")[1]);
-      expect(urls).toEqual(["conferencia?id=eq.1&select=id", "conferencia_log", "represados?id=gt.0"]);
-      expect(JSON.parse(doBanco()[1].init.body as string)).toEqual([{ acao: "limpou_admin", contrato: "", extrato: "", feito_por: EMAIL }]);
-      expect(doBanco()[2].init.method).toBe("DELETE");
-      expect(new Headers(doBanco()[2].init.headers).get("X-Usuario")).toBe(EMAIL);
+      expect(urls).toEqual(["conferencia?id=eq.1&select=id", "conferencias_concluidas?id=gt.0&select=id", "conferencia_log", "represados?id=gt.0"]);
+      expect(JSON.parse(doBanco()[2].init.body as string)).toEqual([{ acao: "limpou_admin", contrato: "", extrato: "", feito_por: EMAIL }]);
+      expect(doBanco()[3].init.method).toBe("DELETE");
+      expect(new Headers(doBanco()[3].init.headers).get("X-Usuario")).toBe(EMAIL);
     });
 
     it("pedir para apagar: Telegram com link assinado; só principal/master apaga pelo link, e só os ids dele", async () => {
@@ -873,41 +913,6 @@ describe("área do administrador", () => {
           await cron();
           expect(doBanco()).toEqual([]);
         }
-      } finally {
-        globalThis.fetch = fetchAntes;
-      }
-    });
-
-    it("pedir para apagar a conferência do dia: link até a meia-noite; principal/master ou /apagar apagam", async () => {
-      const TG = { ...NOMEADA, TELEGRAM_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" };
-      rest = { status: 200, corpo: '[{"id":1}]' };
-      expect((await chamar("/api/conferencia/pedir-apagar", {}, TG)).status).toBe(200);
-      const msg = JSON.parse(chamadas.find((c) => c.url.includes("api.telegram.org"))!.init.body as string);
-      expect(msg.text).toContain("conferência do dia");
-      const link: string = msg.reply_markup.inline_keyboard[0][0].url;
-      const token = link.split("#apagar=")[1];
-      const exp = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp * 1000;
-      expect(exp - Date.now()).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
-
-      chamadas.length = 0;
-      expect((await chamar("/api/admin/apagar-pedido", { token }, TG)).status).toBe(404); // não é administrador
-      usuaria = { id: ID, email: EMAIL, app_metadata: { master: true } };
-      expect((await chamar("/api/admin/apagar-pedido", { token }, TG)).status).toBe(200);
-      expect(doBanco().map((c) => c.url.split("/rest/v1/")[1])).toEqual(["conferencia?id=eq.1&select=id", "conferencia_log"]);
-      expect(doBanco().some((c) => c.url.includes("represados"))).toBe(false);
-
-      // "/apagar" no Telegram em cima do pedido também apaga (cron de cada 30 minutos).
-      const env = await ambiente(TG);
-      const fetchAntes = globalThis.fetch;
-      globalThis.fetch = (async (url: string, init: RequestInit = {}) =>
-        url.includes("/getUpdates")
-          ? Response.json({ result: [{ message: { text: "/apagar", chat: { id: 42 }, reply_to_message: { message_id: 9, reply_markup: { inline_keyboard: [[{ url: link }]] } } } }] })
-          : fetchAntes(url, init)) as typeof fetch;
-      try {
-        chamadas.length = 0;
-        await worker.scheduled({ cron: "*/30 * * * *" } as ScheduledController, env);
-        expect(doBanco()[0].url).toContain("conferencia?id=eq.1");
-        expect(JSON.parse(chamadas.find((c) => c.url.includes("sendMessage"))!.init.body as string).text).toContain("Conferência do dia");
       } finally {
         globalThis.fetch = fetchAntes;
       }
