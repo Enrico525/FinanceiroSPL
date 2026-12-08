@@ -90,6 +90,8 @@ export const encerrarChamado = (grupos: Selado[], avisar: boolean) =>
   chamar<{ ok: true }>("/api/alerta/encerrar", { method: "POST", headers: DO_APP, body: JSON.stringify({ grupos, avisar }) });
 
 /** Conferência do dia compartilhada. Com `versao`, o Worker responde `{ mesma: true }` se nada mudou. */
+/** Manda ao Telegram do responsável o pedido de apagar a conferência do dia (link para confirmar no app). */
+export const pedirApagarConferencia = () => chamar<{ ok: true }>("/api/conferencia/pedir-apagar", { method: "POST", headers: DO_APP, body: "{}" });
 export const lerConferencia = (versao: number | null) =>
   chamar<{ mesma: true } | { conferencia: Conferencia | null }>(`/api/conferencia${versao ? `?versao=${versao}` : ""}`);
 

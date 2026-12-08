@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { caixasDosRepresados } from "./represados";
 import { ApagarPeloLink } from "./components/ApagarPeloLink";
-import { apagarRepresados, pedirApagarRepresados, buscarUsuario, listarContas, SESSAO_ENCERRADA, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
+import { apagarRepresados, pedirApagarConferencia, pedirApagarRepresados, buscarUsuario, listarContas, SESSAO_ENCERRADA, type Represados, ErroApi, guardarRepresados, lerConferencia, listarRepresados, sair, salvarConferencia } from "./api";
 import { PAGINAS } from "./paginas";
 import type { Pagina as PaginaLiberavel, AcaoConferencia, Conferencia, DecisoesConferencia, ItemLog } from "../shared/contrato";
 import { alertar, esquecerAlertas } from "./alerta";
@@ -458,6 +458,19 @@ export function App() {
     }
   };
 
+  const pedirApagarDoDia = async () => {
+    if (!confirm("Pedir ao responsável para apagar a conferência do dia? Ele recebe no Telegram e confirma.")) return;
+    setPedindo(true);
+    try {
+      await pedirApagarConferencia();
+      setAvisoConferencia("Pedido enviado: o responsável recebeu no Telegram e vai apagar a conferência do dia.");
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setPedindo(false);
+    }
+  };
+
   const pedirLimpeza = () => {
     if (casos && !confirm("Começar uma nova conferência? O resultado atual não poderá ser recuperado.")) return;
     limparTudo();
@@ -839,7 +852,12 @@ export function App() {
                           Trocar os recibos
                         </button>
                       </>
-                    ) : null /* "Repasses juntados": sem botão de concluir; só o cron da meia-noite apaga (pedido do usuário, 07/12/2026) */}
+                    ) : compartilhada ? (
+                      // Sem botão de concluir (só o cron da meia-noite apaga): a pessoa pede ao responsável pelo Telegram.
+                      <button type="button" className="botao botao--secundario" disabled={pedindo} onClick={pedirApagarDoDia}>
+                        {pedindo ? "Enviando pedido…" : "Pedir para apagar"}
+                      </button>
+                    ) : null}
                   </div>
 
                   {casos && pagina !== "represados" && separados.length > 0 && (
