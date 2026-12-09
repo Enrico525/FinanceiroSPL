@@ -809,6 +809,11 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
             <strong>{de(s.status).length}</strong> {s.titulo.toLowerCase()}
           </li>
         ))}
+        {represados.length > 0 && (
+          <li className="placar__item placar__item--represado nao-imprimir">
+            <strong>{represados.length}</strong> represado(s) · {reais(somaRepresados)}
+          </li>
+        )}
       </ul>
 
       {secoes.map((s) => {
