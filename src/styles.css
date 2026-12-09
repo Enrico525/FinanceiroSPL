@@ -256,6 +256,8 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 .placar__item--manual strong { color: var(--manual); }
 .placar__item--divergencia { background: var(--diverge-fundo); border-color: var(--diverge-borda); }
 .placar__item--divergencia strong { color: var(--diverge); }
+.placar__item--represado { border-color: var(--vinho); }
+.placar__item--represado strong { color: var(--vinho); }
 .resultado ul.casos { list-style: none; padding: 0; margin-top: 0.75rem; }
 .cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
 .cartao {
