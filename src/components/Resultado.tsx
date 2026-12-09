@@ -342,16 +342,16 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
             Total a repassar: <strong>{reais(t.geral)}</strong>
           </p>
           {!filtro && !dono && represados.length > 0 && (
-            <p className="totais__represados nao-imprimir">
-              Represados desta leva (fora do total), {represados.length} extrato(s): <strong>{reais(somaRepresados)}</strong>
-            </p>
+            <div className="totais__represados nao-imprimir">
+              <p>
+                Represados desta leva (fora do total), {represados.length} extrato(s): <strong>{reais(somaRepresados)}</strong>
+              </p>
+              <p className="totais__dia">
+                Total do dia com os represados: <b>{reais(t.geral + somaRepresados)}</b>
+              </p>
+            </div>
           )}
         </div>
-        {!filtro && !dono && represados.length > 0 && (
-          <p className="totais__dia nao-imprimir">
-            Total do dia com os represados: <b>{reais(t.geral + somaRepresados)}</b>
-          </p>
-        )}
         <p className="caso__meta">
           Soma do valor pago/a repassar de {t.repasses} extrato(s) desta conferência
           {manuaisDaqui.length > 0 && ` mais ${manuaisDaqui.length} lançamento(s) manual(is), que somam ${reais(t.manual)}`}.
