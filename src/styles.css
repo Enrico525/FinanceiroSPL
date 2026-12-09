@@ -385,6 +385,8 @@ strong.represado__valor { font-size: 1.05rem; }
 .totais__represados { margin: 0; font-size: 0.95rem; color: var(--suave-texto); text-align: right; }
 .totais__represados > p { margin: 0; }
 .totais__represados > .totais__dia { margin-top: 0.6rem; }
+.totais__represados > .totais__caucao { margin-top: 0.4rem; }
+.totais__represados .totais__caucao strong { color: var(--azul); }
 .totais__represados strong { display: block; line-height: 1.1; margin-top: 0.15rem; color: var(--manual); font-family: var(--serifa); font-weight: 600; font-size: 1.8rem; font-variant-numeric: lining-nums tabular-nums; }
 .totais__dia { display: block; margin: 0.6rem 0 0; font-size: 1.05rem; color: var(--suave-texto); }
 .totais__dia b { display: block; font-family: var(--serifa); font-weight: 600; font-size: 2.6rem; line-height: 1.1; letter-spacing: -0.01em; color: var(--texto); font-variant-numeric: lining-nums tabular-nums; }
