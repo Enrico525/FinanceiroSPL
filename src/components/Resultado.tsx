@@ -763,6 +763,9 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
   // Um extrato por vez: os demais recibos ficam sem extrato por definição, então essa seção não interessa.
   const secoes = modo === "um" ? SECOES.filter((s) => s.status !== "sem_extrato") : SECOES;
   const de = (s: Caso["status"]) => casos.filter((c) => c.status === s);
+  const caucoes = casos
+    .flatMap((c) => c.repasses.filter((r) => r.caucao).map((r) => ({ contrato: c.contrato, r })))
+    .sort((a, b) => Number(a.contrato) - Number(b.contrato));
   const caucaoRepresados = represados.reduce((n, r) => n + caucaoDe(r), 0);
   const somaRepresados = represados.reduce((n, r) => n + r.pago, 0) - caucaoRepresados;
 
@@ -868,6 +871,25 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
                 Depósito caução dos represados (fora da soma): <strong>{reais(caucaoRepresados)}</strong>
               </p>
             )}
+          </details>
+        </section>
+      )}
+
+      {caucoes.length > 0 && (
+        <section className="secao--manual nao-imprimir" aria-label="Depósito caução">
+          <details>
+            <summary>
+              <h2>Depósito caução ({caucoes.length})</h2>
+              <strong className="secao__soma">{reais(caucoes.reduce((n, { r }) => n + r.caucao, 0))}</strong>
+            </summary>
+            <p className="nota">Depósito caução nunca entra no Total a repassar.</p>
+            <ul className="seletor__lista">
+              {caucoes.map(({ contrato, r }) => (
+                <li key={r.id}>
+                  Contrato {contrato} · {r.proprietario} · {reais(r.caucao)}
+                </li>
+              ))}
+            </ul>
           </details>
         </section>
       )}
