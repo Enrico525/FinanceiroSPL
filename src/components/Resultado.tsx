@@ -823,14 +823,12 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
             </span>
           </li>
         )}
-        {caucoes.length > 0 && (
-          <li className="placar__item placar__item--represado nao-imprimir">
-            <strong>{caucoes.length}</strong>
-            <span className="placar__pilha">
-              caução<small>{reais(caucoes.reduce((n, { r }) => n + r.caucao, 0))}</small>
-            </span>
-          </li>
-        )}
+        <li className="placar__item placar__item--represado nao-imprimir">
+          <strong>{caucoes.length}</strong>
+          <span className="placar__pilha">
+            caução<small>{reais(caucoes.reduce((n, { r }) => n + r.caucao, 0))}</small>
+          </span>
+        </li>
       </ul>
 
       {secoes.map((s) => {
@@ -884,14 +882,15 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
         </section>
       )}
 
-      {caucoes.length > 0 && (
+      {/* Sempre à vista, mesmo sem caução (pedido do usuário). */}
+      {(
         <section className="secao--manual nao-imprimir" aria-label="Depósito caução">
           <details>
             <summary>
               <h2>Depósito caução ({caucoes.length})</h2>
               <strong className="secao__soma">{reais(caucoes.reduce((n, { r }) => n + r.caucao, 0))}</strong>
             </summary>
-            <p className="nota">Depósito caução nunca entra no Total a repassar.</p>
+            <p className="nota">{caucoes.length ? "Depósito caução nunca entra no Total a repassar." : "Nenhum depósito caução nesta conferência."}</p>
             <ul className="seletor__lista">
               {caucoes.map(({ contrato, r }) => (
                 <li key={r.id}>
