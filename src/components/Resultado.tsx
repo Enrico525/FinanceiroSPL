@@ -338,9 +338,21 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
       <section className="totais" aria-label="Totais a repassar">
         {/* Represados na linha do Total a repassar e total do dia embaixo, só na tela (a impressão não mostra represados). */}
         <div className="totais__topo">
-          <p className="totais__geral">
-            Total a repassar: <strong>{reais(t.geral)}</strong>
-          </p>
+          {/* Soma e comparação com o NIDO embaixo do total, para não sobrar buraco ao lado do bloco dos represados. */}
+          <div className="totais__esquerda">
+            <p className="totais__geral">
+              Total a repassar: <strong>{reais(t.geral)}</strong>
+            </p>
+            <p className="caso__meta">
+              Soma do valor pago/a repassar de {t.repasses} extrato(s) desta conferência
+              {manuaisDaqui.length > 0 && ` mais ${manuaisDaqui.length} lançamento(s) manual(is), que somam ${reais(t.manual)}`}.
+            </p>
+            {!filtro && !dono ? (
+              <CompararNido app={t.geral} extratos={t.repasses} faltam={foraDaSoma} sobram={aMais} />
+            ) : (
+              <p className="caso__meta nao-imprimir">Para comparar com o total do lote no NIDO, volte para “Todos”.</p>
+            )}
+          </div>
           {/* Sempre à vista em "Todos", com 0 quando não há represados ou caução (pedido do usuário). */}
           {!filtro && !dono && (
             <div className="totais__represados nao-imprimir">
@@ -356,15 +368,6 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
             </div>
           )}
         </div>
-        <p className="caso__meta">
-          Soma do valor pago/a repassar de {t.repasses} extrato(s) desta conferência
-          {manuaisDaqui.length > 0 && ` mais ${manuaisDaqui.length} lançamento(s) manual(is), que somam ${reais(t.manual)}`}.
-        </p>
-        {!filtro && !dono ? (
-          <CompararNido app={t.geral} extratos={t.repasses} faltam={foraDaSoma} sobram={aMais} />
-        ) : (
-          <p className="caso__meta nao-imprimir">Para comparar com o total do lote no NIDO, volte para “Todos”.</p>
-        )}
         {/* Sempre à vista, com 0 quando não há caução (pedido do usuário). */}
         <p className="caso__meta">
           <strong>Fora do total:</strong> {t.caucao.extratos} depósito(s) caução, que somam {reais(t.caucao.valor)}. Depósito caução não entra no Total a repassar.
