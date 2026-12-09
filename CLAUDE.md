@@ -216,7 +216,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   valor), só na tela (não imprime) e só em memória. Somas (09/12/2026, pedido do usuário): no fim da tela
   de resultado, depois das seções, um card âmbar "Represados fora desta conferência (n)" com a soma ao lado do título
   lista cada extrato represado (contrato, proprietário, nº, valor); no relatório, em "Todos", ao lado do "Total a
-  repassar" aparece a soma dos represados da leva e o total do dia com eles (o Total a repassar não muda; só na tela). Caução dos represados fica fora dessas somas e tem linha
+  repassar" aparece a soma dos represados da leva e, embaixo dela, o total do dia com eles e com toda a caução
+  (da conferência e dos represados; pedido do usuário, 09/12/2026). O Total a repassar não muda; só na tela. Caução dos represados fica fora dessas somas e tem linha
   própria (aviso e relatório), que só aparece se houver caução. Na caixa partilhada (mais de um nome), o relatório tem "Só <nome>" e
   "Salvar só de <nome>" para cada proprietário (lançamentos manuais ficam fora). "Concluir e apagar do banco" apaga só os documentos daquela caixa (inclusive extrato removido da análise: se foi removido, não era
   para estar ali, então não fica guardado; decidido em 26/11/2026). Acesso só pelo Worker (`worker/represados.ts`, Secrets

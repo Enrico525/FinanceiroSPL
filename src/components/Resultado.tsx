@@ -347,7 +347,7 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
                 Represados desta leva (fora do total), {represados.length} extrato(s): <strong>{reais(somaRepresados)}</strong>
               </p>
               <p className="totais__dia">
-                Total do dia com os represados: <b>{reais(t.geral + somaRepresados)}</b>
+                Total do dia com os represados e a caução: <b>{reais(t.geral + somaRepresados + t.caucao.valor + caucaoRepresados)}</b>
               </p>
             </div>
           )}
