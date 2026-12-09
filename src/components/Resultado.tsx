@@ -344,8 +344,9 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
           {!filtro && !dono && represados.length > 0 && (
             <p className="totais__represados nao-imprimir">
               Represados desta leva (fora do total): <strong>{reais(somaRepresados)}</strong>
-              <span className="caso__meta">
-                {represados.length} extrato(s) · total do dia com os represados: {reais(t.geral + somaRepresados)}
+              <span className="caso__meta">{represados.length} extrato(s)</span>
+              <span className="totais__dia">
+                Total do dia com os represados: <b>{reais(t.geral + somaRepresados)}</b>
               </span>
             </p>
           )}
