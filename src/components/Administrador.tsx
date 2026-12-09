@@ -28,6 +28,7 @@ import {
   type Usuaria,
 } from "../api";
 import { caixasDosRepresados } from "../represados";
+import { ArquivoConferencia, VerConferencia } from "./VerConferencia";
 
 const data = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
 
@@ -224,6 +225,33 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
   // Concluídas hoje ("Concluir conferência" em Repasses juntados): ficam até a limpeza da meia-noite.
   const [concluidas, setConcluidas] = useState<Awaited<ReturnType<typeof listarConcluidas>> | null>(null);
   const verConcluidas = () => fazer(async () => setConcluidas(await listarConcluidas()), "");
+  // Ver uma conferência (concluída hoje ou de um arquivo baixado antes) como ela estava na tela.
+  const [vendo, setVendo] = useState<(ArquivoConferencia & { titulo: string }) | null>(null);
+  const abrirArquivo = async (arquivo: File | undefined) => {
+    if (!arquivo) return;
+    setErro("");
+    try {
+      const lido = ArquivoConferencia.safeParse(JSON.parse(await arquivo.text()));
+      if (!lido.success) throw new Error();
+      setVendo({ ...lido.data, titulo: arquivo.name });
+    } catch {
+      setErro("Esse arquivo não é uma conferência baixada por esta página.");
+    }
+  };
+
+  if (vendo)
+    return (
+      <>
+        <div className="acoes nao-imprimir">
+          <button type="button" className="botao botao--secundario" onClick={() => setVendo(null)}>
+            Voltar ao Administrador
+          </button>
+        </div>
+        <h1>Conferência: {vendo.titulo}</h1>
+        <p className="subtitulo nao-imprimir">Como estava na tela de Repasses juntados. Dá para mexer para conferir, mas nada aqui é salvo.</p>
+        <VerConferencia base={vendo.base} decisoes={vendo.decisoes} />
+      </>
+    );
 
   return (
     <>
@@ -548,6 +576,9 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
                 return (
                   <li key={c.id}>
                     {quando} · {c.concluida_por} · {c.base.repasses.length} extrato(s), {c.base.recibos.length} recibo(s){" "}
+                    <button type="button" className="botao botao--texto" onClick={() => setVendo({ ...c, titulo: `concluída às ${quando} por ${c.concluida_por}` })}>
+                      Abrir
+                    </button>{" "}
                     <button
                       type="button"
                       className="botao botao--texto"
@@ -560,6 +591,9 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
               })}
             </ul>
           ))}
+        <h3>Abrir um arquivo baixado</h3>
+        <p className="caso__meta">Mostra uma conferência baixada antes (de hoje ou de outro dia) como ela estava na tela. O arquivo é lido só neste computador.</p>
+        <input type="file" accept=".json,application/json" onChange={(e) => abrirArquivo(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
       </section>
 
       <section className="admin">
