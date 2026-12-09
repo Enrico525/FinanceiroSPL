@@ -204,6 +204,7 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
     : todos;
   const manuaisDaqui = dono ? [] : manuais.filter((m) => !filtro || m.conta === filtro);
   const t = totais(lista, escolhas, manuaisDaqui);
+  const somaRepresados = represados.reduce((n, r) => n + r.pago, 0);
   // Lançamento manual: repasse feito por fora do NIDO (sem extrato). Só soma; não há o que conferir.
   const [valorManual, setValorManual] = useState("");
   const [contaManual, setContaManual] = useState<Conta>(CONTA_ITAU);
@@ -340,6 +341,12 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
           Soma do valor pago/a repassar de {t.repasses} extrato(s) desta conferência
           {manuaisDaqui.length > 0 && ` mais ${manuaisDaqui.length} lançamento(s) manual(is), que somam ${reais(t.manual)}`}.
         </p>
+        {!filtro && !dono && represados.length > 0 && (
+          <p className="caso__meta">
+            <strong>Represados desta leva (fora do total):</strong> {represados.length} extrato(s), que somam {reais(somaRepresados)}.
+            Soma de todos os repasses do dia, com os represados: <strong>{reais(t.geral + somaRepresados)}</strong>.
+          </p>
+        )}
         {!filtro && !dono ? (
           <CompararNido app={t.geral} extratos={t.repasses} faltam={foraDaSoma} sobram={aMais} />
         ) : (
@@ -625,7 +632,7 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
       {/* Represados desta leva: separados antes da conferência e fora de todos os totais. Só na tela, não imprime. */}
       {!filtro && represados.length > 0 && (
         <section className="sem-banco nao-imprimir" aria-label="Represados desta leva">
-          <strong>Represados desta leva (fora da soma)</strong>
+          <strong>Represados desta leva (fora da soma): {reais(somaRepresados)}</strong>
           <ul className="seletor__lista">
             {[...represados]
               .sort((a, b) => Number(a.contrato) - Number(b.contrato))

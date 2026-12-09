@@ -213,7 +213,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   (mesmo em PDFs separados), então a caixa escolhida pelos extratos guardados é confiável.
   clicar abre só os extratos daquela caixa, com "Voltar para os proprietários". No relatório de repasses, um campo
   "Represados desta leva (fora da soma)" lista só os extratos separados naquela conferência (contrato, proprietário,
-  valor), só na tela (não imprime) e só em memória. Na caixa partilhada (mais de um nome), o relatório tem "Só <nome>" e
+  valor), só na tela (não imprime) e só em memória. Somas (09/12/2026, pedido do usuário): o aviso da tela de
+  resultado lista cada extrato represado (contrato, proprietário, nº, valor) com a soma; no relatório, em "Todos",
+  os totais mostram a soma dos represados da leva e a "soma de todos os repasses do dia, com os represados" (Total a
+  repassar + represados; o Total a repassar não muda). Na caixa partilhada (mais de um nome), o relatório tem "Só <nome>" e
   "Salvar só de <nome>" para cada proprietário (lançamentos manuais ficam fora). "Concluir e apagar do banco" apaga só os documentos daquela caixa (inclusive extrato removido da análise: se foi removido, não era
   para estar ali, então não fica guardado; decidido em 26/11/2026). Acesso só pelo Worker (`worker/represados.ts`, Secrets
   `SUPABASE_URL`/`SUPABASE_KEY`, chave `sb_secret_…` só no header `apikey`). RLS ligado sem políticas, sem permissão para
