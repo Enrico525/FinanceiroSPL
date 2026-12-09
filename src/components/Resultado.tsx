@@ -826,6 +826,14 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
             </span>
           </li>
         )}
+        {caucoes.length > 0 && (
+          <li className="placar__item placar__item--represado nao-imprimir">
+            <strong>{caucoes.length}</strong>
+            <span className="placar__pilha">
+              caução<small>{reais(caucoes.reduce((n, { r }) => n + r.caucao, 0))}</small>
+            </span>
+          </li>
+        )}
       </ul>
 
       {secoes.map((s) => {
