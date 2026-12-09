@@ -356,9 +356,9 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
           Soma do valor pago/a repassar de {t.repasses} extrato(s) desta conferência
           {manuaisDaqui.length > 0 && ` mais ${manuaisDaqui.length} lançamento(s) manual(is), que somam ${reais(t.manual)}`}.
         </p>
-        {!filtro && !dono && caucaoRepresados !== 0 && (
+        {!filtro && !dono && represados.length > 0 && (
           <p className="caso__meta">
-            <strong>Depósito caução dos represados (fora das somas):</strong> {reais(caucaoRepresados)}.
+            <strong>Depósito caução dos represados (fora do Total a repassar, entra no total do dia):</strong> {reais(caucaoRepresados)}.
           </p>
         )}
         {!filtro && !dono ? (
@@ -366,11 +366,10 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
         ) : (
           <p className="caso__meta nao-imprimir">Para comparar com o total do lote no NIDO, volte para “Todos”.</p>
         )}
-        {t.caucao.extratos > 0 && (
-          <p className="caso__meta">
-            <strong>Fora do total:</strong> {t.caucao.extratos} depósito(s) caução, que somam {reais(t.caucao.valor)}. Depósito caução não entra na soma.
-          </p>
-        )}
+        {/* Sempre à vista, com 0 quando não há caução (pedido do usuário). */}
+        <p className="caso__meta">
+          <strong>Fora do total:</strong> {t.caucao.extratos} depósito(s) caução, que somam {reais(t.caucao.valor)}. Depósito caução não entra no Total a repassar.
+        </p>
         {removidos > 0 && (
           <p className="alerta nao-imprimir">
             {removidos} extrato(s) excluído(s) da soma e da análise.{" "}
@@ -873,7 +872,7 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
                   </li>
                 ))}
             </ul>
-            {caucaoRepresados !== 0 && (
+            {(
               <p className="nota">
                 Depósito caução dos represados (fora da soma): <strong>{reais(caucaoRepresados)}</strong>
               </p>
