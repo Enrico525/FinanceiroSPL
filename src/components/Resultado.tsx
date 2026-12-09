@@ -337,17 +337,21 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
       <p className="caso__meta">Gerado em {new Date().toLocaleString("pt-BR")}</p>
       <section className="totais" aria-label="Totais a repassar">
         <div className="totais__topo">
-          <p className="totais__geral">
-            Total a repassar: <strong>{reais(t.geral)}</strong>
-          </p>
+          <div>
+            <p className="totais__geral">
+              Total a repassar: <strong>{reais(t.geral)}</strong>
+            </p>
+            {!filtro && !dono && represados.length > 0 && (
+              <p className="totais__dia nao-imprimir">
+                Total do dia com os represados: <b>{reais(t.geral + somaRepresados)}</b>
+              </p>
+            )}
+          </div>
           {/* Represados ao lado do total, só na tela (o relatório impresso não mostra represados). */}
           {!filtro && !dono && represados.length > 0 && (
             <p className="totais__represados nao-imprimir">
               Represados desta leva (fora do total): <strong>{reais(somaRepresados)}</strong>
               <span className="caso__meta">{represados.length} extrato(s)</span>
-              <span className="totais__dia">
-                Total do dia com os represados: <b>{reais(t.geral + somaRepresados)}</b>
-              </span>
             </p>
           )}
         </div>
