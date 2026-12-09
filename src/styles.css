@@ -34,6 +34,7 @@
   background: var(--bege);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  caret-color: var(--vinho);
   scrollbar-color: rgb(138 28 23 / 0.45) transparent;
   accent-color: var(--vinho);
 }
@@ -72,8 +73,6 @@ table, .placar, .totais, .pagamentos__valor { font-variant-numeric: tabular-nums
   .lateral { position: static; width: auto; padding: 1rem 1rem 0; flex-direction: row; overflow-x: auto; }
   .modo span { display: none; }
   .topo { position: static; }
-  .modo { white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; border-radius: var(--raio) var(--raio) 0 0; }
-  .modo[aria-current="page"] { border-bottom-color: var(--vinho); box-shadow: none; }
   .topo { padding: 0.7rem 1rem; }
   .topo__usuario { margin-left: 0; flex-wrap: wrap; gap: 0.25rem 1rem; }
   .topo__usuario .botao--texto { white-space: nowrap; }
@@ -82,14 +81,18 @@ table, .placar, .totais, .pagamentos__valor { font-variant-numeric: tabular-nums
 
 .modo {
   display: flex; flex-direction: column; gap: 0.1rem; text-align: left; font: inherit; font-weight: 600; color: var(--texto); cursor: pointer;
-  background: transparent; border: 0; border-left: 3px solid transparent; border-radius: 0 var(--raio) var(--raio) 0; padding: 0.6rem 0.9rem;
+  background: transparent; border: 1px solid transparent; border-radius: var(--raio); padding: 0.6rem 0.9rem;
   transition: background-color var(--suave), border-color var(--suave), color var(--suave);
 }
 .modo span { font-size: 0.82rem; font-weight: 400; line-height: 1.35; color: var(--suave-texto); }
 .modo:hover { background: var(--tinta); }
-/* Página atual: barra vinho à esquerda e fundo claro, sem bloco cheio. */
-.modo[aria-current="page"] { background: var(--papel); color: var(--vinho); border-left-color: var(--vinho); box-shadow: var(--sombra); }
+/* Página atual: cartão claro com borda e sombra, nome em vinho (sem barra lateral). No celular vira aba sublinhada. */
+.modo[aria-current="page"] { background: var(--papel); color: var(--vinho); border-color: var(--linha); box-shadow: var(--sombra); }
 .modo:focus-visible { outline: 3px solid var(--vinho); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .modo { white-space: nowrap; border-width: 0 0 3px; border-radius: var(--raio) var(--raio) 0 0; }
+  .modo[aria-current="page"] { border-color: var(--vinho); box-shadow: none; }
+}
 .seletores { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; }
 .seletor {
   background: var(--papel); border: 1.5px dashed var(--linha-forte); border-radius: var(--raio);
@@ -116,7 +119,7 @@ table, .placar, .totais, .pagamentos__valor { font-variant-numeric: tabular-nums
 /* PDF lido: quadro em verde de "tudo certo"; com erro, vermelho. */
 .seletor--ok, .seletor--ok:hover { border-style: solid; border-color: var(--ok-borda); background: var(--ok-fundo); }
 .seletor--ok h2 { color: var(--ok); }
-.seletor--erro { border-style: solid; border-color: var(--diverge-borda); border-left: 4px solid var(--diverge); background: var(--diverge-fundo); }
+.seletor--erro { border-style: solid; border-color: var(--diverge-borda); background: var(--diverge-fundo); }
 .seletor--arrastando { border-style: dashed; border-color: var(--vinho); background: var(--tinta); }
 .seletor__dica { margin: 0; }
 .seletor__info { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0; font-size: 0.9rem; }
@@ -127,8 +130,9 @@ table, .placar, .totais, .pagamentos__valor { font-variant-numeric: tabular-nums
   display: inline-block; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
   background: var(--vinho); color: var(--sobre-vinho); border: 1px solid var(--vinho); border-radius: var(--raio);
   padding: 0.55rem 1.15rem; line-height: 1.3; box-shadow: 0 1px 2px rgb(108 21 17 / 0.25);
-  transition: background-color var(--suave), color var(--suave), border-color var(--suave), box-shadow var(--suave);
+  transition: background-color var(--suave), color var(--suave), border-color var(--suave), box-shadow var(--suave), transform var(--suave);
 }
+.botao:active:not(:disabled) { transform: translateY(1px); }
 .botao:hover:not(:disabled) { background: var(--vinho-escuro); border-color: var(--vinho-escuro); }
 .botao:disabled { background: var(--linha); border-color: var(--linha); color: var(--suave-texto); box-shadow: none; cursor: not-allowed; }
 .botao--secundario { background: var(--papel); color: var(--texto); border-color: var(--linha-forte); box-shadow: var(--sombra); }
@@ -140,10 +144,9 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 .acoes { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 1.5rem 0; }
 .status { margin: 0; font-style: italic; }
 
-/* Avisos e erros: mesma cor, diferenciados pela barra lateral e pelo peso. */
-/* Aviso: faixa âmbar discreta; erro: texto vermelho com barra. */
+/* Aviso: faixa âmbar com borda inteira; erro: texto vermelho com barra. */
 .alerta {
-  background: var(--manual-fundo); border: 1px solid var(--manual-borda); border-left: 4px solid var(--manual);
+  background: var(--manual-fundo); border: 1px solid var(--manual-borda);
   border-radius: var(--raio); padding: 0.75rem 1rem; font-size: 0.95rem; color: var(--texto);
 }
 .erro { font-weight: 600; color: var(--diverge); border-left: 3px solid var(--diverge); padding-left: 0.6rem; }
@@ -222,15 +225,15 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 .login__nota { font-size: 0.9rem; margin: 0; text-align: center; }
 
 .resultado { display: flex; flex-direction: column; gap: 1.25rem; }
-.resultado section { background: var(--papel); border: 1px solid var(--linha); border-left: 4px solid var(--linha-forte); border-radius: var(--raio); padding: 1.1rem 1.4rem; box-shadow: var(--sombra); }
-/* Cada seção leva a cor do status na borda e no título. */
-.resultado .secao--ok { border-left-color: var(--ok); }
-.resultado .secao--manual { border-left-color: var(--manual); }
-.resultado .secao--divergencia { border-left-color: var(--diverge); }
+.resultado section { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 1.1rem 1.4rem; box-shadow: var(--sombra); }
+/* Cada seção leva a cor do status na borda, num fundo suave e no título. */
+.resultado .secao--ok { border-color: var(--ok-borda); background: color-mix(in srgb, var(--ok-fundo) 40%, var(--papel)); }
+.resultado .secao--manual { border-color: var(--manual-borda); background: color-mix(in srgb, var(--manual-fundo) 40%, var(--papel)); }
+.resultado .secao--divergencia { border-color: var(--diverge-borda); background: color-mix(in srgb, var(--diverge-fundo) 40%, var(--papel)); }
 .secao--ok summary h2 { color: var(--ok); }
 .secao--manual summary h2 { color: var(--manual); }
 .secao--divergencia summary h2 { color: var(--diverge); }
-.resultado .secao--caucao { border-left-color: var(--azul); }
+.resultado .secao--caucao { border-color: var(--azul-borda); background: color-mix(in srgb, var(--azul-fundo) 40%, var(--papel)); }
 .secao--caucao summary h2, .secao--caucao .secao__soma { color: var(--azul); }
 .resultado ul { margin: 0; padding-left: 1.2rem; }
 .resultado li + li { margin-top: 0.4rem; }
@@ -380,7 +383,7 @@ strong.represado__valor { font-size: 1.05rem; }
 @media print { .selo { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .caso .botao--texto { font-size: 0.85rem; margin-top: 0.25rem; }
 /* O número que importa: Total a repassar, grande, em vinho. */
-.totais { border: 1px solid var(--linha); border-top: 4px solid var(--vinho); border-radius: var(--raio); padding: 1.25rem 1.4rem; margin: 1rem 0 1.25rem; break-inside: avoid; background: var(--creme); }
+.totais { border: 1px solid var(--vinho); border-radius: var(--raio); padding: 1.25rem 1.4rem; margin: 1rem 0 1.25rem; break-inside: avoid; background: var(--creme); }
 .totais__topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.75rem 2rem; }
 .totais__represados { margin: 0; font-size: 0.95rem; color: var(--suave-texto); text-align: right; }
 .totais__represados > p { margin: 0; }
@@ -403,7 +406,7 @@ strong.represado__valor { font-size: 1.05rem; }
 .totais__sem-banco th, .totais__sem-banco td { background: var(--manual-fundo); color: var(--manual); }
 .sem-banco { margin-top: 0.75rem; padding: 0.75rem; border: 1px solid var(--linha); border-radius: var(--raio); }
 /* Repasses sem conta no extrato: sempre em destaque âmbar, na tela e na impressão (pedido de 03/12/2026). */
-.sem-banco--destaque { border: 2px solid var(--manual); border-left-width: 6px; background: var(--manual-fundo); padding: 0.9rem 1rem; break-inside: avoid; }
+.sem-banco--destaque { border: 2px solid var(--manual); background: var(--manual-fundo); padding: 0.9rem 1rem; break-inside: avoid; }
 @media print { .sem-banco--destaque, .sem-banco--destaque .sem-banco__contrato { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .sem-banco__titulo { margin: 0 0 0.5rem; }
 .sem-banco__titulo--destaque { font-size: 1.15rem; color: var(--manual); }
@@ -413,7 +416,7 @@ strong.represado__valor { font-size: 1.05rem; }
 .sem-banco__opcoes label { cursor: pointer; font-weight: 600; }
 .sem-banco__opcoes input { accent-color: var(--vinho); }
 /* Topo em vermelho: o que não deveria estar na soma como está. Sai também na impressão. */
-.barrados { border: 1px solid var(--diverge-borda); border-left: 5px solid var(--diverge); background: var(--diverge-fundo); color: var(--texto); border-radius: var(--raio); padding: 1rem 1.2rem; margin: 0 0 1rem; }
+.barrados { border: 1px solid var(--diverge); background: var(--diverge-fundo); color: var(--texto); border-radius: var(--raio); padding: 1rem 1.2rem; margin: 0 0 1rem; }
 .barrados h2 { color: var(--diverge); margin: 0 0 0.4rem; font-size: 1.15rem; }
 .barrados ul { list-style: none; padding: 0; margin: 0.5rem 0 0; }
 .barrados li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.25rem 1rem; padding: 0.4rem 0; border-top: 1px solid var(--diverge-borda); }
@@ -497,7 +500,7 @@ strong.represado__valor { font-size: 1.05rem; }
 .chat__quem { display: block; font-size: 0.8rem; color: var(--suave-texto); margin-bottom: 0.15rem; }
 
 /* Calendário de contas */
-.aviso-contas--vencida { background: var(--diverge-fundo); border-color: var(--diverge-borda); border-left-color: var(--diverge); }
+.aviso-contas--vencida { background: var(--diverge-fundo); border-color: var(--diverge-borda); }
 .calendario__barra { margin-top: 0; }
 .calendario__mes { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.5rem; }
 .calendario__mes h2 { margin: 0; min-width: 12ch; text-align: center; font-family: var(--serifa); font-weight: 600; font-size: 1.6rem; color: var(--vinho); }
@@ -522,7 +525,7 @@ strong.represado__valor { font-size: 1.05rem; }
 .calendario__conta:hover { border-color: var(--vinho); }
 .calendario__conta:focus-visible { outline: 3px solid var(--vinho); outline-offset: 1px; }
 .calendario__conta--paga { background: var(--ok-fundo); border-color: var(--ok-borda); border-left-color: var(--ok); }
-.calendario__conta--paga span { text-decoration: line-through; text-decoration-color: rgb(0 0 0 / 0.3); }
+.calendario__conta--paga span { text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
 .calendario__conta--vencida { background: var(--diverge-fundo); border-color: var(--diverge-borda); border-left-color: var(--diverge); }
 .calendario__total { margin-top: auto; font-size: 0.75rem; font-weight: 600; text-align: right; color: var(--suave-texto); font-variant-numeric: tabular-nums; }
 .calendario__marcar { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
@@ -560,10 +563,10 @@ strong.represado__valor { font-size: 1.05rem; }
 .aviso-contas__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 .aviso-contas__item {
   display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto 7.5rem; align-items: center; gap: 0.75rem;
-  padding: 0.35rem 0.5rem 0.35rem 0.75rem; background: var(--papel); border: 1px solid var(--linha); border-left: 3px solid var(--linha-forte); border-radius: var(--raio);
+  padding: 0.35rem 0.5rem 0.35rem 0.75rem; background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio);
 }
-.aviso-contas__item--vencida { border-left-color: var(--diverge); }
-.aviso-contas__item--semvalor { border-left-color: var(--manual); }
+.aviso-contas__item--vencida { background: var(--diverge-fundo); border-color: var(--diverge-borda); }
+.aviso-contas__item--semvalor { background: var(--manual-fundo); border-color: var(--manual-borda); }
 .aviso-contas__item strong { font-variant-numeric: tabular-nums; }
 .aviso-contas__item .botao { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
 .aviso-contas__data { font-variant-numeric: tabular-nums; color: var(--suave-texto); font-size: 0.9rem; }
