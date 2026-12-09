@@ -391,7 +391,7 @@ strong.represado__valor { font-size: 1.05rem; }
 .totais__dia { display: block; margin: 0.6rem 0 0; font-size: 1.05rem; color: var(--suave-texto); }
 .totais__dia b { display: block; font-family: var(--serifa); font-weight: 600; font-size: 2.6rem; line-height: 1.1; letter-spacing: -0.01em; color: var(--texto); font-variant-numeric: lining-nums tabular-nums; }
 .totais__geral { margin: 0; font-size: 1.05rem; color: var(--suave-texto); }
-.totais__geral strong { color: var(--vinho); display: block; line-height: 1.1; margin-top: 0.15rem; font-family: var(--serifa); font-weight: 600; font-size: 2.6rem; letter-spacing: -0.01em; font-variant-numeric: lining-nums tabular-nums; }
+.totais__geral strong { color: var(--vinho); display: block; line-height: 1.1; margin-top: 0.15rem; font-family: var(--serifa); font-weight: 600; font-size: 3.4rem; letter-spacing: -0.01em; font-variant-numeric: lining-nums tabular-nums; }
 .totais__bancos { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-variant-numeric: tabular-nums; }
 .totais__bancos th, .totais__bancos td { padding: 0.4rem 0.5rem; border-top: 1px solid var(--linha); text-align: left; }
 .totais__bancos td:last-child, .totais__bancos thead th:last-child { text-align: right; }
