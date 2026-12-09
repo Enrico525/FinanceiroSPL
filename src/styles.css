@@ -230,6 +230,8 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 .secao--ok summary h2 { color: var(--ok); }
 .secao--manual summary h2 { color: var(--manual); }
 .secao--divergencia summary h2 { color: var(--diverge); }
+.resultado .secao--caucao { border-left-color: var(--azul); }
+.secao--caucao summary h2, .secao--caucao .secao__soma { color: var(--azul); }
 .resultado ul { margin: 0; padding-left: 1.2rem; }
 .resultado li + li { margin-top: 0.4rem; }
 

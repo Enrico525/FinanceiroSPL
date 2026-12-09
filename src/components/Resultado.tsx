@@ -884,7 +884,7 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
 
       {/* Sempre à vista, mesmo sem caução (pedido do usuário). */}
       {(
-        <section className="secao--manual nao-imprimir" aria-label="Depósito caução">
+        <section className="secao--caucao nao-imprimir" aria-label="Depósito caução">
           <details>
             <summary>
               <h2>Depósito caução ({caucoes.length})</h2>

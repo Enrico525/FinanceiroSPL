@@ -276,8 +276,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Visual (02/12/2026, redesenho): marca em bege, creme e vinho; texto corrido em tinta escura quente (`--texto`),
   superfícies claras (`--papel`) e o vinho só para marca, botão principal, página atual e "Total a repassar".
   **Cores de status liberadas pelo usuário**: verde = bateu (`--ok`), âmbar = conferir à mão / aviso (`--manual`),
-  vermelho = divergência / barrados (`--diverge`), em fundos suaves; azul (`--azul`) só no quadradinho da
-  caução do placar (09/12/2026, pedido do usuário). Um botão principal por tela; o resto secundário.
+  vermelho = divergência / barrados (`--diverge`), em fundos suaves; azul (`--azul`) só na caução (quadradinho do placar e
+  card no fim do resultado, 09/12/2026, pedido do usuário). Um botão principal por tela; o resto secundário.
   Modo escuro (02/12/2026): botão redondo de configurações no topo (`Configuracoes.tsx`) com Automático (segue o
   sistema, padrão), Claro e Escuro; muda as variáveis em `:root[data-tema="escuro"]`, só na tela (impressão sempre
   clara). A escolha não é guardada (sem localStorage): ao recarregar volta para Automático. Login sempre claro. Fontes servidas pelo app em `public/fontes` (CSP `font-src 'self'`): Source Sans 3 no
