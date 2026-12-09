@@ -341,10 +341,14 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
           <p className="totais__geral">
             Total a repassar: <strong>{reais(t.geral)}</strong>
           </p>
-          {!filtro && !dono && represados.length > 0 && (
+          {/* Sempre à vista em "Todos", com 0 quando não há represados ou caução (pedido do usuário). */}
+          {!filtro && !dono && (
             <div className="totais__represados nao-imprimir">
               <p>
                 Represados desta leva (fora do total), {represados.length} extrato(s): <strong>{reais(somaRepresados)}</strong>
+              </p>
+              <p className="totais__caucao">
+                Depósito caução (fora do total), conferência e represados: <strong>{reais(t.caucao.valor + caucaoRepresados)}</strong>
               </p>
               <p className="totais__dia">
                 Total do dia com os represados e a caução: <b>{reais(t.geral + somaRepresados + t.caucao.valor + caucaoRepresados)}</b>
