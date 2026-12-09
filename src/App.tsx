@@ -8,7 +8,7 @@ import { alertar, esquecerAlertas } from "./alerta";
 import { lerPdf, ErroLeitura } from "./pdf/extrair";
 import { juntarPdfs } from "./pdf/juntar";
 import { extratosNaoLidos, lerRecibos, lerRepasses, type Recibo, type Repasse } from "./nido/ler";
-import { type Conta, type Manual, caucaoDe, conferirSem, extratosSemDestino, idRepasse, jaPagosAntes, reais, separarRepresados } from "./nido/conferir";
+import { type Conta, type Manual, conferirSem, extratosSemDestino, idRepasse, jaPagosAntes, reais, separarRepresados } from "./nido/conferir";
 import { AvisoAtualizacao } from "./components/AvisoAtualizacao";
 import { SeletorPdf, type ArquivoLido } from "./components/SeletorPdf";
 import { Resultado } from "./components/Resultado";
@@ -866,30 +866,6 @@ export function App() {
                       </button>
                     ) : null}
                   </div>
-
-                  {casos && pagina !== "represados" && separados.length > 0 && (
-                    <div className="alerta nao-imprimir" role="status">
-                      <p>
-                        Represados guardados no banco e fora desta conferência ({separados.length} extrato(s), somam{" "}
-                        <strong>{reais(separados.reduce((n, r) => n + r.pago - caucaoDe(r), 0))}</strong>, sem caução). Confira e conclua na página “Represados”.
-                      </p>
-                      <ul className="seletor__lista">
-                        {[...separados]
-                          .sort((a, b) => Number(a.contrato) - Number(b.contrato))
-                          .map((r) => (
-                            <li key={`${r.numero}|${r.proprietario}`}>
-                              Contrato {r.contrato} · {r.proprietario} · extrato nº {r.numero} · {reais(r.pago - caucaoDe(r))}
-                              {caucaoDe(r) !== 0 && ` + caução ${reais(caucaoDe(r))}`}
-                            </li>
-                          ))}
-                      </ul>
-                      {separados.some((r) => caucaoDe(r) !== 0) && (
-                        <p>
-                          Depósito caução dos represados (fora da soma): <strong>{reais(separados.reduce((n, r) => n + caucaoDe(r), 0))}</strong>
-                        </p>
-                      )}
-                    </div>
-                  )}
 
                   {casos && pagina !== "represados" && (
                     <section className="adicionar nao-imprimir" aria-label="Adicionar recibos e extratos">
