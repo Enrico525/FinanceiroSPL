@@ -336,25 +336,20 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
       <h2>Relatório de repasses{filtro && ` — ${NOME_CONTA[filtro]}`}{dono && ` — ${dono}`}</h2>
       <p className="caso__meta">Gerado em {new Date().toLocaleString("pt-BR")}</p>
       <section className="totais" aria-label="Totais a repassar">
-        <div className="totais__topo">
-          <div>
-            <p className="totais__geral">
-              Total a repassar: <strong>{reais(t.geral)}</strong>
+        <p className="totais__geral">
+          Total a repassar: <strong>{reais(t.geral)}</strong>
+        </p>
+        {/* Total do dia e represados na mesma linha, só na tela (o relatório impresso não mostra represados). */}
+        {!filtro && !dono && represados.length > 0 && (
+          <div className="totais__topo nao-imprimir">
+            <p className="totais__dia">
+              Total do dia com os represados: <b>{reais(t.geral + somaRepresados)}</b>
             </p>
-            {!filtro && !dono && represados.length > 0 && (
-              <p className="totais__dia nao-imprimir">
-                Total do dia com os represados: <b>{reais(t.geral + somaRepresados)}</b>
-              </p>
-            )}
+            <p className="totais__represados">
+              Represados desta leva (fora do total), {represados.length} extrato(s): <strong>{reais(somaRepresados)}</strong>
+            </p>
           </div>
-          {/* Represados ao lado do total, só na tela (o relatório impresso não mostra represados). */}
-          {!filtro && !dono && represados.length > 0 && (
-            <p className="totais__represados nao-imprimir">
-              Represados desta leva (fora do total): <strong>{reais(somaRepresados)}</strong>
-              <span className="caso__meta">{represados.length} extrato(s)</span>
-            </p>
-          )}
-        </div>
+        )}
         <p className="caso__meta">
           Soma do valor pago/a repassar de {t.repasses} extrato(s) desta conferência
           {manuaisDaqui.length > 0 && ` mais ${manuaisDaqui.length} lançamento(s) manual(is), que somam ${reais(t.manual)}`}.
