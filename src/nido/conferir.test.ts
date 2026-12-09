@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caixaDoExtrato, caucaoDe, extratosSemDestino, compararComNido, parteQueFalta, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
+import { caixaDoExtrato, caucaoDe, somarRepresados, totalDoDia, extratosSemDestino, compararComNido, parteQueFalta, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
 import type { LinhaRepasse, Recibo, Repasse } from "./ler";
 
 const V = "05/11/2026";
@@ -703,5 +703,17 @@ describe("caucaoDe", () => {
   it("soma só as linhas de depósito caução", () => {
     expect(caucaoDe(repasse([["Aluguel", 100000, true], ["Depósito Caução", 300000, true], ["Taxa ADM./Aluguel", 10000, false]]))).toBe(300000);
     expect(caucaoDe(repasse([["Aluguel", 100000, true]]))).toBe(0);
+  });
+});
+
+describe("somarRepresados e totalDoDia", () => {
+  it("represados sem caução, caução à parte, e o dia soma tudo uma vez só", () => {
+    const comCaucao = repasse([["Aluguel", 100000, true], ["Depósito Caução", 300000, true]]);
+    const semCaucao = repasse([["Aluguel", 50000, true]], { numero: "2" });
+    const rep = somarRepresados([comCaucao, semCaucao]);
+    expect(rep).toEqual({ valor: 150000, caucao: 300000 });
+    // Total a repassar 1.000,00 + caução da conferência 200,00 + represados 1.500,00 + caução deles 3.000,00
+    expect(totalDoDia(100000, 20000, rep)).toBe(570000);
+    expect(somarRepresados([])).toEqual({ valor: 0, caucao: 0 });
   });
 });

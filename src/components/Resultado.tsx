@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { CONTA_BRADESCO, CONTA_ITAU, caucaoDe, chaveRepasse, compararComNido, type Candidato, nomeSimples, contaDeSaida, contaDoRepasse, reais, totais, type Caso, type Conta, type JaPago, type Manual } from "../nido/conferir";
+import { CONTA_BRADESCO, CONTA_ITAU, caucaoDe, chaveRepasse, compararComNido, type Candidato, idRepasse, nomeSimples, contaDeSaida, contaDoRepasse, reais, somarRepresados, totais, totalDoDia, type Caso, type Conta, type JaPago, type Manual } from "../nido/conferir";
 import { valorDigitado, type Repasse } from "../nido/ler";
 import type { Modo } from "../App";
 import { normalizarNome } from "../../shared/credenciais";
@@ -105,6 +105,8 @@ type PropsRelatorio = {
   manuais: Manual[];
   aoMudarManuais: (m: Manual[]) => void;
   represados: Repasse[];
+  /** Soma dos represados sem caução e a caução deles (`somarRepresados`), calculada uma vez no Resultado. */
+  somaRep: { valor: number; caucao: number };
   donos: string[];
   jaPagos: (JaPago & { liberado: boolean })[];
   excluidos: Repasse[];
@@ -182,7 +184,7 @@ function CompararNido({ app, extratos, faltam, sobram }: { app: number; extratos
 
 const NOME_CONTA = { [CONTA_ITAU]: "Itaú", [CONTA_BRADESCO]: "Bradesco" } as const;
 
-function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
+function Relatorio({ casos, represados, somaRep, donos, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
   const titulo = Object.fromEntries(SECOES.map((s) => [s.status, s.titulo]));
   // Relatório separado por conta de saída: com "Bradesco" ou "Itaú" escolhido, tudo (totais, lançamentos manuais,
   // contratos e impressão) mostra só os repasses daquela conta. Sem banco e sem conta escolhida: só em "Todos".
@@ -204,9 +206,6 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
     : todos;
   const manuaisDaqui = dono ? [] : manuais.filter((m) => !filtro || m.conta === filtro);
   const t = totais(lista, escolhas, manuaisDaqui);
-  // Caução dos represados fica fora da soma, como no Total a repassar, e tem o campo dela.
-  const caucaoRepresados = represados.reduce((n, r) => n + caucaoDe(r), 0);
-  const somaRepresados = represados.reduce((n, r) => n + r.pago, 0) - caucaoRepresados;
   // Lançamento manual: repasse feito por fora do NIDO (sem extrato). Só soma; não há o que conferir.
   const [valorManual, setValorManual] = useState("");
   const [contaManual, setContaManual] = useState<Conta>(CONTA_ITAU);
@@ -357,13 +356,13 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
           {!filtro && !dono && (
             <div className="totais__represados nao-imprimir">
               <p>
-                Represados desta leva (fora do total), {represados.length} extrato(s): <strong>{reais(somaRepresados)}</strong>
+                Represados desta leva (fora do total), {represados.length} extrato(s): <strong>{reais(somaRep.valor)}</strong>
               </p>
               <p className="totais__caucao">
-                Depósito caução (fora do total), conferência e represados: <strong>{reais(t.caucao.valor + caucaoRepresados)}</strong>
+                Depósito caução (fora do total), conferência e represados: <strong>{reais(t.caucao.valor + somaRep.caucao)}</strong>
               </p>
               <p className="totais__dia">
-                Total do dia com os represados e a caução: <b>{reais(t.geral + somaRepresados + t.caucao.valor + caucaoRepresados)}</b>
+                Total do dia com os represados e a caução: <b>{reais(totalDoDia(t.geral, t.caucao.valor, somaRep))}</b>
               </p>
             </div>
           )}
@@ -371,7 +370,7 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
         {/* Sempre à vista, com 0 quando não há caução (pedido do usuário). */}
         <p className="caso__meta">
           <strong>Fora do total:</strong> {t.caucao.extratos} depósito(s) caução, que somam {reais(t.caucao.valor)}. Depósito caução não entra no Total a repassar.
-          {!filtro && !dono && represados.length > 0 && ` Caução dos represados, à parte: ${reais(caucaoRepresados)}.`}
+          {!filtro && !dono && represados.length > 0 && ` Caução dos represados, à parte: ${reais(somaRep.caucao)}.`}
         </p>
         {removidos > 0 && (
           <p className="alerta nao-imprimir">
@@ -648,7 +647,7 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
       {/* Represados desta leva: separados antes da conferência e fora de todos os totais. Só na tela, não imprime. */}
       {!filtro && represados.length > 0 && (
         <section className="sem-banco nao-imprimir" aria-label="Represados desta leva">
-          <strong>Represados desta leva (fora da soma): {reais(somaRepresados)}</strong>
+          <strong>Represados desta leva (fora da soma): {reais(somaRep.valor)}</strong>
           <ul className="seletor__lista">
             {[...represados]
               .sort((a, b) => Number(a.contrato) - Number(b.contrato))
@@ -768,11 +767,10 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
   // Caução separada dos represados: a deles entra aqui, marcada, e não no card dos represados.
   const caucoes = [
     ...casos.flatMap((c) => c.repasses.filter((r) => r.caucao).map((r) => ({ id: r.id, contrato: c.contrato, proprietario: r.proprietario, valor: r.caucao, represado: false }))),
-    ...represados.filter((r) => caucaoDe(r)).map((r) => ({ id: `${r.numero}|${r.proprietario}`, contrato: r.contrato, proprietario: r.proprietario, valor: caucaoDe(r), represado: true })),
+    ...represados.filter((r) => caucaoDe(r)).map((r) => ({ id: idRepasse(r), contrato: r.contrato, proprietario: r.proprietario, valor: caucaoDe(r), represado: true })),
   ].sort((a, b) => Number(a.contrato) - Number(b.contrato));
   const somaCaucoes = caucoes.reduce((n, c) => n + c.valor, 0);
-  const caucaoRepresados = represados.reduce((n, r) => n + caucaoDe(r), 0);
-  const somaRepresados = represados.reduce((n, r) => n + r.pago, 0) - caucaoRepresados;
+  const somaRep = somarRepresados(represados);
 
   const barrados = <Barrados casos={originais} jaPagos={jaPagos} aoLiberar={aoLiberar} />;
   if (relatorio)
@@ -791,6 +789,7 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
         manuais={manuais}
         aoMudarManuais={aoMudarManuais}
         represados={represados}
+        somaRep={somaRep}
         donos={donos}
         jaPagos={jaPagos}
         excluidos={excluidos}
@@ -823,7 +822,7 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
             <strong>{represados.length}</strong>
             {/* Soma embaixo do texto: em linha, o quadradinho ficava largo e caía para a linha de baixo. */}
             <span className="placar__pilha">
-              represados<small>{reais(somaRepresados)}</small>
+              represados<small>{reais(somaRep.valor)}</small>
             </span>
           </li>
         )}
@@ -862,7 +861,7 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
           <details>
             <summary>
               <h2>Represados fora desta conferência ({represados.length})</h2>
-              <strong className="secao__soma">{reais(somaRepresados)}</strong>
+              <strong className="secao__soma">{reais(somaRep.valor)}</strong>
             </summary>
             <p className="nota">
               Guardados no banco e fora da soma (sem caução: a deles está no card “Depósito caução”). Confira e conclua na página “Represados”.
@@ -881,25 +880,23 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
       )}
 
       {/* Sempre à vista, mesmo sem caução (pedido do usuário). */}
-      {(
-        <section className="secao--caucao nao-imprimir" aria-label="Depósito caução">
-          <details>
-            <summary>
-              <h2>Depósito caução ({caucoes.length})</h2>
-              <strong className="secao__soma">{reais(somaCaucoes)}</strong>
-            </summary>
-            <p className="nota">{caucoes.length ? "Depósito caução nunca entra no Total a repassar." : "Nenhum depósito caução nesta conferência."}</p>
-            <ul className="seletor__lista">
-              {caucoes.map((c) => (
-                <li key={c.id}>
-                  Contrato {c.contrato} · {c.proprietario} · {reais(c.valor)}
-                  {c.represado && " · represado"}
-                </li>
-              ))}
-            </ul>
-          </details>
-        </section>
-      )}
+      <section className="secao--caucao nao-imprimir" aria-label="Depósito caução">
+        <details>
+          <summary>
+            <h2>Depósito caução ({caucoes.length})</h2>
+            <strong className="secao__soma">{reais(somaCaucoes)}</strong>
+          </summary>
+          <p className="nota">{caucoes.length ? "Depósito caução nunca entra no Total a repassar." : "Nenhum depósito caução nesta conferência."}</p>
+          <ul className="seletor__lista">
+            {caucoes.map((c) => (
+              <li key={c.id}>
+                Contrato {c.contrato} · {c.proprietario} · {reais(c.valor)}
+                {c.represado && " · represado"}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </section>
     </div>
   );
 }
