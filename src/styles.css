@@ -376,10 +376,10 @@ strong.represado__valor { font-size: 1.05rem; }
 .caso .botao--texto { font-size: 0.85rem; margin-top: 0.25rem; }
 /* O número que importa: Total a repassar, grande, em vinho. */
 .totais { border: 1px solid var(--linha); border-top: 4px solid var(--vinho); border-radius: var(--raio); padding: 1.25rem 1.4rem; margin: 1rem 0 1.25rem; break-inside: avoid; background: var(--creme); }
-.totais__topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 0.75rem 2rem; margin-top: 0.6rem; }
+.totais__topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 0.75rem 2rem; }
 .totais__represados { margin: 0; font-size: 0.95rem; color: var(--suave-texto); text-align: right; }
 .totais__represados strong { display: block; line-height: 1.1; margin-top: 0.15rem; color: var(--manual); font-family: var(--serifa); font-weight: 600; font-size: 1.8rem; font-variant-numeric: lining-nums tabular-nums; }
-.totais__dia { display: block; margin: 0; font-size: 1.05rem; color: var(--suave-texto); }
+.totais__dia { display: block; margin: 0.6rem 0 0; font-size: 1.05rem; color: var(--suave-texto); }
 .totais__dia b { display: block; font-family: var(--serifa); font-weight: 600; font-size: 2.6rem; line-height: 1.1; letter-spacing: -0.01em; color: var(--texto); font-variant-numeric: lining-nums tabular-nums; }
 .totais__geral { margin: 0; font-size: 1.05rem; color: var(--suave-texto); }
 .totais__geral strong { color: var(--vinho); display: block; line-height: 1.1; margin-top: 0.15rem; font-family: var(--serifa); font-weight: 600; font-size: 2.6rem; letter-spacing: -0.01em; font-variant-numeric: lining-nums tabular-nums; }

@@ -336,19 +336,21 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
       <h2>Relatório de repasses{filtro && ` — ${NOME_CONTA[filtro]}`}{dono && ` — ${dono}`}</h2>
       <p className="caso__meta">Gerado em {new Date().toLocaleString("pt-BR")}</p>
       <section className="totais" aria-label="Totais a repassar">
-        <p className="totais__geral">
-          Total a repassar: <strong>{reais(t.geral)}</strong>
-        </p>
-        {/* Total do dia e represados na mesma linha, só na tela (o relatório impresso não mostra represados). */}
-        {!filtro && !dono && represados.length > 0 && (
-          <div className="totais__topo nao-imprimir">
-            <p className="totais__dia">
-              Total do dia com os represados: <b>{reais(t.geral + somaRepresados)}</b>
-            </p>
-            <p className="totais__represados">
+        {/* Represados na linha do Total a repassar e total do dia embaixo, só na tela (a impressão não mostra represados). */}
+        <div className="totais__topo">
+          <p className="totais__geral">
+            Total a repassar: <strong>{reais(t.geral)}</strong>
+          </p>
+          {!filtro && !dono && represados.length > 0 && (
+            <p className="totais__represados nao-imprimir">
               Represados desta leva (fora do total), {represados.length} extrato(s): <strong>{reais(somaRepresados)}</strong>
             </p>
-          </div>
+          )}
+        </div>
+        {!filtro && !dono && represados.length > 0 && (
+          <p className="totais__dia nao-imprimir">
+            Total do dia com os represados: <b>{reais(t.geral + somaRepresados)}</b>
+          </p>
         )}
         <p className="caso__meta">
           Soma do valor pago/a repassar de {t.repasses} extrato(s) desta conferência
