@@ -286,7 +286,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   "Concluir" de antes, que apagava, saiu em 07/12 e a rota `/api/conferencia/apagar` não existe mais): **não apaga** —
   copia a conferência para `conferencias_concluidas` (quem e quando) e só então tira a linha da tela, para começar
   outra (`concluirConferencia`; mudança da outra pessoa no meio desfaz a cópia e dá "a outra pessoa mudou"). Na
-  página Administrador, "Concluídas hoje" lista e baixa cada uma em JSON. O cron das 03:00 UTC (meia-noite de
+  página Administrador, "Concluídas hoje" lista, abre e baixa cada uma em JSON; "Abrir um arquivo baixado" (09/12/2026,
+  pedido do usuário) lê um JSON baixado antes (validado com `ArquivoConferencia`, lido só no navegador) e mostra a
+  conferência como estava na tela, com resultado e relatório (`VerConferencia.tsx`; dá para mexer, nada é salvo). O cron das 03:00 UTC (meia-noite de
   Brasília) apaga a em andamento e as concluídas; o "Limpar" do administrador também. **Os represados nunca são apagados por isso.**
   Total do NIDO digitado e pesquisas não são guardados; "Repasses únicos" continua só na memória. Log
   `conferencia_log` (pedido do negócio): uma linha por ação (conferiu, analisou de novo, excluiu, restaurou,
