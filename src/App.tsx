@@ -868,10 +868,21 @@ export function App() {
                   </div>
 
                   {casos && pagina !== "represados" && separados.length > 0 && (
-                    <p className="alerta nao-imprimir" role="status">
-                      Represados guardados no banco e fora desta conferência:{" "}
-                      {[...new Set(separados.map((r) => r.proprietario))].join(", ")}. Confira e conclua na página “Represados”.
-                    </p>
+                    <div className="alerta nao-imprimir" role="status">
+                      <p>
+                        Represados guardados no banco e fora desta conferência ({separados.length} extrato(s), somam{" "}
+                        <strong>{reais(separados.reduce((n, r) => n + r.pago, 0))}</strong>). Confira e conclua na página “Represados”.
+                      </p>
+                      <ul className="seletor__lista">
+                        {[...separados]
+                          .sort((a, b) => Number(a.contrato) - Number(b.contrato))
+                          .map((r) => (
+                            <li key={`${r.numero}|${r.proprietario}`}>
+                              Contrato {r.contrato} · {r.proprietario} · extrato nº {r.numero} · {reais(r.pago)}
+                            </li>
+                          ))}
+                      </ul>
+                    </div>
                   )}
 
                   {casos && pagina !== "represados" && (
