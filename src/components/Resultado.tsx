@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { CONTA_BRADESCO, CONTA_ITAU, chaveRepasse, compararComNido, type Candidato, nomeSimples, contaDeSaida, contaDoRepasse, reais, totais, type Caso, type Conta, type JaPago, type Manual } from "../nido/conferir";
+import { CONTA_BRADESCO, CONTA_ITAU, caucaoDe, chaveRepasse, compararComNido, type Candidato, nomeSimples, contaDeSaida, contaDoRepasse, reais, totais, type Caso, type Conta, type JaPago, type Manual } from "../nido/conferir";
 import { valorDigitado, type Repasse } from "../nido/ler";
 import type { Modo } from "../App";
 import { normalizarNome } from "../../shared/credenciais";
@@ -204,7 +204,9 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
     : todos;
   const manuaisDaqui = dono ? [] : manuais.filter((m) => !filtro || m.conta === filtro);
   const t = totais(lista, escolhas, manuaisDaqui);
-  const somaRepresados = represados.reduce((n, r) => n + r.pago, 0);
+  // Caução dos represados fica fora da soma, como no Total a repassar, e tem o campo dela.
+  const caucaoRepresados = represados.reduce((n, r) => n + caucaoDe(r), 0);
+  const somaRepresados = represados.reduce((n, r) => n + r.pago, 0) - caucaoRepresados;
   // Lançamento manual: repasse feito por fora do NIDO (sem extrato). Só soma; não há o que conferir.
   const [valorManual, setValorManual] = useState("");
   const [contaManual, setContaManual] = useState<Conta>(CONTA_ITAU);
@@ -345,6 +347,11 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
           <p className="caso__meta">
             <strong>Represados desta leva (fora do total):</strong> {represados.length} extrato(s), que somam {reais(somaRepresados)}.
             Soma de todos os repasses do dia, com os represados: <strong>{reais(t.geral + somaRepresados)}</strong>.
+          </p>
+        )}
+        {!filtro && !dono && caucaoRepresados !== 0 && (
+          <p className="caso__meta">
+            <strong>Depósito caução dos represados (fora das somas):</strong> {reais(caucaoRepresados)}.
           </p>
         )}
         {!filtro && !dono ? (
@@ -638,7 +645,8 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
               .sort((a, b) => Number(a.contrato) - Number(b.contrato))
               .map((r) => (
                 <li key={`${r.numero}|${r.proprietario}`}>
-                  Contrato {r.contrato} · {r.proprietario} · {reais(r.pago)}
+                  Contrato {r.contrato} · {r.proprietario} · {reais(r.pago - caucaoDe(r))}
+                  {caucaoDe(r) !== 0 && ` + caução ${reais(caucaoDe(r))}`}
                 </li>
               ))}
           </ul>

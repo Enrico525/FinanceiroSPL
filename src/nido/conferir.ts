@@ -313,6 +313,8 @@ export const contaDoRepasse = (contrato: string, r: { proprietario: string; banc
 export type Manual = { conta: Conta; valor: number };
 // Depósito caução nunca entra nos totais a repassar (regra do financeiro, 11/2026).
 const ehCaucao = (h: string) => /^dep[oó]sito cau[cç][aã]o/i.test(h);
+/** Soma das linhas de depósito caução do extrato. */
+export const caucaoDe = (r: Repasse) => r.linhas.filter((l) => ehCaucao(l.historico)).reduce((n, l) => n + l.credito - l.debito, 0);
 
 export function totais(casos: Caso[], escolhas: Record<string, Conta> = {}, manuais: Manual[] = []) {
   const caucao = { valor: 0, extratos: 0 };
@@ -456,7 +458,7 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
       inquilino: recibo?.locatario || r0?.inquilino || "",
       // Sem extrato, o proprietário vem do "LOCADOR" do recibo.
       proprietarios: unicos.length ? unicos.map((r) => r.proprietario) : recibo?.locador ? [recibo.locador] : [],
-      repasses: unicos.filter((r) => !comVersoes.has(idRepasse(r))).map((r) => ({ id: idRepasse(r), proprietario: r.proprietario, banco: r.banco, pagamento: r.pagamento, valor: r.pago, caucao: r.linhas.filter((l) => ehCaucao(l.historico)).reduce((n, l) => n + l.credito - l.debito, 0), liquido: r.linhas.reduce((n, l) => n + l.credito - l.debito, 0), onde: local(r) })),
+      repasses: unicos.filter((r) => !comVersoes.has(idRepasse(r))).map((r) => ({ id: idRepasse(r), proprietario: r.proprietario, banco: r.banco, pagamento: r.pagamento, valor: r.pago, caucao: caucaoDe(r), liquido: r.linhas.reduce((n, l) => n + l.credito - l.debito, 0), onde: local(r) })),
       onde: [
         ...g.recibos.map((r) => ["Recibo", r] as const),
         ...g.repasses.map((r) => ["Extrato", r] as const),

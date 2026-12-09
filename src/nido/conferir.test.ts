@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caixaDoExtrato, extratosSemDestino, compararComNido, parteQueFalta, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
+import { caixaDoExtrato, caucaoDe, extratosSemDestino, compararComNido, parteQueFalta, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
 import type { LinhaRepasse, Recibo, Repasse } from "./ler";
 
 const V = "05/11/2026";
@@ -696,5 +696,12 @@ describe("parte que falta em contrato partilhado", () => {
     expect(conferir([r], [metade("A", "1"), metade("B", "2")])[0].parteFaltando).toBeUndefined();
     expect(conferir([r], [metade("A", "1")], new Set(["100"]))[0].parteFaltando).toBeUndefined();
     expect(parteQueFalta([repasse([["Aluguel", 1000, true]])])).toBeNull();
+  });
+});
+
+describe("caucaoDe", () => {
+  it("soma só as linhas de depósito caução", () => {
+    expect(caucaoDe(repasse([["Aluguel", 100000, true], ["Depósito Caução", 300000, true], ["Taxa ADM./Aluguel", 10000, false]]))).toBe(300000);
+    expect(caucaoDe(repasse([["Aluguel", 100000, true]]))).toBe(0);
   });
 });
