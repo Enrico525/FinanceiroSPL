@@ -811,7 +811,11 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
         ))}
         {represados.length > 0 && (
           <li className="placar__item placar__item--represado nao-imprimir">
-            <strong>{represados.length}</strong> represado(s) · {reais(somaRepresados)}
+            <strong>{represados.length}</strong>
+            {/* Soma embaixo do texto: em linha, o quadradinho ficava largo e caía para a linha de baixo. */}
+            <span className="placar__pilha">
+              represados<small>{reais(somaRepresados)}</small>
+            </span>
           </li>
         )}
       </ul>
