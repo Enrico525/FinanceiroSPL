@@ -336,19 +336,24 @@ function Relatorio({ casos, represados, donos, jaPagos, excluidos, secoes, escol
       <h2>Relatório de repasses{filtro && ` — ${NOME_CONTA[filtro]}`}{dono && ` — ${dono}`}</h2>
       <p className="caso__meta">Gerado em {new Date().toLocaleString("pt-BR")}</p>
       <section className="totais" aria-label="Totais a repassar">
-        <p className="totais__geral">
-          Total a repassar: <strong>{reais(t.geral)}</strong>
-        </p>
+        <div className="totais__topo">
+          <p className="totais__geral">
+            Total a repassar: <strong>{reais(t.geral)}</strong>
+          </p>
+          {/* Represados ao lado do total, só na tela (o relatório impresso não mostra represados). */}
+          {!filtro && !dono && represados.length > 0 && (
+            <p className="totais__represados nao-imprimir">
+              Represados desta leva (fora do total): <strong>{reais(somaRepresados)}</strong>
+              <span className="caso__meta">
+                {represados.length} extrato(s) · total do dia com os represados: {reais(t.geral + somaRepresados)}
+              </span>
+            </p>
+          )}
+        </div>
         <p className="caso__meta">
           Soma do valor pago/a repassar de {t.repasses} extrato(s) desta conferência
           {manuaisDaqui.length > 0 && ` mais ${manuaisDaqui.length} lançamento(s) manual(is), que somam ${reais(t.manual)}`}.
         </p>
-        {!filtro && !dono && represados.length > 0 && (
-          <p className="caso__meta">
-            <strong>Represados desta leva (fora do total):</strong> {represados.length} extrato(s), que somam {reais(somaRepresados)}.
-            Soma de todos os repasses do dia, com os represados: <strong>{reais(t.geral + somaRepresados)}</strong>.
-          </p>
-        )}
         {!filtro && !dono && caucaoRepresados !== 0 && (
           <p className="caso__meta">
             <strong>Depósito caução dos represados (fora das somas):</strong> {reais(caucaoRepresados)}.
@@ -757,6 +762,8 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
   // Um extrato por vez: os demais recibos ficam sem extrato por definição, então essa seção não interessa.
   const secoes = modo === "um" ? SECOES.filter((s) => s.status !== "sem_extrato") : SECOES;
   const de = (s: Caso["status"]) => casos.filter((c) => c.status === s);
+  const caucaoRepresados = represados.reduce((n, r) => n + caucaoDe(r), 0);
+  const somaRepresados = represados.reduce((n, r) => n + r.pago, 0) - caucaoRepresados;
 
   const barrados = <Barrados casos={originais} jaPagos={jaPagos} aoLiberar={aoLiberar} />;
   if (relatorio)
@@ -825,6 +832,35 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
           </section>
         );
       })}
+
+      {represados.length > 0 && (
+        <section className="secao--manual nao-imprimir" aria-label="Represados fora desta conferência">
+          <details>
+            <summary>
+              <h2>Represados fora desta conferência ({represados.length})</h2>
+              <strong className="secao__soma">{reais(somaRepresados)}</strong>
+            </summary>
+            <p className="nota">
+              Guardados no banco e fora da soma (valores sem caução). Confira e conclua na página “Represados”.
+            </p>
+            <ul className="seletor__lista">
+              {[...represados]
+                .sort((a, b) => Number(a.contrato) - Number(b.contrato))
+                .map((r) => (
+                  <li key={`${r.numero}|${r.proprietario}`}>
+                    Contrato {r.contrato} · {r.proprietario} · extrato nº {r.numero} · {reais(r.pago - caucaoDe(r))}
+                    {caucaoDe(r) !== 0 && ` + caução ${reais(caucaoDe(r))}`}
+                  </li>
+                ))}
+            </ul>
+            {caucaoRepresados !== 0 && (
+              <p className="nota">
+                Depósito caução dos represados (fora da soma): <strong>{reais(caucaoRepresados)}</strong>
+              </p>
+            )}
+          </details>
+        </section>
+      )}
     </div>
   );
 }
