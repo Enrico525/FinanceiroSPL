@@ -593,7 +593,10 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
           ))}
         <h3>Abrir um arquivo baixado</h3>
         <p className="caso__meta">Mostra uma conferência baixada antes (de hoje ou de outro dia) como ela estava na tela. O arquivo é lido só neste computador.</p>
-        <input type="file" accept=".json,application/json" onChange={(e) => abrirArquivo(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
+        <label className="botao botao--secundario">
+          Escolher arquivo (.json)
+          <input type="file" accept=".json,application/json" hidden onChange={(e) => abrirArquivo(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
+        </label>
       </section>
 
       <section className="admin">
