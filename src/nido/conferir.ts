@@ -315,6 +315,13 @@ export type Manual = { conta: Conta; valor: number };
 const ehCaucao = (h: string) => /^dep[oó]sito cau[cç][aã]o/i.test(h);
 /** Soma das linhas de depósito caução do extrato. */
 export const caucaoDe = (r: Repasse) => r.linhas.filter((l) => ehCaucao(l.historico)).reduce((n, l) => n + l.credito - l.debito, 0);
+/** Represados da leva: `valor` sem caução e a `caucao` deles, à parte. */
+export function somarRepresados(represados: Repasse[]) {
+  const caucao = represados.reduce((n, r) => n + caucaoDe(r), 0);
+  return { valor: represados.reduce((n, r) => n + r.pago, 0) - caucao, caucao };
+}
+/** Total do dia: Total a repassar + caução da conferência + represados + caução deles. */
+export const totalDoDia = (geral: number, caucao: number, rep: { valor: number; caucao: number }) => geral + caucao + rep.valor + rep.caucao;
 
 export function totais(casos: Caso[], escolhas: Record<string, Conta> = {}, manuais: Manual[] = []) {
   const caucao = { valor: 0, extratos: 0 };
