@@ -823,7 +823,7 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
             </span>
           </li>
         )}
-        <li className="placar__item placar__item--represado nao-imprimir">
+        <li className="placar__item placar__item--caucao nao-imprimir">
           <strong>{caucoes.length}</strong>
           <span className="placar__pilha">
             caução<small>{reais(caucoes.reduce((n, { r }) => n + r.caucao, 0))}</small>

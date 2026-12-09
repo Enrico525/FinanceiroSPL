@@ -12,6 +12,7 @@
   --creme: #f3eee6; /* faixas, campos, texto sobre vinho */
   --papel: #fbf9f5; /* superfícies: cartões, tabelas, janelas */
   --vinho: #8a1c17; /* marca, botão principal, página atual */
+  --azul: #1f5f99; --azul-fundo: #eaf2fa; --azul-borda: #a9c6e4;
   --vinho-escuro: #6c1511;
   --texto: #2b2220; /* texto corrido */
   --suave-texto: #6b5d58; /* metadados, ajuda */
@@ -259,6 +260,8 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 .placar__item--represado { border-color: var(--vinho); display: flex; align-items: center; padding-block: 0.3rem; }
 .placar__pilha { display: inline-flex; flex-direction: column; line-height: 1.15; }
 .placar__pilha small { font-size: 0.78rem; font-weight: 600; color: var(--vinho); font-variant-numeric: tabular-nums; }
+.placar__item--caucao { background: var(--azul-fundo); border-color: var(--azul-borda); display: flex; align-items: center; padding-block: 0.3rem; }
+.placar__item--caucao strong, .placar__item--caucao .placar__pilha small { color: var(--azul); }
 .placar__item--represado strong { color: var(--vinho); }
 .resultado ul.casos { list-style: none; padding: 0; margin-top: 0.75rem; }
 .cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
@@ -415,6 +418,7 @@ strong.represado__valor { font-size: 1.05rem; }
     color-scheme: dark;
     --bege: #181413; --creme: #241e1c; --papel: #1f1a19;
     --vinho: #e8958b; --vinho-escuro: #f2b1a8; --sobre-vinho: #1a1110;
+    --azul: #8cb8e8; --azul-fundo: #16222f; --azul-borda: #2f4d6b;
     --texto: #ede5e0; --suave-texto: #b2a59f; --linha: #3a312e; --linha-forte: #554841;
     --tinta: rgb(232 149 139 / 0.08);
     --ok: #86c9a0; --ok-fundo: #1c2e23; --ok-borda: #2f4d3a;
