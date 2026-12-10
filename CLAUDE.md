@@ -289,7 +289,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   sistema, padrão), Claro e Escuro; muda as variáveis em `:root[data-tema="escuro"]`, só na tela (impressão sempre
   clara). A escolha não é guardada (sem localStorage): ao recarregar volta para Automático. Login sempre claro.
   Carregando (10/12/2026, pedido do usuário): no lugar do texto "Carregando…", o ícone da logo enche de vinho de baixo
-  para cima, sem parar (`Carregando.tsx`, recorte do `logo-login.png`; sem movimento no sistema, só pulsa). Fontes servidas pelo app em `public/fontes` (CSP `font-src 'self'`): Source Sans 3 no
+  para cima, sem parar (`Carregando.tsx`; sem movimento no sistema, só pulsa). Ícone em vetor (`public/marca/icone.svg`, 10/12/2026, vetorizado do `assets/logos/special-imoveis-icone.png`): usado no Carregando, no símbolo grande do login e no ícone da aba. Fontes servidas pelo app em `public/fontes` (CSP `font-src 'self'`): Source Sans 3 no
   texto e Newsreader nos títulos e no "Total a repassar".
 - Conferência do dia compartilhada (02/12/2026): duas pessoas conferem juntas, de qualquer computador. Em "Repasses
   juntados" a tela guarda no Supabase (`worker/conferencia.ts`, `supabase/conferencia.sql`, uma linha só) os dados

@@ -87,7 +87,7 @@ export function Login({ aoEntrar }: { aoEntrar: (usuario: string) => void }) {
           <p className="login__nome">Special Hub</p>
           <p className="login__descricao">Ferramentas internas da Special Imóveis.</p>
         </div>
-        <img src="/marca/logo-login.png" alt="" className="login__simbolo" />
+        <img src="/marca/icone.svg" alt="" className="login__simbolo" />
       </aside>
       <form className="login__cartao" onSubmit={enviar}>
         <h1>{esperaCodigo ? "Confira seu e-mail" : "Entrar"}</h1>

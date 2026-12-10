@@ -151,13 +151,13 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 }
 .erro { font-weight: 600; color: var(--diverge); border-left: 3px solid var(--diverge); padding-left: 0.6rem; }
 .aviso-topo { max-width: 1100px; margin: 1rem auto 0; }
-/* Carregando: o ícone da logo (recorte do logo-login.png, como no login) enche de vinho de baixo para cima, sem parar. */
+/* Carregando: o ícone da logo (vetor icone.svg, o mesmo do login) enche de vinho de baixo para cima, sem parar. */
 .carregador { display: inline-flex; align-items: center; gap: 0.6rem; color: var(--suave-texto); font-style: italic; }
 .carregador--pagina { display: flex; flex-direction: column; gap: 1rem; margin-top: 24vh; }
-.carregador__icone { position: relative; flex: none; height: 1.9rem; aspect-ratio: 114 / 240; }
+.carregador__icone { position: relative; flex: none; height: 1.9rem; aspect-ratio: 681 / 1008; }
 .carregador--pagina .carregador__icone { height: 5.5rem; }
 .carregador__icone::before, .carregador__icone::after {
-  content: ""; position: absolute; inset: 0; background: url("/marca/logo-login.png") 5% center / auto 100% no-repeat;
+  content: ""; position: absolute; inset: 0; background: url("/marca/icone.svg") center / contain no-repeat;
 }
 .carregador__icone::before { filter: grayscale(1); opacity: 0.2; }
 .carregador__icone::after { animation: carregador-enche 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
@@ -185,10 +185,10 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
   line-height: 0.95; letter-spacing: -0.03em; text-wrap: balance;
 }
 .login__descricao { margin: 1rem 0 0; font-size: 1.1rem; max-width: 38ch; color: rgb(243 238 230 / 0.78); }
-/* Só o ícone da logo (x 18–131 de 480×240), bem maior que a tela, cortado na borda direita. */
+/* Só o ícone (vetor icone.svg, nítido em qualquer tamanho), bem maior que a tela, cortado na borda direita. */
 .login__marca > .login__simbolo {
-  position: absolute; z-index: 0; height: 125%; width: auto; aspect-ratio: 114 / 240; object-fit: cover; object-position: 5% center;
-  top: -6%; right: -14%; filter: brightness(0) invert(1); opacity: 0.07; pointer-events: none;
+  position: absolute; z-index: 0; height: 104%; width: auto; aspect-ratio: 681 / 1008;
+  top: 4%; right: -7%; filter: brightness(0) invert(1); opacity: 0.07; pointer-events: none;
 }
 .login__cartao {
   place-self: center; width: min(100% - 3rem, 380px); margin: 3rem 0;
@@ -205,7 +205,7 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
   .login__logo { width: 120px; }
   .login__nome { font-size: 2.6rem; }
   .login__descricao { margin-top: 0.5rem; font-size: 1rem; }
-  .login__marca > .login__simbolo { height: 160%; top: -20%; right: -18%; }
+  .login__marca > .login__simbolo { height: 130%; top: -8%; right: -10%; }
   .login__cartao { place-self: start center; margin: 2rem 0 2.5rem; }
 }
 .campo { width: 100%; text-align: left; font-weight: 600; font-size: 0.9rem; display: flex; flex-direction: column; gap: 0.3rem; }
