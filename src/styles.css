@@ -458,8 +458,8 @@ strong.represado__valor { font-size: 1.05rem; }
     --sombra-alta: 0 2px 4px rgb(0 0 0 / 0.4), 0 14px 32px -14px rgb(0 0 0 / 0.6);
     scrollbar-color: rgb(232 149 139 / 0.4) transparent;
   }
-  /* Logo tem letras escuras: no tema escuro fica sobre uma plaquinha clara. */
-  :root[data-tema="escuro"] .topo__logo { background: #f3eee6; border-radius: 6px; padding: 4px 7px; box-sizing: content-box; }
+  /* No tema escuro a logo fica toda clara, sobre o fundo transparente (o "S" é vazado), como no login. */
+  :root[data-tema="escuro"] .topo__logo { filter: brightness(0) invert(1); opacity: 0.9; }
 }
 
 /* Botão redondo de configurações no topo e o painel que ele abre. */
