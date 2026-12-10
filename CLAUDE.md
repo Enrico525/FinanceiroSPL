@@ -35,7 +35,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   bloqueada perde o acesso na hora; Supabase fora do ar = sem acesso. Usuárias criadas pelo administrador no painel
   (senha definida por ele, hash bcrypt do Supabase); **cadastro aberto desligado** no Supabase. Sem Google, Auth0 ou
   Cloudflare Access (o usuário não pode usar Zero Trust). Substituiu o login nome + senha gerada do Secret `USUARIOS`.
-- Captcha no login (03/12/2026): Cloudflare Turnstile (widget "Conferencia Financeira - login", modo managed, domínios
+- Captcha no login (03/12/2026): Cloudflare Turnstile (widget "Special Hub - login", modo managed, domínios
   do workers.dev e localhost). Chave do site pública em `src/components/Login.tsx`; a secreta no Secret
   `TURNSTILE_SECRET`. O Worker confere o token em `/auth/entrar` antes de tentar a senha; sem Secret ou sem resposta da
   Cloudflare, ninguém entra. Local: chaves de teste da Cloudflare (sempre passam). CSP libera challenges.cloudflare.com.
@@ -114,7 +114,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   (`src/nido/conferir.ts`) são determinísticas, em centavos inteiros. A IA foi dispensada; `worker/openai.ts` e
   `/api/analisar` continuam no Worker sem uso pelo app.
 - Rota OpenAI (11/2026): fica no Worker, sem uso por enquanto; não remover sem o negócio pedir.
-- Hospedagem (11/2026): segue no `*.workers.dev` da Cloudflare, sem domínio próprio (uso temporário).
+- Hospedagem (11/2026): segue no `*.workers.dev` da Cloudflare, sem domínio próprio (uso temporário). Endereço `specialhub.specialimoveis.workers.dev` desde 10/12/2026 (o Worker `financeirospl` foi renomeado pela API, mantendo Secrets e crons; o Turnstile aceita os dois endereços).
 - PDF gerado por "Imprimir → Microsoft Print to PDF" não tem texto (letras viram desenho): o app recusa e pede o
   relatório exportado direto do NIDO. OCR não é necessário.
 - Juntar PDF (11/2026): página que junta vários Extratos de Repasse num PDF só (`src/pdf/juntar.ts`, pdf-lib,

@@ -1,7 +1,7 @@
 # Deploy de teste e gestão de usuários
 
-App publicado em `https://financeirospl.specialimoveis.workers.dev`
-(Worker `financeirospl`, subdomínio da conta `specialimoveis`).
+App publicado em `https://specialhub.specialimoveis.workers.dev`
+(Worker `specialhub`, subdomínio da conta `specialimoveis`).
 Login: **e-mail + senha** cadastrados pelo administrador no Supabase Auth. Sem cartão, sem Zero Trust.
 Usar apenas documentos **fictícios ou anonimizados**.
 

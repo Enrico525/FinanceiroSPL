@@ -5,7 +5,7 @@ e somar o que deve ser repassado por conta (Itaú e Bradesco).
 Os PDFs são lidos e conferidos **no navegador**, com regras fixas e sem IA. O PDF nunca sai do computador; só os
 dados lidos da conferência do dia (e dos represados) ficam guardados no Supabase até serem concluídos.
 
-**Endereço:** <https://financeirospl.specialimoveis.workers.dev> (acesso só com e-mail e senha cadastrados)
+**Endereço:** <https://specialhub.specialimoveis.workers.dev> (acesso só com e-mail e senha cadastrados)
 
 > **Status:** em uso com lotes reais. Regras em [docs/REGRAS-CONFERENCIA.md](docs/REGRAS-CONFERENCIA.md);
 > perguntas em aberto com o financeiro em [CLAUDE.md](CLAUDE.md#pendências-aguardando-o-negócio).
