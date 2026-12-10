@@ -262,23 +262,6 @@ function Relatorio({ casos, represados, somaRep, donos, jaPagos, excluidos, seco
         <button type="button" className="botao" onClick={() => window.print()}>
           Imprimir / salvar em PDF
         </button>
-        {([CONTA_ITAU, CONTA_BRADESCO] as const).map((conta) => (
-          <button
-            key={conta}
-            type="button"
-            className="botao botao--secundario"
-            onClick={() => {
-              // A tela precisa já estar só com a conta antes de o navegador abrir a impressão.
-              flushSync(() => {
-                setFiltro(conta);
-                setDono("");
-              });
-              window.print();
-            }}
-          >
-            Salvar só do {NOME_CONTA[conta]}
-          </button>
-        ))}
         {donos.length > 1 &&
           donos.map((nome) => (
             <button
