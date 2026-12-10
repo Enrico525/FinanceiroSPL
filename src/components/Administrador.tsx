@@ -19,6 +19,7 @@ import {
   apagarRepresados,
   type Represados,
   deslogarUsuaria,
+  enviarLink,
   lerConferencia,
   listarConcluidas,
   lerLogs,
@@ -171,6 +172,22 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
     if (!confirm(`Deslogar ${u.email}? Na próxima ação, a pessoa volta para a tela de login.`)) return;
     fazer(() => deslogarUsuaria(u.id), `Sessão de ${u.email} encerrada.`);
   };
+  // "Enviar link do app": pop-up para escolher a conta e reenviar o e-mail com o link.
+  const [janelaLink, setJanelaLink] = useState(false);
+  const [linkPara, setLinkPara] = useState("");
+  const mandarLink = async () => {
+    const u = usuarias?.find((x) => x.id === linkPara);
+    if (!u) return;
+    const ok = await fazer(
+      () => enviarLink(u.id),
+      (r) => (r.email ? `Link do app enviado para ${u.email}.` : `Não deu para mandar o e-mail para ${u.email}: passe o endereço do app à pessoa.`),
+    );
+    if (ok) {
+      setJanelaLink(false);
+      setLinkPara("");
+    }
+  };
+
   const deslogarTodos = () => {
     if (!confirm("Deslogar todos os acessos, menos o seu? Na próxima ação, cada pessoa volta para a tela de login.")) return;
     fazer(deslogarTodas, "Todos os acessos foram deslogados (menos o seu).");
@@ -294,6 +311,35 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
             Criar acesso
           </button>
         </form>
+        <p>
+          <button type="button" className="botao botao--secundario botao--pequeno" disabled={ocupado || !usuarias} onClick={() => (setErro(""), setJanelaLink(true))}>
+            Enviar link do app
+          </button>
+        </p>
+        {janelaLink && usuarias && (
+          <Janela titulo="Enviar link do app" aoFechar={() => setJanelaLink(false)}>
+            {erro && (
+              <p className="erro" role="alert">
+                {erro}
+              </p>
+            )}
+            <label className="campo">
+              Conta
+              <select value={linkPara} onChange={(e) => setLinkPara(e.target.value)}>
+                <option value="">Escolha a conta</option>
+                {usuarias.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.email}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="caso__meta">A pessoa recebe o mesmo e-mail de boas-vindas, só com o link do app (sem senha).</p>
+            <button type="button" className="botao" disabled={ocupado || !linkPara} onClick={mandarLink}>
+              Enviar
+            </button>
+          </Janela>
+        )}
         {chefe && (
           <p>
             <button type="button" className="botao botao--secundario botao--pequeno" disabled={ocupado} onClick={deslogarTodos}>

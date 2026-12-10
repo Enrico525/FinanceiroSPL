@@ -156,6 +156,12 @@ export default {
             // Ninguém apaga a si mesmo (ficaria trancado fora).
             if (!pedido.success || !alvo?.podeMexer || alvo.propria) return erro("requisicao_invalida");
             await apagarUsuaria(env, pedido.data);
+          } else if (url.pathname === "/api/admin/usuarias/link") {
+            // Reenvia o e-mail com o link do app; o endereço vem do Supabase, não do pedido.
+            const pedido = PedidoUsuaria.safeParse(lido.corpo);
+            const alvo = pedido.success ? await buscarUsuaria(env, pedido.data.id) : null;
+            if (!alvo) return erro("requisicao_invalida");
+            return json({ ok: true, email: await mandarBoasVindas(env, alvo.email) });
           } else if (url.pathname === "/api/admin/usuarias/deslogar") {
             // Só o principal e os masters; ninguém desloga a si mesmo por aqui (tem o "Sair").
             const pedido = PedidoUsuaria.safeParse(lido.corpo);

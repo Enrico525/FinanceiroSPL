@@ -76,6 +76,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   "Reset password" foi trocado por **só o link do app** (`docs/email-boas-vindas.html`, colado pelo usuário no
   painel; sem senha nem link de redefinição; o app não tem "esqueci a senha"). Falha no envio não desfaz a conta: a
   tela avisa para passar o endereço à mão.
+  Reenviar (10/12/2026, pedido do usuário): botão "Enviar link do app" em Acessos abre um pop-up para escolher a
+  conta e manda o mesmo e-mail (`/api/admin/usuarias/link`, qualquer administrador; o endereço vem do Supabase).
 - Troca de senha obrigatória (04/12/2026, pedido do usuário): conta criada pelo administrador, ou com a senha trocada
   por ele (menos a própria), ganha `app_metadata.trocar_senha`; `/api/eu` avisa e o app abre um pop-up na frente de
   tudo (`TrocarSenha.tsx`, `<dialog>` modal, sem fechar com Esc; só "Trocar senha" ou "Sair"). A pessoa troca em

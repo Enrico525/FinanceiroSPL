@@ -117,6 +117,9 @@ export type LinhaLog = { quando: string; acao: string; contrato: string | null; 
 export const listarUsuarias = () => chamar<Usuaria[]>("/api/admin/usuarias");
 export const criarUsuaria = (email: string, senha: string) =>
   chamar<{ ok: true; email: boolean }>("/api/admin/usuarias", { method: "POST", headers: DO_APP, body: JSON.stringify({ email, senha }) });
+/** Reenvia o e-mail com o link do app para a conta escolhida. */
+export const enviarLink = (id: string) =>
+  chamar<{ ok: true; email: boolean }>("/api/admin/usuarias/link", { method: "POST", headers: DO_APP, body: JSON.stringify({ id }) });
 export const trocarSenha = (id: string, senha: string) =>
   chamar<{ ok: true }>("/api/admin/usuarias/senha", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, senha }) });
 export const apagarUsuaria = (id: string) =>

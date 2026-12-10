@@ -708,6 +708,15 @@ describe("área do administrador", () => {
     expect((await chamar("/api/admin/usuarias", { email: "x@exemplo.com", senha: "1234" })).status).toBe(400);
   });
 
+  it("reenvia o link do app para o e-mail da conta escolhida (lido do Supabase)", async () => {
+    outras[OUTRA] = { id: OUTRA, email: "outra@exemplo.com" };
+    expect(await (await chamar("/api/admin/usuarias/link", { id: OUTRA })).json()).toEqual({ ok: true, email: true });
+    const enviado = chamadas.find((c) => c.url.endsWith("/auth/v1/recover"))!;
+    expect(JSON.parse(enviado.init.body as string)).toEqual({ email: "outra@exemplo.com" });
+    expect((await chamar("/api/admin/usuarias/link", { id: "nao-e-id" })).status).toBe(400);
+    expect((await chamar("/api/admin/usuarias/link", { id: OUTRA }, {})).status).toBe(404);
+  });
+
   it("primeiro acesso: /api/eu avisa e a própria pessoa troca a senha, sem ser administradora", async () => {
     usuaria = { id: ID, email: EMAIL, app_metadata: { provider: "email", trocar_senha: true } };
     expect(await (await chamar("/api/eu", undefined, {})).json()).toMatchObject({ trocarSenha: true });
