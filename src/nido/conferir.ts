@@ -394,8 +394,14 @@ export function conferirSem(recibos: Recibo[], repasses: Repasse[], excluidos: S
 /** `explicados`: contratos em que faltar extrato de parte dos proprietários é esperado (represado, removido, já pago). */
 export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], explicados = new Set<string>()): Caso[] {
   // O mesmo recibo/extrato pode vir em dois arquivos enviados: cópia idêntica não é duplicidade.
-  const unicosPor = <T>(itens: T[], id: (x: T) => string) =>
-    itens.filter((x, i) => itens.findIndex((y) => id(y) === id(x)) === i);
+  // Cada item vira texto uma vez só (comparar com todos os anteriores travava a tela com centenas de extratos).
+  const unicosPor = <T>(itens: T[], id: (x: T) => string) => {
+    const vistos = new Set<string>();
+    return itens.filter((x) => {
+      const k = id(x);
+      return !vistos.has(k) && !!vistos.add(k);
+    });
+  };
   const conteudo = (r: Recibo | Repasse) => JSON.stringify({ ...r, arquivo: "", pagina: 0, origem: "" });
   const recibos = unicosPor(todosRecibos, conteudo);
   // Só a cópia idêntica sai; duas versões diferentes do mesmo extrato ficam e viram divergência abaixo.

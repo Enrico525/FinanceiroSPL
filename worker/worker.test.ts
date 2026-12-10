@@ -700,9 +700,11 @@ describe("área do administrador", () => {
     // Senha definida pelo administrador para outra pessoa: ela troca no próximo acesso. A própria, não.
     expect((await chamar("/api/admin/usuarias/senha", { id: OUTRA, senha: "abcdefgh" })).status).toBe(200);
     expect(doAuth()[1]).toMatchObject({ init: { method: "PUT" } });
-    expect(JSON.parse(doAuth()[1].init.body as string)).toEqual({ password: "abcdefgh", app_metadata: { trocar_senha: true } });
+    // E quem já estava logado na conta dela sai na hora (senha vazada).
+    expect(JSON.parse(doAuth()[1].init.body as string)).toEqual({ password: "abcdefgh", app_metadata: { trocar_senha: true, sair_antes: expect.any(Number) } });
     expect((await chamar("/api/admin/usuarias/senha", { id: ID, senha: "abcdefgh" })).status).toBe(200);
     expect(JSON.parse(doAuth()[2].init.body as string)).toMatchObject({ app_metadata: { trocar_senha: false } });
+    expect(JSON.parse(doAuth()[2].init.body as string).app_metadata).not.toHaveProperty("sair_antes");
     expect((await chamar("/api/admin/usuarias", { email: "x@exemplo.com", senha: "1234" })).status).toBe(400);
   });
 

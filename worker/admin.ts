@@ -110,9 +110,12 @@ export async function mandarBoasVindas(env: AmbienteAdmin, email: string): Promi
   }
 }
 
-/** Senha definida por um administrador para outra pessoa: ela troca no próximo acesso (`obrigarTroca`). A própria, não. */
+/**
+ * Senha definida por um administrador para outra pessoa: ela troca no próximo acesso (`obrigarTroca`) e quem já estava
+ * logado com a senha velha sai na hora (senha vazada). A própria, não.
+ */
 export const trocarSenha = (env: AmbienteAdmin, { id, senha }: PedidoSenha, obrigarTroca: boolean) =>
-  mudarAppMetadata(env, id, { trocar_senha: obrigarTroca }, { password: senha });
+  mudarAppMetadata(env, id, obrigarTroca ? { trocar_senha: true, sair_antes: Math.floor(Date.now() / 1000) } : { trocar_senha: false }, { password: senha });
 
 export const apagarUsuaria = (env: AmbienteAdmin, { id }: PedidoUsuaria) =>
   auth(env, `admin/users/${encodeURIComponent(id)}`, { method: "DELETE" });
