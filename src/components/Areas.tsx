@@ -41,7 +41,19 @@ async function lerArquivo(arquivo: File): Promise<string> {
   if (arquivo.size > LIMITES.bytesPorArquivo) throw new Error(`Arquivo acima do limite de ${LIMITES.bytesPorArquivo / 1024 / 1024} MB.`);
   if (/\.pdf$/i.test(arquivo.name)) return (await lerPdf(arquivo)).paginas.map((p) => p.texto).join("\n");
   if (/\.docx$/i.test(arquivo.name)) return lerDocx(arquivo);
-  return arquivo.text();
+  if (/\.txt$/i.test(arquivo.name)) {
+    // Texto de verdade: binário renomeado para .txt não passa no UTF-8 estrito.
+    const bytes = await arquivo.arrayBuffer();
+    const texto = (() => {
+      try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        return new TextDecoder("windows-1252").decode(bytes); // .txt salvo pelo Bloco de Notas antigo
+      }
+    })();
+    if (!/[\0-\x08\x0e-\x1f]/.test(texto)) return texto; // caracteres de controle = binário renomeado
+  }
+  throw new Error("Só aceito PDF, Word (.docx) ou texto (.txt).");
 }
 
 const m2 = (v: number | null | undefined) => (v == null ? "" : v.toLocaleString("pt-BR", { maximumFractionDigits: 2 }));

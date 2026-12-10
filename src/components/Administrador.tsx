@@ -231,6 +231,7 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
     if (!arquivo) return;
     setErro("");
     try {
+      if (!/\.json$/i.test(arquivo.name)) throw new Error();
       const lido = ArquivoConferencia.safeParse(JSON.parse(await arquivo.text()));
       if (!lido.success) throw new Error();
       setVendo({ ...lido.data, titulo: arquivo.name });

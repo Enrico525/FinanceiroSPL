@@ -184,6 +184,7 @@ export async function lerXlsx(bytes: Uint8Array): Promise<Celula[][]> {
 /** Lê o arquivo escolhido (.xlsx ou .csv). */
 export async function lerPlanilha(arquivo: File): Promise<ReturnType<typeof paraContas>> {
   if (arquivo.size > LIMITE_BYTES_PLANILHA) return { contas: [], dias: [], erros: ["Planilha grande demais (mais de 5 MB)."] };
+  if (!/\.(xlsx|csv)$/i.test(arquivo.name)) return { contas: [], dias: [], erros: ["Só aceito planilha do Excel (.xlsx) ou CSV."] };
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
   try {
     if (/\.csv$/i.test(arquivo.name)) {

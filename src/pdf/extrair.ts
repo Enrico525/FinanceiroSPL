@@ -41,9 +41,9 @@ export async function lerPdf(arquivo: File): Promise<DocumentoLido> {
     throw new ErroLeitura(`Arquivo acima do limite de ${LIMITES.bytesPorArquivo / 1024 / 1024} MB.`);
   }
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
-  // Confere o conteúdo real, não a extensão.
-  if (new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
-    throw new ErroLeitura("O arquivo não é um PDF válido.");
+  // Confere a extensão e o conteúdo real: só PDF entra.
+  if (!/\.pdf$/i.test(arquivo.name) || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+    throw new ErroLeitura("Só aceito PDF: este arquivo não é um PDF válido.");
   }
 
   const tarefa = pdfjs.getDocument({ data: bytes });

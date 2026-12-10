@@ -345,6 +345,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   faltam, a partir da data da linha; `lerParcelas`); "Valor da parcela" continua sendo o valor. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
+- Só o tipo certo em cada anexo (10/12/2026, pedido do usuário, por segurança): campos de PDF só aceitam `.pdf`
+  que começa com `%PDF-` (`lerPdf`); Conferência de áreas só PDF, Word (.docx) ou texto (.txt sem caracteres de
+  controle; antes lia qualquer arquivo como texto); calendário só .xlsx/.csv; conferência baixada só .json. Arrastar
+  outro tipo dá erro na tela.
 - Testes usam só dados fictícios. **Nunca** versionar PDFs ou textos reais (têm CPF, nomes, contas).
 
 ## Pendências (aguardando o negócio)
