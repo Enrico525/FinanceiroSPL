@@ -494,8 +494,14 @@ export function App() {
   const trocarPagina = async (novo: Pagina) => {
     if (novo === pagina) return;
     // Em "Repasses juntados" o resultado fica guardado no banco; só os PDFs escolhidos e não conferidos se perdem.
-    const perde = compartilhada ? todos.length > 0 : casos || todos.length;
-    if (perde && !confirm("Trocar de página apaga os arquivos e o resultado atuais. Continuar?")) return;
+    if (pagina === "represados") {
+      // Os represados ficam no banco e reabrem iguais; só as decisões feitas na tela se perdem.
+      const mexeu = removidos.size || liberados.size || aceitos.size || manuais.length || Object.keys(escolhas).length;
+      if (mexeu && !confirm("Os represados continuam guardados no banco. Só as mudanças feitas na tela (exclusões, trocas de conta, lançamentos) se perdem. Continuar?")) return;
+    } else {
+      const perde = compartilhada ? todos.length > 0 : casos || todos.length;
+      if (perde && !confirm("Trocar de página apaga os arquivos e o resultado atuais. Continuar?")) return;
+    }
     await descarregar();
     limparTudo();
     setAvisoConferencia("");
