@@ -20,6 +20,7 @@ import { Administrador } from "./components/Administrador";
 import { Configuracoes } from "./components/Configuracoes";
 import { TrocarSenha } from "./components/TrocarSenha";
 import { AvisoContas, Calendario } from "./components/Calendario";
+import { Areas } from "./components/Areas";
 import type { Conta as ContaAPagar } from "../shared/contrato";
 
 type Lado = "recibos" | "repasses" | "anteriores";
@@ -649,6 +650,8 @@ export function App() {
                 )
               ) : pagina === "calendario" ? (
                 <Calendario contas={contas} aoMudar={recarregarContas} />
+              ) : pagina === "areas" ? (
+                <Areas />
               ) : pagina === "juntar" ? (
                 <>
                   <h1>Juntar PDF</h1>

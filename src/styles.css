@@ -583,3 +583,18 @@ strong.represado__valor { font-size: 1.05rem; }
 .calendario__impressao tfoot td { font-weight: 700; border-bottom: none; }
 .limpar-banco { border: 1px solid var(--linha); border-radius: var(--raio); padding: 0.6rem 0.9rem; margin: 0 0 1rem; display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-start; }
 .limpar-banco legend { font-weight: 600; padding: 0 0.3rem; }
+
+/* Conferência de áreas */
+.areas__entrada { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; max-width: 60rem; margin-bottom: 2rem; }
+.areas__entrada h2, .areas__resultado h2 { margin: 0; font-size: 1.15rem; }
+.areas__entrada .campo textarea { min-height: 11rem; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; }
+.areas__resultado { display: flex; flex-direction: column; gap: 1rem; }
+.areas__tabela { overflow-x: auto; }
+.areas__tabela td, .areas__tabela th { white-space: nowrap; vertical-align: top; }
+.areas__tabela .numero { text-align: right; font-variant-numeric: tabular-nums; }
+.areas__fonte { margin-top: 2rem; max-width: 80ch; }
+@media print {
+  .areas__tabela { overflow: visible; }
+  .areas__tabela td, .areas__tabela th { white-space: normal; font-size: 0.8rem; }
+  .areas__tabela tr { break-inside: avoid; }
+}

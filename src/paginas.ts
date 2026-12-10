@@ -7,4 +7,5 @@ export const PAGINAS: { id: Pagina; nome: string; descricao: string }[] = [
   { id: "geral", nome: "Repasses juntados", descricao: "Todos os recibos × todos os extratos (ou o PDF juntado)" },
   { id: "represados", nome: "Represados", descricao: "Repasses segurados a pedido do proprietário: confira e conclua" },
   { id: "calendario", nome: "Calendário de contas", descricao: "Contas a pagar por data" },
+  { id: "areas", nome: "Conferência de áreas", descricao: "Área, SQL e zoneamento de terrenos de São Paulo por endereço" },
 ];

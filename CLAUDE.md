@@ -58,7 +58,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   mexe (senha, apagar) em usuárias comuns e na própria senha; conta de administradora só o principal mexe; a conta do
   principal ninguém mexe (só ele troca a própria senha); ninguém apaga a si mesmo. Pedido do usuário.
 - Grupos de acesso (04/12/2026, pedido do usuário): cada grupo libera **página por página** (Juntar PDF, Repasses
-  únicos, Repasses juntados, Represados, Calendário de contas — este pronto em 07/12/2026, para uma conta só além dos administradores). Tabela `grupos_acesso`
+  únicos, Repasses juntados, Represados, Calendário de contas — este pronto em 07/12/2026, para uma conta só além dos administradores —, Conferência de áreas). Tabela `grupos_acesso`
   (`supabase/grupos.sql`, `worker/grupos.ts`); quem está em cada grupo fica em `app_metadata.grupos` (lista de ids).
   A pessoa pode estar em vários grupos e soma as páginas; **sem grupo, não vê nenhuma** (decisão do usuário: quem já
   usava ficou sem grupo até ser colocado). Administradores veem todas. Criam, renomeiam e apagam grupos e põem as
@@ -305,6 +305,16 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   ou trocar recibos" (dois retângulos lado a lado, só em "Repasses juntados"). Recibo novo substitui os recibos do
   mesmo contrato e vencimento, como o extrato (confirmado pelo negócio). Recibo só de represado é separado e
   guardado como na conferência (os extratos já na tela entram de contexto em `separar`).
+- Conferência de áreas (10/12/2026, pedido do usuário): página "Conferência de áreas" (`areas`) trazida do repositório
+  Confer-ncia-reas (site em conferencia-areas.pages.dev, que fica no ar até o usuário desligar). Recebe PDF, Word
+  (.docx) ou lista de endereços e devolve SQL, área do terreno, zoneamento e IPTU estimado de São Paulo
+  (`src/areas/busca.ts`, regras sem mudança do `match.js` de lá; `src/components/Areas.tsx`). Tudo no navegador e só em
+  memória (o tema e o aviso de novidade em localStorage do site antigo saíram; bibliotecas do cdnjs trocadas pelo
+  leitor de PDF do app e pelo `doZip` da planilha). Base `public/dados/terrenos.json` (13 MB, cadastro público do IPTU,
+  sem nome de dono), entregue pelo Worker (`/dados/*`, binding `ASSETS`) só com login e a página liberada. Planilha
+  em CSV (não .xlsx). **Não entra em grupo nenhum sozinha**: o usuário põe no grupo dele (separado do financeiro);
+  administradores veem. Atualização anual: o `robo-iptu.ps1` do outro repositório gera a base e copia para
+  `public/dados/`; depois, commit e deploy daqui.
 - Calendário de contas (07/12/2026, pedido do usuário): página "Calendário de contas" com as contas a pagar da Special
   numa grade do mês (lista no celular), guardadas no Supabase (`supabase/contas.sql`, `worker/contas.ts`). Conta
   digitada ("Nova conta") ou importada de planilha **.xlsx ou .csv** (`src/planilha.ts`, sem biblioteca: o .xlsx é
