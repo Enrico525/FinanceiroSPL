@@ -82,16 +82,23 @@ export function Login({ aoEntrar }: { aoEntrar: (usuario: string) => void }) {
   return (
     <main className="login">
       <aside className="login__marca">
-        <img src="/marca/logo-login.png" alt="" className="login__marca-logo" />
+        <img src="/marca/logo-login.png" alt="Special Imóveis" className="login__logo" />
+        <div>
+          <p className="login__nome">Special Hub</p>
+          <p className="login__descricao">Ferramentas internas da Special Imóveis.</p>
+        </div>
+        <img src="/marca/logo-login.png" alt="" className="login__simbolo" />
       </aside>
       <form className="login__cartao" onSubmit={enviar}>
-        <img src="/marca/logo-login.png" alt="Special Imóveis" className="login__logo" />
-        <h1>Special Hub</h1>
-        <p className="subtitulo">Acesso restrito a colaboradores autorizados.</p>
+        <h1>{esperaCodigo ? "Confira seu e-mail" : "Entrar"}</h1>
+        <p className="subtitulo">
+          {esperaCodigo
+            ? "Mandamos um código para o seu e-mail. Ele vale por poucos minutos; se não chegar, veja o spam."
+            : "Acesso restrito a colaboradores autorizados."}
+        </p>
 
         {esperaCodigo ? (
           <>
-            <p>Mandamos um código para o seu e-mail. Digite-o abaixo (vale por poucos minutos; veja também o spam).</p>
             <label className="campo">
               Código do e-mail
               {/* key: campo novo, sem herdar o e-mail digitado antes; sem sugestões do navegador. */}

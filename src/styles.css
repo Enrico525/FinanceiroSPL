@@ -170,40 +170,43 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 @media (prefers-reduced-motion: reduce) { .carregador__icone::after { animation: carregador-pulsa 2.4s ease-in-out infinite; } }
 @keyframes carregador-pulsa { 50% { opacity: 0.35; } }
 
-/* Login: painel vinho com o que o app faz à esquerda, formulário à direita; no celular o painel vira faixa no topo. */
-.login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+/* Login: painel vinho com a marca à esquerda (logo, nome do app e o símbolo enorme vazando pela borda),
+   formulário direto no creme à direita, sem caixa; no celular o painel vira faixa no topo. Sempre claro. */
+.login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); background: var(--creme); }
 .login__marca {
   position: relative; overflow: hidden; background: #8a1c17; color: #f3eee6;
-  padding: clamp(2rem, 6vw, 5rem); display: flex; flex-direction: column; justify-content: center; align-items: center;
+  padding: clamp(2rem, 5vw, 4rem); display: flex; flex-direction: column; justify-content: space-between; gap: 3rem;
 }
-/* Contornos em pílula, a forma do símbolo da marca. */
-.login__marca::before, .login__marca::after {
-  content: ""; position: absolute; border: 1px solid rgb(243 238 230 / 0.16); border-radius: 999px; pointer-events: none;
+.login__marca > * { position: relative; z-index: 1; }
+/* Logo e símbolo em creme: o filtro deixa a logo toda clara (o "S" da logo é vazado). */
+.login__logo { width: 150px; height: auto; filter: brightness(0) invert(1); opacity: 0.92; }
+.login__nome {
+  margin: 0; font-family: var(--serifa); font-weight: 600; font-size: clamp(3rem, 6.5vw, 5.5rem);
+  line-height: 0.95; letter-spacing: -0.03em; text-wrap: balance;
 }
-.login__marca::before { width: 62%; height: 135%; top: -30%; right: -14%; }
-.login__marca::after { width: 44%; height: 98%; top: -12%; right: -5%; border-color: rgb(243 238 230 / 0.1); }
-/* Logo em creme e bem apagada, como marca-d'água (o filtro deixa as cores da logo brancas). */
-/* Só o ícone: recorta a parte esquerda da logo (ícone em x 18–131 de 480×240). */
-.login__marca-logo {
-  position: relative; height: min(60vh, 440px); width: auto; aspect-ratio: 114 / 240; object-fit: cover; object-position: 5% center;
-  filter: brightness(0) invert(1); opacity: 0.14;
+.login__descricao { margin: 1rem 0 0; font-size: 1.1rem; max-width: 38ch; color: rgb(243 238 230 / 0.78); }
+/* Só o ícone da logo (x 18–131 de 480×240), bem maior que a tela, cortado na borda direita. */
+.login__marca > .login__simbolo {
+  position: absolute; z-index: 0; height: 125%; width: auto; aspect-ratio: 114 / 240; object-fit: cover; object-position: 5% center;
+  top: -6%; right: -14%; filter: brightness(0) invert(1); opacity: 0.07; pointer-events: none;
 }
 .login__cartao {
-  place-self: center; width: min(100% - 2.5rem, 400px); margin: 2.5rem 0; background: var(--creme); border: 1px solid var(--linha);
-  border-radius: calc(var(--raio) + 4px); padding: 2.25rem 2rem 2rem; box-shadow: var(--sombra-alta);
-  display: flex; flex-direction: column; align-items: stretch; gap: 0.9rem;
+  place-self: center; width: min(100% - 3rem, 380px); margin: 3rem 0;
+  display: flex; flex-direction: column; align-items: stretch; gap: 1rem;
 }
-.login__logo { width: 170px; height: auto; align-self: flex-start; margin-bottom: 0.75rem; }
-.login__cartao h1 { margin: 0; }
-.login__cartao .subtitulo { margin: -0.4rem 0 0.6rem; }
-.login__botao { width: 100%; margin-top: 0.5rem; padding-block: 0.75rem; }
+.login__cartao h1 { margin: 0; font-size: 2.4rem; }
+.login__cartao .subtitulo { margin: -0.6rem 0 0.75rem; }
+.login__cartao .campo input { padding: 0.7rem 0.85rem; background: #fff; }
+.login__botao { width: 100%; margin-top: 0.25rem; padding-block: 0.8rem; font-size: 1rem; }
+.login__cartao .login__nota { text-align: left; color: var(--suave-texto); }
 @media (max-width: 760px) {
   .login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .login__marca { padding: 2rem 1.5rem 1.75rem; }
-  .login__marca::before { width: 70%; height: 180%; top: -60%; right: -30%; }
-  .login__marca::after { display: none; }
-  .login__marca-logo { height: 140px; }
-  .login__cartao { margin: 1.5rem 0 2.5rem; padding: 1.75rem 1.5rem; }
+  .login__marca { padding: 1.5rem 1.5rem 1.75rem; gap: 1.75rem; }
+  .login__logo { width: 120px; }
+  .login__nome { font-size: 2.6rem; }
+  .login__descricao { margin-top: 0.5rem; font-size: 1rem; }
+  .login__marca > .login__simbolo { height: 160%; top: -20%; right: -18%; }
+  .login__cartao { place-self: start center; margin: 2rem 0 2.5rem; }
 }
 .campo { width: 100%; text-align: left; font-weight: 600; font-size: 0.9rem; display: flex; flex-direction: column; gap: 0.3rem; }
 .campo input, .campo select {
