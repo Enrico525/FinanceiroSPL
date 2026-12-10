@@ -142,7 +142,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Depósito caução (11/2026): a linha "Depósito Caução" do extrato nunca soma nos totais do relatório (`totais`);
   a conferência do contrato não muda.
 - "Só cauções" no relatório (10/12/2026, pedido do usuário): ao lado de Todos/Só Bradesco/Só Itaú, mostra só os
-  depósitos caução (conferência e represados, os mesmos do card azul) com contrato, proprietário, valor e o total;
+  depósitos caução (conferência e represados, os mesmos do card azul) numa tabela com as mesmas colunas das de
+  pagamento (contrato + competência, proprietário/titular + CPF/CNPJ, dados bancários, valor) e o total;
   "Imprimir" imprime essa lista. Só em memória.
 - Pesquisa de contrato nas tabelas de pagamento do relatório (11/2026): só esconde na tela (`oculto-na-tela`);
   totais e impressão continuam com todos os contratos. Ela e a da lista da soma aceitam número do contrato ou nome

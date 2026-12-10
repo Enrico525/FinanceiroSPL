@@ -111,7 +111,7 @@ type PropsRelatorio = {
   jaPagos: (JaPago & { liberado: boolean })[];
   excluidos: Repasse[];
   /** Depósitos caução da conferência e dos represados (o mesmo do card "Depósito caução"). */
-  caucoes: { id: string; contrato: string; proprietario: string; valor: number; represado: boolean }[];
+  caucoes: ({ id: string; contrato: string; valor: number; represado: boolean } & Pick<Repasse, "proprietario" | "banco" | "pagamento" | "competencia">)[];
 };
 
 /**
@@ -342,32 +342,62 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, jaPagos, exclui
             Total de caução: <strong>{reais(caucoes.reduce((n, c) => n + c.valor, 0))}</strong>
           </p>
           <p className="caso__meta">{caucoes.length} depósito(s) caução, da conferência e dos represados. Depósito caução nunca entra no Total a repassar.</p>
+          {/* Mesmas colunas das tabelas de pagamento, na tela e na impressão. */}
           {caucoes.length > 0 && (
-            <table className="pagamentos__tabela">
-              <thead>
-                <tr>
-                  <th scope="col">Contrato</th>
-                  <th scope="col">Proprietário</th>
-                  <th scope="col">Valor</th>
-                </tr>
-              </thead>
-              <tbody>
-                {caucoes.map((c) => (
-                  <tr key={c.id}>
-                    <td>
-                      <strong className="pagamentos__destaque">{c.contrato}</strong>
-                    </td>
-                    <td>
-                      <strong className="pagamentos__destaque">{c.proprietario}</strong>
-                      {c.represado && <span className="caso__meta">represado</span>}
-                    </td>
-                    <td className="pagamentos__valor">
-                      <strong>{reais(c.valor)}</strong>
-                    </td>
+            <section className="pagamentos">
+              <h3>
+                Depósito caução · {caucoes.length} · {reais(caucoes.reduce((n, c) => n + c.valor, 0))}
+              </h3>
+              <table className="pagamentos__tabela">
+                <thead>
+                  <tr>
+                    <th scope="col">Contrato</th>
+                    <th scope="col">Proprietário</th>
+                    <th scope="col">Dados bancários</th>
+                    <th scope="col">Valor</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {caucoes.map((c) => {
+                    const titular = descricaoUtil(c.pagamento.descricao);
+                    return (
+                      <tr key={c.id}>
+                        <td>
+                          <strong className="pagamentos__destaque">{c.contrato}</strong>
+                          <span className="caso__meta">{c.competencia && `comp. ${c.competencia}`}</span>
+                          {c.represado && <span className="caso__meta">represado</span>}
+                        </td>
+                        <td>
+                          {titular && <strong className="pagamentos__destaque so-impressao">{titular}</strong>}
+                          <strong className={`pagamentos__destaque ${titular ? "nao-imprimir" : ""}`}>{c.proprietario}</strong>
+                          {c.pagamento.documento && <span className="caso__meta">{c.pagamento.documento}</span>}
+                        </td>
+                        <td>
+                          {c.banco ? (
+                            <>
+                              <strong className="pagamentos__destaque">{c.banco}</strong>
+                              <strong className="pagamentos__conta">
+                                {[c.pagamento.agencia && `Ag. ${c.pagamento.agencia}`, c.pagamento.conta && `Conta ${c.pagamento.conta}`, c.pagamento.tipoConta]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </strong>
+                              {(c.pagamento.forma || titular) && (
+                                <span className="caso__meta">{[c.pagamento.forma, titular].filter(Boolean).join(" · ")}</span>
+                              )}
+                            </>
+                          ) : (
+                            "sem dados bancários no extrato"
+                          )}
+                        </td>
+                        <td className="pagamentos__valor">
+                          <strong>{reais(c.valor)}</strong>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
           )}
         </>
       ) : (
@@ -808,8 +838,8 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
   const de = (s: Caso["status"]) => casos.filter((c) => c.status === s);
   // Caução separada dos represados: a deles entra aqui, marcada, e não no card dos represados.
   const caucoes = [
-    ...casos.flatMap((c) => c.repasses.filter((r) => r.caucao).map((r) => ({ id: r.id, contrato: c.contrato, proprietario: r.proprietario, valor: r.caucao, represado: false }))),
-    ...represados.filter((r) => caucaoDe(r)).map((r) => ({ id: idRepasse(r), contrato: r.contrato, proprietario: r.proprietario, valor: caucaoDe(r), represado: true })),
+    ...casos.flatMap((c) => c.repasses.filter((r) => r.caucao).map((r) => ({ id: r.id, contrato: c.contrato, competencia: c.competencia, proprietario: r.proprietario, banco: r.banco, pagamento: r.pagamento, valor: r.caucao, represado: false }))),
+    ...represados.filter((r) => caucaoDe(r)).map((r) => ({ id: idRepasse(r), contrato: r.contrato, competencia: r.competencia, proprietario: r.proprietario, banco: r.banco, pagamento: r.pagamento, valor: caucaoDe(r), represado: true })),
   ].sort((a, b) => Number(a.contrato) - Number(b.contrato));
   const somaCaucoes = caucoes.reduce((n, c) => n + c.valor, 0);
   const somaRep = somarRepresados(represados);
