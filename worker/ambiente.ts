@@ -21,6 +21,8 @@ export interface Ambiente {
   /** "ligado" = login pede o código enviado ao e-mail (Supabase Auth com SMTP próprio). Outro valor ou ausente = só senha. */
   CODIGO_EMAIL?: string;
   DEV_EMAIL?: string;
+  /** Arquivos do app (public/); o Worker entrega /dados/* só depois do login. */
+  ASSETS: Fetcher;
   LIMITADOR: RateLimit;
   /** Salvamentos da conferência compartilhada (cada clique salva). */
   LIMITADOR_CONFERENCIA: RateLimit;

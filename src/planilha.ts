@@ -124,13 +124,13 @@ export function lerCsv(texto: string): Celula[][] {
   return linhas;
 }
 
-const desescapar = (s: string) =>
+export const desescapar = (s: string) =>
   s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-f]+);/gi, (_, e: string) =>
     e[0] === "#" ? String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ({ lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" } as Record<string, string>)[e.toLowerCase()],
   );
 
 /** Arquivos de dentro do zip (só os pedidos), como texto. */
-async function doZip(bytes: Uint8Array, quero: (nome: string) => boolean): Promise<Map<string, string>> {
+export async function doZip(bytes: Uint8Array, quero: (nome: string) => boolean): Promise<Map<string, string>> {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let fim = bytes.length - 22;
   while (fim >= 0 && dv.getUint32(fim, true) !== 0x06054b50) fim--;

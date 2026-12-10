@@ -56,6 +56,16 @@ export default {
         (liberadas ??= admin ? [...PAGINAS] : ((g) => PAGINAS.filter((p) => g.includes(p) || quem.paginas.includes(p)))(await paginasDosGrupos(env, quem.grupos)));
       const libera = async (...ps: Pagina[]) => (await paginas()).some((p) => ps.includes(p));
 
+      // Base da Conferência de áreas (public/dados): dados públicos da Prefeitura, mas só para quem tem a página.
+      if (url.pathname.startsWith("/dados/")) {
+        if (request.method !== "GET") return erro("requisicao_invalida");
+        if (!(await libera("areas"))) return erro("sem_permissao");
+        const arquivo = await env.ASSETS.fetch(request);
+        const resposta = new Response(arquivo.body, arquivo);
+        resposta.headers.set("Cache-Control", "private, no-cache");
+        return resposta;
+      }
+
       if (url.pathname === "/api/eu" && request.method === "GET") {
         return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin, principal, master: quem.master && !principal, trocarSenha: quem.trocarSenha, paginas: await paginas() });
       }

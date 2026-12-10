@@ -67,6 +67,7 @@ async function ambiente(extra: Partial<Ambiente> = {}): Promise<Ambiente> {
     SUPABASE_URL: "https://banco.exemplo.supabase.co",
     SUPABASE_KEY: "sb_secret_teste",
     TURNSTILE_SECRET: "turnstile_teste",
+    ASSETS: { fetch: async () => new Response("{}") } as unknown as Fetcher,
     LIMITADOR: { limit: async () => ({ success: true }) } as unknown as RateLimit,
     LIMITADOR_CONFERENCIA: { limit: async () => ({ success: true }) } as unknown as RateLimit,
     ...extra,
@@ -425,6 +426,26 @@ describe("calendário de contas (Supabase)", () => {
   });
 });
 
+describe("base da conferência de áreas (/dados)", () => {
+  const pedir = async (cookie = true) => {
+    const env = await ambiente({ ASSETS: { fetch: async () => new Response("{}", { headers: { "Cache-Control": "public, max-age=0" } }) } as unknown as Fetcher });
+    const headers: Record<string, string> = cookie ? { Cookie: `${COOKIE_SESSAO}=${await criarSessao(ID, env)}` } : {};
+    return worker.fetch(new Request(`${URL_APP}/dados/terrenos.json`, { headers }), env);
+  };
+
+  it("sem login dá 401 e sem a página dá 403", async () => {
+    expect((await pedir(false)).status).toBe(401);
+    expect((await pedir()).status).toBe(403);
+  });
+
+  it("com a página liberada entrega o arquivo sem cache compartilhado", async () => {
+    paginasDoGrupo = ["areas"];
+    const r = await pedir();
+    expect(r.status).toBe(200);
+    expect(r.headers.get("Cache-Control")).toBe("private, no-cache");
+  });
+});
+
 describe("conferência compartilhada (Supabase)", () => {
   const pedir = async (caminho: string, corpo?: unknown) => {
     const env = await ambiente();
@@ -711,7 +732,7 @@ describe("área do administrador", () => {
     expect((await chamar("/api/represados/apagar", { ids: [1] }, {})).status).toBe(403);
     expect((await chamar("/api/conferencia", undefined, {})).status).toBe(403);
     // Administrador vê tudo, sem consultar os grupos.
-    expect(await (await chamar("/api/eu")).json()).toMatchObject({ paginas: ["juntar", "um", "geral", "represados", "calendario"] });
+    expect(await (await chamar("/api/eu")).json()).toMatchObject({ paginas: ["juntar", "um", "geral", "represados", "calendario", "areas"] });
   });
 
   it("administrador cria, muda e apaga grupos e põe a pessoa neles", async () => {
