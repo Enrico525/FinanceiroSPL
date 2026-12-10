@@ -166,7 +166,11 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 .login__marca::before { width: 62%; height: 135%; top: -30%; right: -14%; }
 .login__marca::after { width: 44%; height: 98%; top: -12%; right: -5%; border-color: rgb(243 238 230 / 0.1); }
 /* Logo em creme e bem apagada, como marca-d'água (o filtro deixa as cores da logo brancas). */
-.login__marca-logo { position: relative; width: min(80%, 420px); height: auto; filter: brightness(0) invert(1); opacity: 0.14; }
+/* Só o ícone: recorta a parte esquerda da logo (ícone em x 18–131 de 480×240). */
+.login__marca-logo {
+  position: relative; height: min(60vh, 440px); width: auto; aspect-ratio: 114 / 240; object-fit: cover; object-position: 5% center;
+  filter: brightness(0) invert(1); opacity: 0.14;
+}
 .login__cartao {
   place-self: center; width: min(100% - 2.5rem, 400px); margin: 2.5rem 0; background: var(--creme); border: 1px solid var(--linha);
   border-radius: calc(var(--raio) + 4px); padding: 2.25rem 2rem 2rem; box-shadow: var(--sombra-alta);
@@ -181,7 +185,7 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
   .login__marca { padding: 2rem 1.5rem 1.75rem; }
   .login__marca::before { width: 70%; height: 180%; top: -60%; right: -30%; }
   .login__marca::after { display: none; }
-  .login__marca-logo { width: min(60%, 260px); }
+  .login__marca-logo { height: 140px; }
   .login__cartao { margin: 1.5rem 0 2.5rem; padding: 1.75rem 1.5rem; }
 }
 .campo { width: 100%; text-align: left; font-weight: 600; font-size: 0.9rem; display: flex; flex-direction: column; gap: 0.3rem; }
