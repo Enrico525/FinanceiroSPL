@@ -586,7 +586,7 @@ export function App() {
     <>
       <header className="topo">
         <img src="/marca/logo-login.png" alt="Special Imóveis" className="topo__logo" />
-        <span className="topo__titulo">Conferência Financeira</span>
+        <span className="topo__titulo">Special Hub</span>
         <div className="topo__usuario">
           {desenvolvimento && <span className="selo">Desenvolvimento</span>}
           {usuario && <span>{usuario}</span>}

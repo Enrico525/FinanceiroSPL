@@ -1,6 +1,6 @@
 # Contexto do projeto
 
-Plataforma **interna** da Special Imóveis para conferir **Recibos do Locatário × Extratos de Repasse** exportados do
+Plataforma **interna** da Special Imóveis (nome no app: **Special Hub**, desde 10/12/2026) para conferir **Recibos do Locatário × Extratos de Repasse** exportados do
 sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`src/nido/`); regras de negócio em
 `docs/REGRAS-CONFERENCIA.md`. Toda a aplicação em **português brasileiro**.
 

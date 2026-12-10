@@ -87,7 +87,7 @@ export function Login({ aoEntrar }: { aoEntrar: (usuario: string) => void }) {
       </aside>
       <form className="login__cartao" onSubmit={enviar}>
         <img src="/marca/logo-login.png" alt="Special Imóveis" className="login__logo" />
-        <h1>Conferência Financeira</h1>
+        <h1>Special Hub</h1>
         <p className="subtitulo">Acesso restrito a colaboradores autorizados.</p>
 
         {esperaCodigo ? (

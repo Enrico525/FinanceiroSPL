@@ -1,4 +1,4 @@
-# Conferência Financeira — Special Imóveis
+# Special Hub — Special Imóveis
 
 Ferramenta interna para conferir os **Recibos do Locatário** contra os **Extratos de Repasse** exportados do NIDO
 e somar o que deve ser repassado por conta (Itaú e Bradesco).
