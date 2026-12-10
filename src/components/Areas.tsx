@@ -23,12 +23,16 @@ function carregarBase() {
 
 /** Texto do .docx (um parágrafo por linha), sem biblioteca: o .docx é um zip com word/document.xml. */
 async function lerDocx(arquivo: File): Promise<string> {
-  const xml = (await doZip(new Uint8Array(await arquivo.arrayBuffer()), (n) => n === "word/document.xml")).get("word/document.xml");
-  if (!xml) throw new Error();
+  // Word com senha ou estragado não é zip: o erro do leitor ("zip", ou em inglês) não serve para a pessoa.
+  const xml = await doZip(new Uint8Array(await arquivo.arrayBuffer()), (n) => n === "word/document.xml").then(
+    (a) => a.get("word/document.xml"),
+    () => undefined,
+  );
+  if (!xml) throw new Error("Não consegui ler o Word (.docx). Se ele tiver senha, tire a senha e tente de novo.");
   return desescapar(
     xml
       .replace(/<w:tab\/>/g, " ")
-      .replace(/<w:br\/>|<\/w:p>/g, "\n")
+      .replace(/<w:br\b[^>]*\/>|<\/w:p>/g, "\n")
       .replace(/<[^>]+>/g, ""),
   );
 }
