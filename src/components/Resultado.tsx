@@ -110,6 +110,8 @@ type PropsRelatorio = {
   donos: string[];
   jaPagos: (JaPago & { liberado: boolean })[];
   excluidos: Repasse[];
+  /** Depósitos caução da conferência e dos represados (o mesmo do card "Depósito caução"). */
+  caucoes: { id: string; contrato: string; proprietario: string; valor: number; represado: boolean }[];
 };
 
 /**
@@ -184,13 +186,15 @@ function CompararNido({ app, extratos, faltam, sobram }: { app: number; extratos
 
 const NOME_CONTA = { [CONTA_ITAU]: "Itaú", [CONTA_BRADESCO]: "Bradesco" } as const;
 
-function Relatorio({ casos, represados, somaRep, donos, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
+function Relatorio({ caucoes, casos, represados, somaRep, donos, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
   const titulo = Object.fromEntries(SECOES.map((s) => [s.status, s.titulo]));
   // Relatório separado por conta de saída: com "Bradesco" ou "Itaú" escolhido, tudo (totais, lançamentos manuais,
   // contratos e impressão) mostra só os repasses daquela conta. Sem banco e sem conta escolhida: só em "Todos".
   const [filtro, setFiltro] = useState<Conta | "">("");
   // Caixa partilhada dos represados: relatório só de um dos proprietários (lançamentos manuais não são de ninguém, ficam fora).
   const [dono, setDono] = useState("");
+  // "Só cauções": lista dos depósitos caução (fora do total) para conferir e imprimir à parte.
+  const [soCaucao, setSoCaucao] = useState(false);
   const todos = secoes.flatMap((s) => casos.filter((c) => c.status === s.status));
   const lista = filtro || dono
     ? todos
@@ -271,6 +275,7 @@ function Relatorio({ casos, represados, somaRep, donos, jaPagos, excluidos, seco
               onClick={() => {
                 flushSync(() => {
                   setFiltro("");
+                  setSoCaucao(false);
                   setDono(nome);
                 });
                 window.print();
@@ -289,10 +294,11 @@ function Relatorio({ casos, represados, somaRep, donos, jaPagos, excluidos, seco
           <button
             key={conta}
             type="button"
-            className={`botao botao--pequeno ${filtro === conta && !dono ? "" : "botao--secundario"}`}
-            aria-pressed={filtro === conta && !dono}
+            className={`botao botao--pequeno ${filtro === conta && !dono && !soCaucao ? "" : "botao--secundario"}`}
+            aria-pressed={filtro === conta && !dono && !soCaucao}
             onClick={() => {
               setFiltro(conta);
+              setSoCaucao(false);
               setDono("");
             }}
           >
@@ -308,13 +314,64 @@ function Relatorio({ casos, represados, somaRep, donos, jaPagos, excluidos, seco
               aria-pressed={dono === nome}
               onClick={() => {
                 setFiltro("");
+                setSoCaucao(false);
                 setDono(nome);
               }}
             >
               Só {nome}
             </button>
           ))}
+        <button
+          type="button"
+          className={`botao botao--pequeno ${soCaucao ? "" : "botao--secundario"}`}
+          aria-pressed={soCaucao}
+          onClick={() => {
+            setFiltro("");
+            setDono("");
+            setSoCaucao(true);
+          }}
+        >
+          Só cauções
+        </button>
       </div>
+      {soCaucao ? (
+        <>
+          <h2>Relatório de depósitos caução</h2>
+          <p className="caso__meta">Gerado em {new Date().toLocaleString("pt-BR")}</p>
+          <p className="totais__geral">
+            Total de caução: <strong>{reais(caucoes.reduce((n, c) => n + c.valor, 0))}</strong>
+          </p>
+          <p className="caso__meta">{caucoes.length} depósito(s) caução, da conferência e dos represados. Depósito caução nunca entra no Total a repassar.</p>
+          {caucoes.length > 0 && (
+            <table className="pagamentos__tabela">
+              <thead>
+                <tr>
+                  <th scope="col">Contrato</th>
+                  <th scope="col">Proprietário</th>
+                  <th scope="col">Valor</th>
+                </tr>
+              </thead>
+              <tbody>
+                {caucoes.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <strong className="pagamentos__destaque">{c.contrato}</strong>
+                    </td>
+                    <td>
+                      <strong className="pagamentos__destaque">{c.proprietario}</strong>
+                      {c.represado && <span className="caso__meta">represado</span>}
+                    </td>
+                    <td className="pagamentos__valor">
+                      <strong>{reais(c.valor)}</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      ) : (
+      <>
       <h2>Relatório de repasses{filtro && ` — ${NOME_CONTA[filtro]}`}{dono && ` — ${dono}`}</h2>
       <p className="caso__meta">Gerado em {new Date().toLocaleString("pt-BR")}</p>
       <section className="totais" aria-label="Totais a repassar">
@@ -642,6 +699,8 @@ function Relatorio({ casos, represados, somaRep, donos, jaPagos, excluidos, seco
           </ul>
         </section>
       )}
+      </>
+      )}
     </div>
   );
 }
@@ -761,6 +820,7 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
       <>
       {barrados}
       <Relatorio
+        caucoes={caucoes}
         casos={casos}
         secoes={secoes}
         escolhas={escolhas}
