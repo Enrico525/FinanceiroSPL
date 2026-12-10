@@ -30,6 +30,7 @@ import {
 } from "../api";
 import { caixasDosRepresados } from "../represados";
 import { ArquivoConferencia, VerConferencia } from "./VerConferencia";
+import { Carregando } from "./Carregando";
 
 const data = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
 
@@ -383,7 +384,7 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
           </fieldset>
         )}
         {!usuarias ? (
-          <p className="caso__meta">Carregando…</p>
+          <Carregando />
         ) : (
           <table className="admin__tabela">
             <thead>

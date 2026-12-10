@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { lerArquivo } from "../areas/arquivo";
 import { buildIndex, buscarTodos, extractAddresses, iptuEstimado, resultadoCsv, type Base, type Indice, type Linha } from "../areas/busca";
 import { SESSAO_ENCERRADA } from "../api";
+import { Carregando } from "./Carregando";
 
 // Link oficial onde a pessoa confere o IPTU exato pelo SQL.
 const CONSULTA = "https://www.prefeitura.sp.gov.br/cidade/secretarias/fazenda/servicos/iptu/";
@@ -95,9 +96,13 @@ export function Areas() {
           <button type="button" className="botao" disabled={!base || !texto.trim()} onClick={() => base && setLinhas(buscarTodos(base.indice, texto))}>
             Buscar
           </button>
-          <span className="caso__meta" role="status">
-            {erroBase ? "" : !base ? "Carregando base de dados…" : aviso || `Base carregada: ${base.total.toLocaleString("pt-BR")} terrenos (≥ ${base.areaMin} m²), IPTU ${base.ano}.`}
-          </span>
+          {!base && !erroBase ? (
+            <Carregando texto="Carregando base de dados…" />
+          ) : (
+            <span className="caso__meta" role="status">
+              {erroBase ? "" : aviso || (base && `Base carregada: ${base.total.toLocaleString("pt-BR")} terrenos (≥ ${base.areaMin} m²), IPTU ${base.ano}.`)}
+            </span>
+          )}
         </div>
         {erroBase && (
           <p className="erro" role="alert">

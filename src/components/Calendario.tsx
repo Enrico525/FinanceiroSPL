@@ -5,6 +5,7 @@ import { hoje, JANELA_DIAS, relatorioCsv, situacaoDoMes, tipoDaConta, somar, som
 import { reais } from "../nido/conferir";
 import { dataNoMes, lerPlanilha, lerValor } from "../planilha";
 import { Janela } from "./Janela";
+import { Carregando } from "./Carregando";
 import { RodaDeCores } from "./RodaDeCores";
 
 const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -264,7 +265,7 @@ export function Calendario({ contas, aoMudar }: { contas: Conta[] | null; aoMuda
       </div>
 
       {contas === null ? (
-        <p className="status nao-imprimir">Carregando contas…</p>
+        <p className="status nao-imprimir"><Carregando texto="Carregando contas…" /></p>
       ) : (
         <div className="calendario nao-imprimir" role="grid" aria-label={`Contas de ${nomeDoMes(mes)}`}>
           {SEMANA.map((s) => (

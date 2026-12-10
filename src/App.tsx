@@ -21,6 +21,7 @@ import { Configuracoes } from "./components/Configuracoes";
 import { TrocarSenha } from "./components/TrocarSenha";
 import { AvisoContas, Calendario } from "./components/Calendario";
 import { Areas } from "./components/Areas";
+import { Carregando } from "./components/Carregando";
 import type { Conta as ContaAPagar } from "../shared/contrato";
 
 type Lado = "recibos" | "repasses" | "anteriores";
@@ -580,7 +581,7 @@ export function App() {
       />
     );
   // Não mostra a área interna antes de confirmar o login.
-  if (!usuario && !erroSessao) return <p className="carregando" role="status">Carregando…</p>;
+  if (!usuario && !erroSessao) return <Carregando pagina />;
 
   return (
     <>
@@ -730,7 +731,7 @@ export function App() {
                   {!casos && pagina === "represados" && (
                     <section aria-label="Conferir represados">
                       {!represados ? (
-                        !avisoRepresados && <p role="status">Carregando…</p>
+                        !avisoRepresados && <Carregando />
                       ) : !grupos.length ? (
                         <p className="caso__meta">Nenhum proprietário represado cadastrado (tabela represados_nomes no Supabase).</p>
                       ) : (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apagarPeloLink, listarRepresados } from "../api";
 import { Janela } from "./Janela";
+import { Carregando } from "./Carregando";
 
 /** Lê o que o link pede só para mostrar; quem confere a assinatura é o Worker ao apagar. */
 function lerToken(token: string): { ids: number[]; contratos: string[]; por: string; exp: number } | null {
@@ -57,7 +58,7 @@ export function ApagarPeloLink({ token, pode, aoFechar }: { token: string; pode:
             Pedido por <strong>{pedido.por}</strong> · contratos {pedido.contratos.join(", ") || "-"}.
           </p>
           {nomes === null ? (
-            !erro && <p role="status">Carregando…</p>
+            !erro && <Carregando />
           ) : achados === 0 ? (
             <p>Esses documentos já não estão no banco (já foram apagados).</p>
           ) : (

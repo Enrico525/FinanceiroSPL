@@ -151,7 +151,24 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 }
 .erro { font-weight: 600; color: var(--diverge); border-left: 3px solid var(--diverge); padding-left: 0.6rem; }
 .aviso-topo { max-width: 1100px; margin: 1rem auto 0; }
-.carregando { text-align: center; margin-top: 4rem; font-style: italic; }
+/* Carregando: o ícone da logo (recorte do logo-login.png, como no login) enche de vinho de baixo para cima, sem parar. */
+.carregador { display: inline-flex; align-items: center; gap: 0.6rem; color: var(--suave-texto); font-style: italic; }
+.carregador--pagina { display: flex; flex-direction: column; gap: 1rem; margin-top: 24vh; }
+.carregador__icone { position: relative; flex: none; height: 1.9rem; aspect-ratio: 114 / 240; }
+.carregador--pagina .carregador__icone { height: 5.5rem; }
+.carregador__icone::before, .carregador__icone::after {
+  content: ""; position: absolute; inset: 0; background: url("/marca/logo-login.png") 5% center / auto 100% no-repeat;
+}
+.carregador__icone::before { filter: grayscale(1); opacity: 0.2; }
+.carregador__icone::after { animation: carregador-enche 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+@keyframes carregador-enche {
+  0% { clip-path: inset(100% 0 0 0); opacity: 1; }
+  60%, 80% { clip-path: inset(0 0 0 0); opacity: 1; }
+  100% { clip-path: inset(0 0 0 0); opacity: 0; }
+}
+/* Sem movimento: só pulsa devagar. */
+@media (prefers-reduced-motion: reduce) { .carregador__icone::after { animation: carregador-pulsa 2.4s ease-in-out infinite; } }
+@keyframes carregador-pulsa { 50% { opacity: 0.35; } }
 
 /* Login: painel vinho com o que o app faz à esquerda, formulário à direita; no celular o painel vira faixa no topo. */
 .login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
