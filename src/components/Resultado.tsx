@@ -586,7 +586,7 @@ function Relatorio({ casos, represados, somaRep, donos, jaPagos, excluidos, seco
                             )}
                             {(() => {
                               const original = contaDeSaida(r.banco) as Conta;
-                              const chave = chaveRepasse(c.contrato, r.proprietario);
+                              const chave = chaveRepasse(c.contrato, r);
                               const outra = original === CONTA_ITAU ? CONTA_BRADESCO : CONTA_ITAU;
                               // Trocada: quadro vinho com a conta escolhida e o botão para voltar à do extrato.
                               return atual !== original ? (

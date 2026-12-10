@@ -166,26 +166,26 @@ describe("conferência recibo × repasse", () => {
         { banco: "ITAÚ", valor: 60000, repasses: 3, bancos: ["SANTANDER", "INTER", "ITAU"] },
         { banco: "", valor: 7000, repasses: 1, bancos: [] },
       ],
-      semBanco: [{ chave: "6|DONO", valor: 7000, conta: null }],
+      semBanco: [{ chave: "6|6|DONO", valor: 7000, conta: null }],
     });
     // Escolhido Bradesco para o repasse sem banco: sai da linha à parte e soma no Bradesco.
-    expect(totais(casos, { "6|DONO": "BRADESCO" })).toMatchObject({
+    expect(totais(casos, { "6|6|DONO": "BRADESCO" })).toMatchObject({
       geral: 217000,
       bancos: [
         { banco: "BRADESCO", valor: 157000, repasses: 3 },
         { banco: "ITAÚ", valor: 60000, repasses: 3 },
       ],
-      semBanco: [{ chave: "6|DONO", conta: "BRADESCO" }],
+      semBanco: [{ chave: "6|6|DONO", conta: "BRADESCO" }],
     });
     // Conta trocada à mão num extrato com banco (Bradesco pago pelo Itaú): sai de uma conta e entra na outra.
-    expect(totais(casos, { "1|DONO": "ITAÚ" })).toMatchObject({
+    expect(totais(casos, { "1|1|DONO": "ITAÚ" })).toMatchObject({
       geral: 217000,
       bancos: [
         { banco: "ITAÚ", valor: 160000, repasses: 4 },
         { banco: "BRADESCO", valor: 50000, repasses: 1 },
         { banco: "", valor: 7000 },
       ],
-      semBanco: [{ chave: "6|DONO" }],
+      semBanco: [{ chave: "6|6|DONO" }],
     });
     // Lançamentos manuais (repasses por fora, sem extrato): somam na conta e no geral, sem contar como extrato.
     expect(totais(casos, {}, [{ conta: "ITAÚ", valor: 1000 }, { conta: "ITAÚ", valor: 500 }])).toMatchObject({
@@ -200,6 +200,18 @@ describe("conferência recibo × repasse", () => {
     });
     // Conta sem nenhum extrato também ganha linha.
     expect(totais([], {}, [{ conta: "BRADESCO", valor: 1000 }]).bancos).toMatchObject([{ banco: "BRADESCO", valor: 1000, repasses: 0 }]);
+  });
+
+  it("troca a conta de um extrato só, mesmo com outro do mesmo proprietário no contrato (14990)", () => {
+    const r = (numero: string, valor: number, vencimento: string, competencia: string) =>
+      repasse([["Aluguel", valor, true]], { contrato: "7", numero, banco: "BRADESCO", vencimento, competencia });
+    const casos = conferir([], [r("70", 100000, "05/11/2026", "10/2026"), r("71", 50000, "05/12/2026", "11/2026")]);
+    expect(totais(casos, { "7|70|DONO": "ITAÚ" }).bancos).toMatchObject([
+      { banco: "ITAÚ", valor: 100000, repasses: 1 },
+      { banco: "BRADESCO", valor: 50000, repasses: 1 },
+    ]);
+    // Chave de antes (contrato|proprietário), de conferência salva antes da mudança: continua valendo para os dois.
+    expect(totais(casos, { "7|DONO": "ITAÚ" }).bancos).toMatchObject([{ banco: "ITAÚ", valor: 150000, repasses: 2 }]);
   });
 
   it("extrato de R$ 0,00 não soma, não conta e não pede conta", () => {

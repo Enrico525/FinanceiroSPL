@@ -299,10 +299,12 @@ export const CONTA_BRADESCO = "BRADESCO";
 export const CONTA_ITAU = "ITAÚ";
 export type Conta = typeof CONTA_BRADESCO | typeof CONTA_ITAU;
 export const contaDeSaida = (banco: string) => (!banco ? "" : nomeSimples(banco).includes("bradesco") ? CONTA_BRADESCO : CONTA_ITAU);
-export const chaveRepasse = (contrato: string, proprietario: string) => `${contrato}|${proprietario}`;
+// Uma escolha por extrato: o mesmo proprietário pode ter dois extratos no contrato (14990, 14682).
+export const chaveRepasse = (contrato: string, r: { id: string }) => `${contrato}|${r.id}`;
 /** Conta escolhida na tela (troca à mão, vale até para extrato com banco) ou, sem escolha, a regra pelo banco. */
-export const contaDoRepasse = (contrato: string, r: { proprietario: string; banco: string }, escolhas: Record<string, Conta>) =>
-  escolhas[chaveRepasse(contrato, r.proprietario)] ?? contaDeSaida(r.banco);
+export const contaDoRepasse = (contrato: string, r: { id: string; proprietario: string; banco: string }, escolhas: Record<string, Conta>) =>
+  // `contrato|proprietário`: chave de antes de 10/12/2026, ainda em conferências e arquivos baixados antes disso.
+  escolhas[chaveRepasse(contrato, r)] ?? escolhas[`${contrato}|${r.proprietario}`] ?? contaDeSaida(r.banco);
 
 /**
  * Soma dos repasses (valor pago/a repassar), no geral e por conta de saída (maior primeiro).
@@ -335,9 +337,8 @@ export function totais(casos: Caso[], escolhas: Record<string, Conta> = {}, manu
         caucao.extratos++;
       }
       if (!valor) continue; // extrato só de caução ou de R$ 0,00: nada a pagar, fica fora da soma, da contagem e do quadro "sem banco"
-      const chave = chaveRepasse(c.contrato, r.proprietario);
-      if (!r.banco) semBanco.push({ id: r.id, chave, contrato: c.contrato, proprietario: r.proprietario, valor, onde: r.onde, conta: escolhas[chave] ?? null });
       const conta = contaDoRepasse(c.contrato, r, escolhas);
+      if (!r.banco) semBanco.push({ id: r.id, chave: chaveRepasse(c.contrato, r), contrato: c.contrato, proprietario: r.proprietario, valor, onde: r.onde, conta: conta || null });
       const nome = r.banco || "sem banco (escolhido)";
       const t = porConta.get(conta) ?? { valor: 0, repasses: 0, bancos: [] };
       porConta.set(conta, {

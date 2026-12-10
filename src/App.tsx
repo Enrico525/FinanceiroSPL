@@ -256,7 +256,12 @@ export function App() {
     if (!confirm("Concluir a conferência? A tela fica limpa para outra conferência; o administrador continua vendo esta até a meia-noite.")) return;
     setConcluindo(true);
     try {
-      await descarregar();
+      // Salva de novo o que está na tela, mesmo depois de um salvamento que falhou: senão concluiria a versão velha do banco.
+      const naTela = { base: JSON.stringify(atual.current.base), decisoes: jsonDecisoes(atual.current.decisoes) };
+      clearTimeout(pendente.current);
+      await (fila.current = fila.current.then(salvar));
+      if (naTela.base !== salvo.current.base || naTela.decisoes !== salvo.current.decisoes)
+        throw new Error("Nada foi concluído: a última mudança não foi salva no banco. Veja o aviso no topo da página e tente de novo.");
       const versao = atual.current.versao;
       if (versao === null) throw new Error("A conferência ainda não foi salva no banco. Tente de novo em alguns segundos.");
       await concluirConferencia(versao);
