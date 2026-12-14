@@ -250,11 +250,11 @@ export function App() {
     return (fila.current = fila.current.then(salvar));
   };
 
-  // "Concluir conferência": não apaga do banco; vai para as concluídas do dia (o administrador vê até a meia-noite) e a
+  // "Concluir conferência": não apaga do banco; vai para as concluídas do dia (o administrador vê por 7 dias) e a
   // tela fica limpa para outra conferência.
   const [concluindo, setConcluindo] = useState(false);
   const concluirDoDia = async () => {
-    if (!confirm("Concluir a conferência? A tela fica limpa para outra conferência; o administrador continua vendo esta até a meia-noite.")) return;
+    if (!confirm("Concluir a conferência? A tela fica limpa para outra conferência; o administrador continua vendo esta por 7 dias.")) return;
     setConcluindo(true);
     try {
       // Salva de novo o que está na tela, mesmo depois de um salvamento que falhou: senão concluiria a versão velha do banco.

@@ -240,7 +240,7 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
       if (!("conferencia" in r) || !r.conferencia) throw new Error("Não há conferência em andamento agora.");
       baixar(r.conferencia, `conferencia-do-dia-${new Date().toISOString().slice(0, 10)}.json`);
     }, "Cópia da conferência em andamento salva no computador.");
-  // Concluídas hoje ("Concluir conferência" em Repasses juntados): ficam até a limpeza da meia-noite.
+  // Concluídas ("Concluir conferência" em Repasses juntados): ficam 7 dias.
   const [concluidas, setConcluidas] = useState<Awaited<ReturnType<typeof listarConcluidas>> | null>(null);
   const verConcluidas = () => fazer(async () => setConcluidas(await listarConcluidas()), "");
   // Ver uma conferência (concluída hoje ou de um arquivo baixado antes) como ela estava na tela.
@@ -609,22 +609,24 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
         <button type="button" className="botao botao--secundario" disabled={ocupado} onClick={copiarConferencia}>
           Baixar cópia da conferência em andamento
         </button>
-        <h3>Concluídas hoje</h3>
-        <p className="caso__meta">As conferências que alguém concluiu hoje. A limpeza da meia-noite apaga todas.</p>
+        <h3>Concluídas nos últimos 7 dias</h3>
+        <p className="caso__meta">As conferências que alguém concluiu, da mais nova para a mais antiga. Cada uma fica 7 dias.</p>
         <button type="button" className="botao botao--secundario" disabled={ocupado} onClick={verConcluidas}>
-          {concluidas ? "Atualizar a lista" : "Ver as concluídas hoje"}
+          {concluidas ? "Atualizar a lista" : "Ver as concluídas"}
         </button>
         {concluidas &&
           (concluidas.length === 0 ? (
-            <p className="caso__meta">Nenhuma conferência concluída hoje.</p>
+            <p className="caso__meta">Nenhuma conferência concluída nos últimos 7 dias.</p>
           ) : (
             <ul>
               {concluidas.map((c) => {
-                const quando = new Date(c.concluida_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+                const data = new Date(c.concluida_em);
+                const dia = data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+                const quando = data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
                 return (
                   <li key={c.id}>
-                    {quando} · {c.concluida_por} · {c.base.repasses.length} extrato(s), {c.base.recibos.length} recibo(s){" "}
-                    <button type="button" className="botao botao--texto" onClick={() => setVendo({ ...c, titulo: `concluída às ${quando} por ${c.concluida_por}` })}>
+                    {dia} {quando} · {c.concluida_por} · {c.base.repasses.length} extrato(s), {c.base.recibos.length} recibo(s){" "}
+                    <button type="button" className="botao botao--texto" onClick={() => setVendo({ ...c, titulo: `concluída em ${dia} às ${quando} por ${c.concluida_por}` })}>
                       Abrir
                     </button>{" "}
                     <button

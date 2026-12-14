@@ -75,19 +75,24 @@ export async function salvarConferencia(env: Ambiente, pedido: PedidoConferencia
 export const registrarConflito = (env: Ambiente, usuario: string) =>
   registrar(env, [{ acao: "conflito", contrato: "", extrato: "" }], usuario);
 
+/** Concluídas ficam 7 dias (14/12/2026, pedido do usuário: ver a de ontem); o "Limpar" do administrador apaga todas. */
+export const DIAS_CONCLUIDAS = 7;
+
 /** Cron da meia-noite (ou administrador, com `usuario`): apaga a conferência do dia; loga só se havia algo. */
 export async function apagarConferencia(env: Ambiente, usuario?: string): Promise<void> {
   const apagar = async (caminho: string) =>
     ((await (await ok(rest(env, caminho, { method: "DELETE", headers: { Prefer: "return=representation" } }))).json()) as unknown[]).length > 0;
-  // A conferência em andamento e as concluídas no dia.
-  const apagou = [await apagar("conferencia?id=eq.1&select=id"), await apagar("conferencias_concluidas?id=gt.0&select=id")].includes(true);
+  // A conferência em andamento e as concluídas: no cron, só as com mais de DIAS_CONCLUIDAS dias.
+  const limite = new Date(Date.now() - DIAS_CONCLUIDAS * 864e5).toISOString();
+  const concluidas = usuario ? "id=gt.0" : `concluida_em=lt.${limite}`;
+  const apagou = [await apagar("conferencia?id=eq.1&select=id"), await apagar(`conferencias_concluidas?${concluidas}&select=id`)].includes(true);
   if (apagou)
     await registrar(env, [{ acao: usuario ? "limpou_admin" : "limpeza_automatica", contrato: "", extrato: "" }], usuario ?? "limpeza automática");
 }
 
 /**
  * "Concluir conferência" (08/12/2026): a conferência em andamento vai para `conferencias_concluidas` (o administrador vê
- * e baixa até a meia-noite) e a linha da tela sai, para começar outra. Copia antes de apagar: se a outra pessoa mudou
+ * e baixa por DIAS_CONCLUIDAS dias) e a linha da tela sai, para começar outra. Copia antes de apagar: se a outra pessoa mudou
  * no meio, desfaz a cópia e recusa (ErroConflito), sem perder nada.
  */
 export async function concluirConferencia(env: Ambiente, versao: number, usuario: string): Promise<void> {
@@ -109,7 +114,7 @@ export async function concluirConferencia(env: Ambiente, versao: number, usuario
   await registrar(env, [{ acao: "concluiu", contrato: "", extrato: "" }], usuario);
 }
 
-/** Área do administrador: as conferências concluídas hoje, com os dados para baixar. */
+/** Área do administrador: as conferências concluídas nos últimos dias (mais nova primeiro), com os dados para baixar. */
 export async function listarConcluidas(env: Ambiente): Promise<ConferenciaConcluida[]> {
-  return (await (await ok(rest(env, "conferencias_concluidas?select=id,concluida_por,concluida_em,base,decisoes&order=id"))).json()) as ConferenciaConcluida[];
+  return (await (await ok(rest(env, "conferencias_concluidas?select=id,concluida_por,concluida_em,base,decisoes&order=id.desc"))).json()) as ConferenciaConcluida[];
 }

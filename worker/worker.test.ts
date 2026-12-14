@@ -553,11 +553,14 @@ describe("conferência compartilhada (Supabase)", () => {
     }
   });
 
-  it("cron da meia-noite apaga só a conferência (e as concluídas) e só loga se havia algo", async () => {
+  it("cron da meia-noite apaga a conferência e as concluídas com mais de 7 dias, e só loga se havia algo", async () => {
     const cron = async () => worker.scheduled({ cron: "0 3 * * *" } as ScheduledController, await ambiente());
     banco(200, "[]");
     await cron();
-    expect(doBanco().map((c) => c.url.split("/rest/v1/")[1])).toEqual(["conferencia?id=eq.1&select=id", "conferencias_concluidas?id=gt.0&select=id"]);
+    const urls = doBanco().map((c) => decodeURIComponent(c.url.split("/rest/v1/")[1]));
+    expect(urls[0]).toBe("conferencia?id=eq.1&select=id");
+    const limite = Date.parse(urls[1].match(/concluida_em=lt\.(.+)&select=id$/)![1]);
+    expect(Math.abs(Date.now() - 7 * 864e5 - limite)).toBeLessThan(60_000);
     banco(200, '[{"id":1}]');
     await cron();
     expect(corpoDe(2)).toEqual([{ acao: "limpeza_automatica", contrato: "", extrato: "", feito_por: "limpeza automática" }]);

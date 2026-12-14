@@ -10,7 +10,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   **Exceções, no Supabase:** os represados (ver Decisões), só os dados lidos e só até concluir; e as contas de login
   (Supabase Auth: e-mail e hash da senha); e o log dos represados (`represados_log`, sem nome nem valor, 30 dias);
   e a conferência do dia de "Repasses juntados" (`conferencia`, só dados lidos e decisões, até concluir ou a
-  meia-noite; as concluídas ficam em `conferencias_concluidas` até a meia-noite, só para o administrador) com o log dela (`conferencia_log`, só números, 30 dias); e os grupos de acesso (`grupos_acesso`: só nome
+  meia-noite; as concluídas ficam em `conferencias_concluidas` por 7 dias, só para o administrador; eram até a meia-noite, aumentado a pedido do usuário em 14/12/2026) com o log dela (`conferencia_log`, só números, 30 dias); e os grupos de acesso (`grupos_acesso`: só nome
   do grupo e páginas); e as contas do calendário (`contas`: nome, descrição, cor, valor, vencimento, mensal, parcelas e, por mês, valor, dia e paga;
   até alguém apagar; pedido do usuário em 07/12/2026).
 - **O PDF original nunca sai do navegador.** Só o texto extraído (por página) vai ao Worker.
@@ -300,10 +300,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   "Concluir" de antes, que apagava, saiu em 07/12 e a rota `/api/conferencia/apagar` não existe mais): **não apaga** —
   copia a conferência para `conferencias_concluidas` (quem e quando) e só então tira a linha da tela, para começar
   outra (`concluirConferencia`; mudança da outra pessoa no meio desfaz a cópia e dá "a outra pessoa mudou"). Na
-  página Administrador, "Concluídas hoje" lista, abre e baixa cada uma em JSON; "Abrir um arquivo baixado" (09/12/2026,
+  página Administrador, "Concluídas nos últimos 7 dias" lista (com dia e hora), abre e baixa cada uma em JSON; "Abrir um arquivo baixado" (09/12/2026,
   pedido do usuário) lê um JSON baixado antes (validado com `ArquivoConferencia`, lido só no navegador) e mostra a
   conferência como estava na tela, com resultado e relatório (`VerConferencia.tsx`; dá para mexer, nada é salvo). O cron das 03:00 UTC (meia-noite de
-  Brasília) apaga a em andamento e as concluídas; o "Limpar" do administrador também. **Os represados nunca são apagados por isso.**
+  Brasília) apaga a em andamento e as concluídas com mais de 7 dias (`DIAS_CONCLUIDAS`); o "Limpar" do administrador também. **Os represados nunca são apagados por isso.**
   Total do NIDO digitado e pesquisas não são guardados; "Repasses únicos" continua só na memória. Log
   `conferencia_log` (pedido do negócio): uma linha por ação (conferiu, analisou de novo, excluiu, restaurou,
   liberou/desfez, aceitou/desfez, trocou conta, lançou/tirou manual, concluiu, limpeza automática, conflito) com

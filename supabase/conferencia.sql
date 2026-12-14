@@ -46,7 +46,7 @@ create trigger conferencia_log_limpar after insert on public.conferencia_log
 
 -- Conferências concluídas no dia ("Concluir conferência", 08/12/2026): a tela de quem concluiu fica limpa para outra
 -- conferência, e o administrador vê e baixa estas na página Administrador. Só dados lidos e decisões, como a
--- `conferencia`; apagadas pelo cron à meia-noite de Brasília (ou pelo "Limpar" do administrador).
+-- `conferencia`; apagadas pelo cron com mais de 7 dias (ou todas pelo "Limpar" do administrador).
 create table if not exists public.conferencias_concluidas (
   id bigint generated always as identity primary key,
   base jsonb not null,
