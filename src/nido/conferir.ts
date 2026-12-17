@@ -14,7 +14,7 @@ export type Caso = {
    * Um por extrato (proprietário): banco do repasse ("" = não informado) e valor pago/a repassar, em centavos.
    * `caucao`: parte desse valor que é "Depósito Caução" (não entra nos totais do relatório).
    */
-  repasses: { id: string; proprietario: string; banco: string; pagamento: Pagamento; valor: number; caucao: number; /** Soma das linhas do extrato (crédito − débito): tem que ser igual a `valor`. */ liquido: number; onde: string }[];
+  repasses: { id: string; proprietario: string; banco: string; pagamento: Pagamento; valor: number; caucao: number; /** Caução já dentro de `valor` (caixa de represados que soma a caução no relatório). */ caucaoSomada?: number; /** Soma das linhas do extrato (crédito − débito): tem que ser igual a `valor`. */ liquido: number; onde: string }[];
   /** Onde achar no PDF: "Extrato: arquivo.pdf, pág. 3". */
   onde: string[];
   /** sem_extrato / sem_recibo: o outro lado não está nos arquivos enviados. */
@@ -325,6 +325,9 @@ export function somarRepresados(represados: Repasse[]) {
 /** Total do dia: Total a repassar + caução da conferência + represados + caução deles. */
 export const totalDoDia = (geral: number, caucao: number, rep: { valor: number; caucao: number }) => geral + caucao + rep.valor + rep.caucao;
 
+/** Na linha "Inclui:" do total da conta, o repasse sem banco no extrato com a conta escolhida à mão. */
+export const SEM_BANCO_ESCOLHIDO = "sem banco (escolhido)";
+
 export function totais(casos: Caso[], escolhas: Record<string, Conta> = {}, manuais: Manual[] = []) {
   const caucao = { valor: 0, extratos: 0 };
   const porConta = new Map<string, { valor: number; repasses: number; bancos: string[] }>();
@@ -339,7 +342,7 @@ export function totais(casos: Caso[], escolhas: Record<string, Conta> = {}, manu
       if (!valor) continue; // extrato só de caução ou de R$ 0,00: nada a pagar, fica fora da soma, da contagem e do quadro "sem banco"
       const conta = contaDoRepasse(c.contrato, r, escolhas);
       if (!r.banco) semBanco.push({ id: r.id, chave: chaveRepasse(c.contrato, r), contrato: c.contrato, proprietario: r.proprietario, valor, onde: r.onde, conta: conta || null });
-      const nome = r.banco || "sem banco (escolhido)";
+      const nome = r.banco || SEM_BANCO_ESCOLHIDO;
       const t = porConta.get(conta) ?? { valor: 0, repasses: 0, bancos: [] };
       porConta.set(conta, {
         valor: t.valor + valor,
@@ -432,16 +435,16 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
     const versoes = g.repasses
       .filter((r) => comVersoes.has(idRepasse(r)))
       .map((r) => ({ id: idRepasse(r), proprietario: r.proprietario, numero: r.numero, valor: r.pago, onde: local(r) }));
-    // Um extrato por proprietário; o mesmo proprietário duas vezes na mesma competência e vencimento é repasse em
-    // duplicidade. Vencimentos diferentes são boletos diferentes (inquilino que estava devendo, acordo: 14990).
+    // Um extrato por proprietário; o mesmo proprietário duas vezes no mesmo vencimento é repasse em duplicidade, mesmo
+    // com competências diferentes (só o primeiro entra na soma: não pode sair calado, 17/12/2026). Vencimentos
+    // diferentes são boletos diferentes (inquilino que estava devendo, acordo: 14990).
     const semCopia = unicosPor(g.repasses, idRepasse);
-    const duplicados = g.repasses.filter(
-      (r) => semCopia.filter((x) => x.competencia === r.competencia && nomeSimples(x.proprietario) === nomeSimples(r.proprietario)).length > 1,
-    );
+    const duplicados = g.repasses.filter((r) => semCopia.filter((x) => nomeSimples(x.proprietario) === nomeSimples(r.proprietario)).length > 1);
+    const competencias = [...new Set(duplicados.map((r) => r.competencia))];
     if (duplicados.length)
       ap.push({
         tipo: "divergencia",
-        texto: `Mais de um repasse na competência ${duplicados[0].competencia} para o mesmo contrato e proprietário (${[...new Set(duplicados.map((r) => r.proprietario))].join(", ")}).`,
+        texto: `Mais de um repasse ${competencias.length > 1 ? "nas competências" : "na competência"} ${competencias.join(" e ")} para o mesmo contrato e proprietário (${[...new Set(duplicados.map((r) => r.proprietario))].join(", ")}).`,
       });
     const unicos = g.repasses.filter((r, i, a) => a.findIndex((x) => nomeSimples(x.proprietario) === nomeSimples(r.proprietario)) === i);
     const naSoma = new Set(unicos.map(idRepasse));

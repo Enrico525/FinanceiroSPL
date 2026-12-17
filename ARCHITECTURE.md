@@ -16,10 +16,7 @@ Cloudflare Worker (Static Assets + /api/* + /auth/*)
   ├─ Em toda chamada /api: valida cookie (HS256) + usuária ainda ativa no Supabase Auth
   ├─ CSRF: Origin + X-Requested-With + Content-Type JSON
   ├─ Rate limiting (por usuário na API; por IP e por e-mail no login)
-  ├─ Valida corpo (zod, limites de páginas/caracteres)
-  └─ OpenAI Responses API (store:false, JSON Schema estrito, timeout 120 s)
-        ▼
-OpenAI
+  └─ Valida corpo (zod, corpo até 4 MB)
 ```
 
 ## Endpoints
@@ -35,7 +32,6 @@ OpenAI
 | `/auth/entrar` | POST | `{ email, senha }` → confere no Supabase Auth e cria a sessão (8 h). Erro igual para e-mail ou senha errados |
 | `/auth/sair` | POST | Apaga a sessão |
 | `/api/eu` | GET | Nome do usuário autenticado |
-| `/api/analisar` | POST | Recebe `PedidoAnalise`, devolve `ResultadoAnalise` |
 
 Erros da API: `{ "erro": CodigoErro }` (ver `shared/contrato.ts`). O frontend traduz para pt-BR.
 
@@ -71,12 +67,9 @@ Erros da API: `{ "erro": CodigoErro }` (ver `shared/contrato.ts`). O frontend tr
 **Juntar PDF** (`src/pdf/juntar.ts`): copia as páginas originais dos extratos para um PDF novo, grava no próprio
 arquivo de qual PDF veio cada página e só **baixa** o resultado; o app lê esse PDF como qualquer outro.
 
-A rota `/api/analisar` (OpenAI) continua no Worker, mas o app não a usa mais.
-
 ## Limites (provisórios, `shared/contrato.ts`)
 
-20 MB por arquivo · 1.000 páginas por documento. Só da rota `/api/analisar` (sem uso): 400.000 caracteres no
-total · corpo até 4 MB.
+20 MB por arquivo · 1.000 páginas por documento · corpo até 4 MB.
 
 ## Ambientes
 

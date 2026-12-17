@@ -2,7 +2,7 @@
 // app_metadata.grupos da conta (só a chave secreta altera). Administradores veem todas as páginas.
 import { PAGINAS, type Pagina, type PedidoGrupo, type PedidoMudarGrupo } from "../shared/contrato";
 import type { Ambiente } from "./ambiente";
-import { ErroBanco } from "./represados";
+import { ErroBanco, rest } from "./represados";
 
 type AmbienteGrupos = Pick<Ambiente, "SUPABASE_URL" | "SUPABASE_KEY">;
 export type Grupo = { id: string; nome: string; paginas: Pagina[] };
@@ -11,11 +11,7 @@ export type Grupo = { id: string; nome: string; paginas: Pagina[] };
 export class ErroNomeRepetido extends Error {}
 
 async function banco(env: AmbienteGrupos, caminho: string, init: RequestInit = {}): Promise<Response> {
-  if (!env.SUPABASE_URL || !env.SUPABASE_KEY) throw new ErroBanco();
-  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${caminho}`, {
-    ...init,
-    headers: { apikey: env.SUPABASE_KEY, "Content-Type": "application/json", ...init.headers },
-  });
+  const r = await rest(env, caminho, init);
   if (r.status === 409) throw new ErroNomeRepetido();
   if (!r.ok) throw new ErroBanco();
   return r;

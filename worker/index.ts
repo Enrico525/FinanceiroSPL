@@ -1,4 +1,4 @@
-import { Conta, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoConcluir, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoAnalise, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { Conta, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoConcluir, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoApagar, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
 import { apagarGrupo, criarGrupo, ErroNomeRepetido, listarGrupos, mudarGrupo, paginasDosGrupos } from "./grupos";
 import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, definirMaster, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
 import { buscarRespostas, encerrarChamado, enviarAlerta, ErroAlerta, ErroSelo } from "./alerta";
@@ -7,12 +7,11 @@ import { autenticarComPapel } from "./auth";
 import { apagarConferencia, concluirConferencia, ErroConflito, lerConferencia, listarConcluidas, registrarConflito, salvarConferencia } from "./conferencia";
 import { apagarConta, criarContas, listarContas, mudarConta } from "./contas";
 import { confirmarCodigo, entrar } from "./login";
-import { analisarComOpenAI, ErroAnalise } from "./openai";
 import { apagarPedidosRespondidos, apagarRepresados, apagarTodosRepresados, pedirApagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
 import { erro, json, requisicaoDoApp } from "./resposta";
 import { apagarSessao, lerPedidoApagar } from "./sessao";
 
-// Margem sobre LIMITES.caracteresTotais para acentos (UTF-8) e escapes do JSON.
+// Maior pedido: a conferência do dia (~400 extratos e recibos lidos, mais os lotes anteriores).
 const MAX_BYTES_CORPO = 4 * 1024 * 1024;
 
 /** Lê o JSON do corpo com limite de tamanho; devolve o código de erro quando não dá. */
@@ -196,23 +195,6 @@ export default {
         return json({ ok: true });
       }
 
-      if (url.pathname === "/api/analisar" && request.method === "POST") {
-        if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
-
-        const { success } = await env.LIMITADOR.limit({ key: `analise:${usuario}` });
-        if (!success) return erro("limite_requisicoes");
-
-        const lido = await lerCorpo(request);
-        if ("codigo" in lido) return erro(lido.codigo);
-        const pedido = PedidoAnalise.safeParse(lido.corpo);
-        if (!pedido.success) {
-          const extenso = pedido.error.issues.some((i) => i.message === "texto muito extenso");
-          return erro(extenso ? "texto_muito_extenso" : "requisicao_invalida");
-        }
-
-        return json(await analisarComOpenAI(pedido.data, env));
-      }
-
       // Represados: a lista e o guardar servem à conferência (Repasses únicos/juntados) e à página Represados;
       // concluir e apagar, só à página Represados. A conferência do dia é de "Repasses juntados".
       if (url.pathname.startsWith("/api/represados")) {
@@ -357,8 +339,8 @@ export default {
       return json({ erro: "requisicao_invalida" }, 404);
     } catch (e) {
       const codigo =
-        e instanceof ErroAnalise ? e.codigo : e instanceof ErroUsuaria ? "usuaria_recusada" : e instanceof ErroNomeRepetido ? "nome_repetido" : e instanceof ErroBanco ? "falha_banco" : e instanceof ErroAlerta ? "falha_alerta" : "interno";
-      // Somente a categoria. Nunca registrar corpo, texto, senha, resposta da IA ou mensagens de exceção.
+        e instanceof ErroUsuaria ? "usuaria_recusada" : e instanceof ErroNomeRepetido ? "nome_repetido" : e instanceof ErroBanco ? "falha_banco" : e instanceof ErroAlerta ? "falha_alerta" : "interno";
+      // Somente a categoria. Nunca registrar corpo, texto, senha ou mensagens de exceção.
       console.error(JSON.stringify({ evento: "erro_api", rota: url.pathname, codigo }));
       return erro(codigo);
     }

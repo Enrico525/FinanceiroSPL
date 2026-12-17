@@ -172,7 +172,7 @@ O comando só publica se a checagem de tipos e os testes passarem. Passo a passo
 Secrets na Cloudflare: `SESSION_SECRET`, `SUPABASE_URL`, `SUPABASE_KEY`, `TELEGRAM_TOKEN` e `TELEGRAM_CHAT_ID`.
 Tabelas do Supabase: `supabase/represados.sql` e `supabase/conferencia.sql` (rodar no SQL Editor).
 Cron diário às 03:00 UTC (meia-noite de Brasília): apaga a conferência do dia e mantém o Supabase grátis ativo.
-A rota de IA (`OPENAI_API_KEY`) continua no Worker, mas o app não a usa hoje. Nenhum segredo vai para o Git.
+Nenhum segredo vai para o Git.
 
 ## Estrutura do código
 

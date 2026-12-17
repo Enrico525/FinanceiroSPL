@@ -385,9 +385,14 @@ strong.represado__valor { font-size: 1.05rem; }
 @media screen { .oculto-na-tela, .so-impressao { display: none !important; } }
 @media print {
   .topo, .aviso-topo, .subtitulo, .lateral, .alerta, .nao-imprimir, .conteudo > .acoes { display: none !important; }
-  body, .relatorio { background: #fff; color: #000; }
+  :root, body, .relatorio { background: #fff; color: #000; }
   .relatorio { border: none; padding: 0; box-shadow: none; }
   * { box-shadow: none !important; }
+  /* Quadro dos totais e lista "sem banco" podem passar de uma página: quebrar por dentro em vez de pular inteiros
+     para a página seguinte (deixava uma página e meia em branco). Só o topo e cada linha ficam inteiros. */
+  .relatorio .totais, .relatorio .sem-banco--destaque { break-inside: auto; }
+  .totais__topo, .totais__bancos, .relatorio .sem-banco li { break-inside: avoid; }
+  .relatorio h2, .pagamentos h3, .sem-banco__titulo { break-after: avoid; }
 }
 .resultado summary { cursor: pointer; }
 .resultado summary h2 { display: inline; font-size: 1.1rem; }
@@ -414,6 +419,8 @@ strong.represado__valor { font-size: 1.05rem; }
 .totais__represados strong { display: block; line-height: 1.1; margin-top: 0.15rem; color: var(--manual); font-family: var(--serifa); font-weight: 600; font-size: 1.8rem; font-variant-numeric: lining-nums tabular-nums; }
 .totais__dia { display: block; margin: 0.6rem 0 0; font-size: 1.05rem; color: var(--suave-texto); }
 .totais__dia b { display: block; font-family: var(--serifa); font-weight: 600; font-size: 2.6rem; line-height: 1.1; letter-spacing: -0.01em; color: var(--texto); font-variant-numeric: lining-nums tabular-nums; }
+/* Linha "Caução somada no total": 20% maior que as outras notas (pedido do usuário, 17/12/2026). */
+.totais__caucao-somada { font-size: calc(0.82rem * 1.2); font-weight: 700; }
 .totais__geral { margin: 0; font-size: 1.05rem; color: var(--suave-texto); }
 .totais__geral strong { color: var(--vinho); display: block; line-height: 1.1; margin-top: 0.15rem; font-family: var(--serifa); font-weight: 600; font-size: 3.4rem; letter-spacing: -0.01em; font-variant-numeric: lining-nums tabular-nums; }
 .totais__bancos { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-variant-numeric: tabular-nums; }

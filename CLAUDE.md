@@ -14,12 +14,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   do grupo e páginas); e as contas do calendário (`contas`: nome, descrição, cor, valor, vencimento, mensal, parcelas e, por mês, valor, dia e paga;
   até alguém apagar; pedido do usuário em 07/12/2026).
 - **O PDF original nunca sai do navegador.** Só o texto extraído (por página) vai ao Worker.
-- **Chave da OpenAI só como Secret** (`OPENAI_API_KEY`). Nunca no frontend, repositório ou logs.
-- Chamadas à OpenAI sempre com `store: false`, sem tools, saída em JSON Schema estrito.
-- **Logs só com categorias de erro.** Nunca corpo da requisição, texto, resposta da IA ou mensagens de exceção.
-- Conteúdo de PDF e da IA é **não confiável**: renderizar só como texto (sem `dangerouslySetInnerHTML`, sem markdown).
+- **Logs só com categorias de erro.** Nunca corpo da requisição, texto ou mensagens de exceção.
+- Conteúdo de PDF é **não confiável**: renderizar só como texto (sem `dangerouslySetInnerHTML`, sem markdown).
 - Autorização validada no Worker em toda requisição (cookie de sessão assinado + usuária ainda ativa no Supabase Auth).
-- A IA não é autoridade: cálculos e conferências determinísticos ficam no código.
 - Não inventar regras de negócio: perguntar.
 - **Só administradores criam usuárias**: o principal (e-mail do Secret `ADMIN_EMAIL`) e as administradoras que **só
   ele** nomeia na página Administrador (04/12/2026), ou o principal no painel do Supabase. Nenhuma tela de cadastro no app e **cadastro aberto sempre desligado** no Supabase (pedido do
@@ -109,13 +106,12 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   usuário): a lista é a das caixas da página Represados (`caixasDosRepresados` em `src/represados.ts`; o grupo
   partilhado é uma caixa só) e apaga os extratos e recibos daquela caixa, como o "Concluir e apagar do banco".
 - Assets estáticos são públicos (não contêm dados); só a API exige login.
-- Contrato frontend↔Worker em `shared/contrato.ts` (zod). O mesmo schema vira o JSON Schema enviado à OpenAI.
-- Conferência de referências: todo `trecho_literal` citado pela IA é procurado na página indicada (`src/conferencia.ts`).
+- Contrato frontend↔Worker em `shared/contrato.ts` (zod).
 
 - Conferência NIDO (11/2026): os PDFs do NIDO têm layout fixo, então a leitura (`src/nido/ler.ts`) e as regras
-  (`src/nido/conferir.ts`) são determinísticas, em centavos inteiros. A IA foi dispensada; `worker/openai.ts` e
-  `/api/analisar` continuam no Worker sem uso pelo app.
-- Rota OpenAI (11/2026): fica no Worker, sem uso por enquanto; não remover sem o negócio pedir.
+  (`src/nido/conferir.ts`) são determinísticas, em centavos inteiros. A IA foi dispensada.
+- Rota OpenAI (`/api/analisar`, `worker/openai.ts`): removida em 17/12/2026 a pedido do usuário (sem chave nem modelo
+  configurados, o app não a chamava). Voltar a usar IA é decisão nova: perguntar antes.
 - Hospedagem (11/2026): segue no `*.workers.dev` da Cloudflare, sem domínio próprio (uso temporário). Endereço `specialhub.specialimoveis.workers.dev` desde 10/12/2026 (o Worker `financeirospl` foi renomeado pela API, mantendo Secrets e crons; o Turnstile aceita os dois endereços).
 - PDF gerado por "Imprimir → Microsoft Print to PDF" não tem texto (letras viram desenho): o app recusa e pede o
   relatório exportado direto do NIDO. OCR não é necessário.
@@ -195,6 +191,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Crédito e débito na mesma linha (11/2026): o líquido manda (11039: IPTU em Contas PG Special é retido); "Taxa
   Expediente" sem "de" também fica retida (8867).
 - Honorário judicial (11/2026): fica sempre com a Special (retido, como a taxa de expediente).
+- Mesmo proprietário duas vezes no mesmo vencimento (17/12/2026): é duplicidade mesmo com competências diferentes
+  (antes o segundo saía da soma calado, sem divergência); só o primeiro entra na soma, até alguém decidir.
 - Vários repasses na mesma competência (11/2026): só é duplicidade com o mesmo vencimento; vencimentos diferentes são
   boletos diferentes (inquilino que estava devendo, acordo: 14990). No mesmo vencimento, dois recibos diferentes,
   cada um com o extrato que credita só lançamentos dele, também são boletos diferentes (`separarBoletos`, 14682,
@@ -225,7 +223,17 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   repassar" aparece a soma dos represados da leva e, embaixo dela, o total do dia com eles e com toda a caução
   (da conferência e dos represados; pedido do usuário, 09/12/2026). O Total a repassar não muda; só na tela. Caução dos represados fica fora da soma deles e separada (09/12/2026):
   entra no card e no quadradinho azuis da caução (marcada "represado"), não no card dos represados; no relatório, na linha "Fora do total", com valor à parte, e em azul embaixo da soma dos represados (conferência + represados; o bloco da direita aparece sempre em "Todos", com 0). Sempre à vista, com R$ 0,00 quando não há. Na caixa partilhada (mais de um nome), o relatório tem "Só <nome>" e
-  "Salvar só de <nome>" para cada proprietário (lançamentos manuais ficam fora). "Concluir e apagar do banco" apaga só os documentos daquela caixa (inclusive extrato removido da análise: se foi removido, não era
+  "Salvar só de <nome>" para cada proprietário (lançamentos manuais ficam fora; o quadro vermelho do topo também
+  mostra só o dele, 17/12/2026).
+  Caução somada (17/12/2026, pedido do usuário): `represados_nomes.soma_caucao` marca os nomes cuja caixa soma o
+  depósito caução no valor de cada contrato e no Total a repassar do relatório ("inclui caução de R$ X" e uma linha
+  "Caução somada no total"), na tela e na impressão. Ligado só no grupo de duas empresas pedido pelo usuário (nome
+  no banco, não no código); as outras caixas e a conferência do dia continuam com a caução fora do total.
+  Sem aviso de banco (17/12/2026, pedido do usuário, mesmo grupo): `represados_nomes.sem_aviso_banco` tira do
+  relatório da caixa o quadro âmbar "sem banco", o "sem dados bancários no extrato" e o destaque da linha; esses
+  repasses ficam em "Outros repasses" (totais e tabela) como os demais. A conta ainda pode ser escolhida na tela
+  ("Pagar pelo Itaú/Bradesco" na linha, não imprime). Nas tabelas de pagamento, o mesmo contrato em vários meses sai em ordem de vencimento. "Concluir e apagar do banco" apaga só os documentos daquela caixa (o recibo de contrato com extrato em outra
+  caixa fica até a última concluir, `ids` em `caixasDosRepresados`, 17/12/2026; inclusive extrato removido da análise: se foi removido, não era
   para estar ali, então não fica guardado; decidido em 26/11/2026). Acesso só pelo Worker (`worker/represados.ts`, Secrets
   `SUPABASE_URL`/`SUPABASE_KEY`, chave `sb_secret_…` só no header `apikey`). RLS ligado sem políticas, sem permissão para
   `anon`/`authenticated`; o projeto não dá acesso automático às tabelas novas, então `service_role` recebe só o necessário
@@ -361,10 +369,6 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 
 ## Pendências (aguardando o negócio)
 
-- Log dos represados com uma linha só por limpeza ("limpou", 02/12/2026): está em `supabase/represados.sql`, mas o
-  MCP do Supabase recusa trocar gatilho de tabela existente. Falta o usuário rodar o arquivo no SQL Editor; até lá
-  o banco grava um "apagou" por documento. As tabelas `conferencia` e `conferencia_log` já estão criadas.
-
 - Juros/multa de condomínio não entram na base da taxa ADM (decidido em 01/12/2026), mas o código só reconhece a
   linha se ela citar condomínio ou um espaço dele (`ehDoCondominio`): falta ver como "juros de condomínio" aparece
   no extrato. Perguntas para o financeiro em `docs/REGRAS-PARA-FINANCEIRO.md`.
@@ -377,7 +381,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 ## Estrutura
 
 - `src/` frontend (`represados.ts` caixas dos represados, `pdf/extrair.ts` leitura local, `pdf/juntar.ts` Juntar PDF, `nido/ler.ts` + `nido/conferir.ts` conferência e totais, `api.ts`, `copia.ts` cópia sem dados pessoais do chamado, `components/` com resultado e relatório em `Resultado.tsx`; `App.tsx` sincroniza a conferência do dia)
-- `worker/` API (`auth.ts` sessão + usuária ativa no Supabase Auth, `admin.ts` área do administrador, `login.ts` e-mail/senha no Supabase Auth, `represados.ts`, `conferencia.ts` conferência do dia + log, `alerta.ts` Telegram, `sessao.ts` cookies assinados, `openai.ts`, `index.ts` rotas/validação/rate limit)
+- `worker/` API (`auth.ts` sessão + usuária ativa no Supabase Auth, `admin.ts` área do administrador, `login.ts` e-mail/senha no Supabase Auth, `represados.ts`, `conferencia.ts` conferência do dia + log, `alerta.ts` Telegram, `sessao.ts` cookies assinados, `index.ts` rotas/validação/rate limit)
 - `shared/` contrato, limites e `normalizarNome`
 - `supabase/represados.sql` e `supabase/conferencia.sql` tabelas e permissões do Supabase (rodar no SQL Editor; o MCP recusa trocar gatilhos)
 

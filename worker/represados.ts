@@ -6,13 +6,21 @@ import { criarPedidoApagar, lerPedidoApagar } from "./sessao";
 
 export class ErroBanco extends Error {}
 
-async function supabase(env: Ambiente, caminho: string, init: RequestInit = {}): Promise<Response> {
+type AmbienteBanco = Pick<Ambiente, "SUPABASE_URL" | "SUPABASE_KEY">;
+
+/** Tabelas do Supabase (PostgREST) com a chave secreta; a resposta vem como está (quem chama olha o status). */
+export async function rest(env: AmbienteBanco, caminho: string, init: RequestInit = {}): Promise<Response> {
   if (!env.SUPABASE_URL || !env.SUPABASE_KEY) throw new ErroBanco();
-  const resposta = await fetch(`${env.SUPABASE_URL}/rest/v1/${caminho}`, {
+  return fetch(`${env.SUPABASE_URL}/rest/v1/${caminho}`, {
     ...init,
     // Só "apikey": as chaves novas (sb_secret_…) não são JWT e não vão no Authorization.
     headers: { apikey: env.SUPABASE_KEY, "Content-Type": "application/json", ...init.headers },
   });
+}
+
+/** Como `rest`, mas resposta de erro vira ErroBanco. */
+export async function supabase(env: AmbienteBanco, caminho: string, init: RequestInit = {}): Promise<Response> {
+  const resposta = await rest(env, caminho, init);
   if (!resposta.ok) throw new ErroBanco();
   return resposta;
 }
@@ -23,13 +31,16 @@ async function supabase(env: Ambiente, caminho: string, init: RequestInit = {}):
  */
 export async function listarRepresados(
   env: Ambiente,
-): Promise<{ itens: Represado[]; nomes: string[]; grupos: Record<string, string> }> {
+): Promise<{ itens: Represado[]; nomes: string[]; grupos: Record<string, string>; somaCaucao: string[]; semAvisoBanco: string[] }> {
   const [itens, nomes] = await Promise.all([
     supabase(env, "represados?select=id,tipo,dados&order=id").then((r) => r.json() as Promise<Represado[]>),
-    supabase(env, "represados_nomes?select=nome,grupo").then((r) => r.json() as Promise<{ nome: string; grupo: string | null }[]>),
+    supabase(env, "represados_nomes?select=nome,grupo,soma_caucao,sem_aviso_banco").then((r) => r.json() as Promise<{ nome: string; grupo: string | null; soma_caucao: boolean; sem_aviso_banco: boolean }[]>),
   ]);
   const grupos = Object.fromEntries(nomes.flatMap((n) => (n.grupo ? [[n.nome, n.grupo]] : [])));
-  return { itens, nomes: nomes.map((n) => n.nome), grupos };
+  // `somaCaucao`: nomes cuja caixa soma o depósito caução no relatório (pedido do usuário, 17/12/2026).
+  return { itens, nomes: nomes.map((n) => n.nome), grupos, somaCaucao: nomes.filter((n) => n.soma_caucao).map((n) => n.nome),
+    // `semAvisoBanco`: nomes cuja caixa mostra os repasses sem banco como os outros, sem avisos (17/12/2026).
+    semAvisoBanco: nomes.filter((n) => n.sem_aviso_banco).map((n) => n.nome) };
 }
 
 export async function guardarRepresados(env: Ambiente, pedido: PedidoGuardar, usuario: string): Promise<void> {

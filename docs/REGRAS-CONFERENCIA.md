@@ -83,7 +83,8 @@ Em qualquer situação, contrato partilhado com extrato faltando de algum propri
   proprietários (ex.: dois "Condomínio" de R$ 500).
 - Créditos − débitos de cada extrato devem ser iguais ao valor pago ao proprietário. Quando não são, além da
   divergência, o extrato aparece em vermelho no topo do resultado e do relatório (entra na soma com o valor do NIDO).
-- **Grave:** mais de um repasse na mesma competência e no mesmo vencimento para o mesmo contrato e proprietário.
+- **Grave:** mais de um repasse no mesmo vencimento para o mesmo contrato e proprietário, mesmo em competências
+  diferentes (só o primeiro entra na soma).
   Vencimentos diferentes na mesma competência são boletos diferentes (ex.: inquilino que estava devendo, acordo) e não
   são divergência. No mesmo vencimento, dois recibos diferentes, cada um com o extrato que credita os lançamentos
   dele (ex.: multa rescisória + diferença de aluguel, 14682), também são boletos diferentes: cada par é conferido

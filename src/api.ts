@@ -6,9 +6,6 @@ const MENSAGENS: Record<CodigoErro, string> = {
   requisicao_invalida: "A solicitação não pôde ser processada. Tente novamente.",
   texto_muito_extenso: "Os documentos têm texto demais para uma única análise.",
   limite_requisicoes: "Muitas tentativas em pouco tempo. Aguarde um minuto e tente novamente.",
-  timeout: "A análise demorou demais e foi interrompida. Tente novamente.",
-  falha_ia: "O serviço de análise está indisponível no momento. Tente novamente mais tarde.",
-  resposta_invalida: "A análise retornou um resultado inválido. Repita o procedimento.",
   falha_banco: "Não foi possível acessar o banco de dados. Tente novamente.",
   codigo_invalido: "Código errado ou vencido. Confira o e-mail ou entre de novo para receber outro.",
   falha_email: "Não foi possível mandar o código para o seu e-mail. Tente de novo em alguns minutos.",
@@ -64,7 +61,8 @@ export const confirmarCodigo = (codigo: string, confiar: boolean) =>
 export const sair = () => chamar<{ ok: true }>("/auth/sair", { method: "POST", headers: DO_APP, body: "{}" });
 
 /** `grupos`: nome → grupo dos proprietários partilhados (mesmo grupo = uma caixa só). */
-export type Represados = { itens: Represado[]; nomes: string[]; grupos: Record<string, string> };
+/** `somaCaucao`: nomes cuja caixa soma o depósito caução no valor e no Total a repassar do relatório. */
+export type Represados = { itens: Represado[]; nomes: string[]; grupos: Record<string, string>; somaCaucao?: string[]; semAvisoBanco?: string[] };
 export const listarRepresados = () => chamar<Represados>("/api/represados");
 
 export const guardarRepresados = (pedido: PedidoGuardar) =>

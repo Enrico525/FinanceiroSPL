@@ -449,7 +449,7 @@ export function App() {
     if (!g) return;
     const recibos = g.contratos.flatMap((c) => c.recibos);
     setSelecionado(chave);
-    setUsados([...g.repasses, ...recibos].map((r) => r.id));
+    setUsados(g.ids);
     setBase({ recibos: recibos.map((r) => r.dados), repasses: g.repasses.map((r) => r.dados), anteriores: [] });
     setRemovidos(new Set());
     setLiberados(new Set());
@@ -920,6 +920,8 @@ export function App() {
                       modo={modo}
                       represados={pagina === "represados" ? [] : separados}
                       donos={pagina === "represados" && grupoEmTela ? grupoEmTela.nomes : []}
+                      somarCaucao={pagina === "represados" && !!grupoEmTela?.somaCaucao}
+                      semAvisoBanco={pagina === "represados" && !!grupoEmTela?.semAvisoBanco}
                       removidos={removidos.size}
                       excluidos={(base?.repasses ?? []).filter((r, i, a) => removidos.has(idRepasse(r)) && a.findIndex((x) => idRepasse(x) === idRepasse(r)) === i)}
                       jaPagos={jaPagos.map((j) => ({ ...j, liberado: liberados.has(j.id) }))}

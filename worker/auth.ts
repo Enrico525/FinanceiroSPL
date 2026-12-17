@@ -4,11 +4,6 @@ import { lerSessao } from "./sessao";
 
 type AmbienteAuth = Pick<Ambiente, "AMBIENTE" | "DEV_EMAIL" | "SESSION_SECRET" | "SUPABASE_URL" | "SUPABASE_KEY">;
 
-/** E-mail da usuária autenticada, ou null (ver `autenticarComPapel`). */
-export async function autenticar(request: Request, env: AmbienteAuth): Promise<string | null> {
-  return (await autenticarComPapel(request, env))?.email ?? null;
-}
-
 /**
  * Retorna o e-mail da usuária autenticada e se ela foi nomeada administradora (`app_metadata.admin`, que só a chave
  * secreta altera), ou null.

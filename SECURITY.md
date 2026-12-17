@@ -12,12 +12,12 @@
 | CSRF | Exige `Origin` igual, `X-Requested-With` e `Content-Type: application/json` | `worker/index.ts` |
 | Abuso/custo | Rate limiting por usuário (10/min), limites de tamanho, `max_output_tokens`, timeout | `wrangler.jsonc`, `worker/` |
 | Validação | Entrada e saída validadas com zod (objetos estritos) | `shared/contrato.ts` |
-| Segredos | `OPENAI_API_KEY`, `SESSION_SECRET`, `SUPABASE_KEY` só como Secret; `.dev.vars`/`.env` no `.gitignore` | — |
+| Segredos | `SESSION_SECRET`, `SUPABASE_KEY` só como Secret; `.dev.vars`/`.env` no `.gitignore` | — |
 | Cache | `Cache-Control: no-store` em toda a API | `worker/index.ts` |
 | Cabeçalhos | CSP restrita, HSTS, nosniff, Referrer-Policy, anti-clickjacking | `public/_headers` |
 | XSS | Conteúdo de PDF/IA renderizado só como texto pelo React | `src/components/` |
 | PDF.js | Versão 6 (sem caminho de `eval`), worker servido pelo próprio app, CSP sem `unsafe-eval` | `src/pdf/extrair.ts` |
-| Prompt injection | A conferência não usa IA (regras em `src/nido/conferir.ts`). A rota OpenAI, ainda existente, mantém documentos delimitados e não confiáveis, sem tools e com JSON estrito | `worker/openai.ts` |
+| Prompt injection | O app não usa IA (regras em `src/nido/conferir.ts`; a rota OpenAI saiu em 17/12/2026) | — |
 | Código por e-mail no login | Com `CODIGO_EMAIL` = "ligado": senha certa só gera um cookie curto (10 min) e o envio do código pelo Supabase; a sessão sai só com o código certo, com limite de tentativas por e-mail | `worker/login.ts`, `worker/sessao.ts` |
 | Adm master | `app_metadata.master`, só o principal dá e tira; poderes do principal sobre contas comuns e de administrador comum, nunca sobre o principal ou outro master | `worker/index.ts`, `worker/admin.ts` |
 | Grupos de acesso | Páginas liberadas por grupo (`grupos_acesso` + `app_metadata.grupos`); o Worker recusa com `sem_permissao` as rotas de página não liberada; administradores veem tudo | `worker/grupos.ts`, `worker/index.ts` |
@@ -43,7 +43,6 @@
 - [ ] `SESSION_SECRET` (≥ 32 caracteres aleatórios) via `wrangler secret put`.
 - [ ] Sem login, `/api/eu` retorna 401; senha errada é recusada.
 - [ ] `preview_urls: false`.
-- [ ] `OPENAI_API_KEY` via `wrangler secret put`; projeto OpenAI com limite de gasto.
 - [ ] Workers Logs/Logpush revisados: nenhum conteúdo de documento.
 - [ ] WAF *payload logging* desabilitado para este domínio.
 - [ ] Nenhum analytics/RUM que capture conteúdo da página.
@@ -55,7 +54,6 @@
 - Represados no Supabase: CPF/CNPJ e dados bancários ficam guardados até a conclusão. Mitigação: só o Worker acessa (Secret `SUPABASE_KEY`, nunca no navegador), RLS sem políticas para `anon`/`authenticated`, dados validados (zod) antes de gravar, apagados ao concluir. Quem tiver a chave secreta lê tudo: guardar só como Secret.
 - Conferência do dia no Supabase (`conferencia`): mesmos cuidados dos represados (só o Worker, RLS sem políticas, zod antes de gravar). Fica no máximo até a meia-noite (cron). O log (`conferencia_log`) só recebe números (o Worker recusa letras); `service_role` só tem `insert` nele.
 
-- A conferência não usa IA. A rota OpenAI, sem uso pelo app, continua sujeita a prompt injection se voltar a ser usada.
 - O relatório (tela e impressão) mostra CPF/CNPJ e dados bancários dos proprietários. O app guarda só a conferência do dia (até concluir ou a meia-noite), mas o
   PDF impresso ou salvo fica com o usuário: tratar como documento sigiloso.
 - A limpeza de memória no navegador é de melhor esforço.
