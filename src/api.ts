@@ -65,7 +65,7 @@ export const sair = () => chamar<{ ok: true }>("/auth/sair", { method: "POST", h
 
 /** `grupos`: nome → grupo dos proprietários partilhados (mesmo grupo = uma caixa só). */
 /** `somaCaucao`: nomes cuja caixa soma o depósito caução no valor e no Total a repassar do relatório. */
-export type Represados = { itens: Represado[]; nomes: string[]; grupos: Record<string, string>; somaCaucao?: string[] };
+export type Represados = { itens: Represado[]; nomes: string[]; grupos: Record<string, string>; somaCaucao?: string[]; semAvisoBanco?: string[] };
 export const listarRepresados = () => chamar<Represados>("/api/represados");
 
 export const guardarRepresados = (pedido: PedidoGuardar) =>

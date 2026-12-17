@@ -230,7 +230,11 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   Caução somada (17/12/2026, pedido do usuário): `represados_nomes.soma_caucao` marca os nomes cuja caixa soma o
   depósito caução no valor de cada contrato e no Total a repassar do relatório ("inclui caução de R$ X" e uma linha
   "Caução somada no total"), na tela e na impressão. Ligado só no grupo de duas empresas pedido pelo usuário (nome
-  no banco, não no código); as outras caixas e a conferência do dia continuam com a caução fora do total. Nas tabelas de pagamento, o mesmo contrato em vários meses sai em ordem de vencimento. "Concluir e apagar do banco" apaga só os documentos daquela caixa (inclusive extrato removido da análise: se foi removido, não era
+  no banco, não no código); as outras caixas e a conferência do dia continuam com a caução fora do total.
+  Sem aviso de banco (17/12/2026, pedido do usuário, mesmo grupo): `represados_nomes.sem_aviso_banco` tira do
+  relatório da caixa o quadro âmbar "sem banco", o "sem dados bancários no extrato" e o destaque da linha; esses
+  repasses ficam em "Outros repasses" (totais e tabela) como os demais. A conta ainda pode ser escolhida na tela
+  ("Pagar pelo Itaú/Bradesco" na linha, não imprime). Nas tabelas de pagamento, o mesmo contrato em vários meses sai em ordem de vencimento. "Concluir e apagar do banco" apaga só os documentos daquela caixa (inclusive extrato removido da análise: se foi removido, não era
   para estar ali, então não fica guardado; decidido em 26/11/2026). Acesso só pelo Worker (`worker/represados.ts`, Secrets
   `SUPABASE_URL`/`SUPABASE_KEY`, chave `sb_secret_…` só no header `apikey`). RLS ligado sem políticas, sem permissão para
   `anon`/`authenticated`; o projeto não dá acesso automático às tabelas novas, então `service_role` recebe só o necessário

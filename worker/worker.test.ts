@@ -362,10 +362,10 @@ describe("represados (Supabase)", () => {
     expect(doBanco()[0].url).toBe("https://banco.exemplo.supabase.co/rest/v1/represados?id=in.(3,7)");
     expect(doBanco()[0].init.method).toBe("DELETE");
     expect((doBanco()[0].init.headers as Record<string, string>)["X-Usuario"]).toBe(EMAIL);
-    expect(await (await pedir("/api/represados")).json()).toEqual({ itens: [], nomes: [], grupos: {}, somaCaucao: [] });
+    expect(await (await pedir("/api/represados")).json()).toEqual({ itens: [], nomes: [], grupos: {}, somaCaucao: [], semAvisoBanco: [] });
     expect(doBanco().map((c) => c.url).slice(1)).toEqual([
       "https://banco.exemplo.supabase.co/rest/v1/represados?select=id,tipo,dados&order=id",
-      "https://banco.exemplo.supabase.co/rest/v1/represados_nomes?select=nome,grupo,soma_caucao",
+      "https://banco.exemplo.supabase.co/rest/v1/represados_nomes?select=nome,grupo,soma_caucao,sem_aviso_banco",
     ]);
   });
 

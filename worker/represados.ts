@@ -23,14 +23,16 @@ async function supabase(env: Ambiente, caminho: string, init: RequestInit = {}):
  */
 export async function listarRepresados(
   env: Ambiente,
-): Promise<{ itens: Represado[]; nomes: string[]; grupos: Record<string, string>; somaCaucao: string[] }> {
+): Promise<{ itens: Represado[]; nomes: string[]; grupos: Record<string, string>; somaCaucao: string[]; semAvisoBanco: string[] }> {
   const [itens, nomes] = await Promise.all([
     supabase(env, "represados?select=id,tipo,dados&order=id").then((r) => r.json() as Promise<Represado[]>),
-    supabase(env, "represados_nomes?select=nome,grupo,soma_caucao").then((r) => r.json() as Promise<{ nome: string; grupo: string | null; soma_caucao: boolean }[]>),
+    supabase(env, "represados_nomes?select=nome,grupo,soma_caucao,sem_aviso_banco").then((r) => r.json() as Promise<{ nome: string; grupo: string | null; soma_caucao: boolean; sem_aviso_banco: boolean }[]>),
   ]);
   const grupos = Object.fromEntries(nomes.flatMap((n) => (n.grupo ? [[n.nome, n.grupo]] : [])));
   // `somaCaucao`: nomes cuja caixa soma o depósito caução no relatório (pedido do usuário, 17/12/2026).
-  return { itens, nomes: nomes.map((n) => n.nome), grupos, somaCaucao: nomes.filter((n) => n.soma_caucao).map((n) => n.nome) };
+  return { itens, nomes: nomes.map((n) => n.nome), grupos, somaCaucao: nomes.filter((n) => n.soma_caucao).map((n) => n.nome),
+    // `semAvisoBanco`: nomes cuja caixa mostra os repasses sem banco como os outros, sem avisos (17/12/2026).
+    semAvisoBanco: nomes.filter((n) => n.sem_aviso_banco).map((n) => n.nome) };
 }
 
 export async function guardarRepresados(env: Ambiente, pedido: PedidoGuardar, usuario: string): Promise<void> {

@@ -110,6 +110,8 @@ type PropsRelatorio = {
   donos: string[];
   /** Caixa de represados marcada no Supabase (represados_nomes.soma_caucao): caução entra no valor e no total. */
   somarCaucao: boolean;
+  /** Caixa de represados marcada no Supabase (represados_nomes.sem_aviso_banco): sem banco aparece como os outros. */
+  semAvisoBanco: boolean;
   /** Caixa partilhada dos represados: relatório só de um dos proprietários ("" = todos). Fica no Resultado porque o
    * quadro vermelho do topo (Barrados) também filtra por ele. */
   dono: string;
@@ -195,7 +197,7 @@ const dataOrdenavel = (d: string) => d.split("/").reverse().join("");
 
 const NOME_CONTA = { [CONTA_ITAU]: "Itaú", [CONTA_BRADESCO]: "Bradesco" } as const;
 
-function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, dono, setDono, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
+function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, semAvisoBanco, dono, setDono, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
   const titulo = Object.fromEntries(SECOES.map((s) => [s.status, s.titulo]));
   // Relatório separado por conta de saída: com "Bradesco" ou "Itaú" escolhido, tudo (totais, lançamentos manuais,
   // contratos e impressão) mostra só os repasses daquela conta. Sem banco e sem conta escolhida: só em "Todos".
@@ -400,7 +402,7 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, do
                               )}
                             </>
                           ) : (
-                            "sem dados bancários no extrato"
+                            !semAvisoBanco && "sem dados bancários no extrato"
                           )}
                         </td>
                         <td className="pagamentos__valor">
@@ -509,9 +511,9 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, do
           </thead>
           <tbody>
             {t.bancos.map((b) => (
-              <tr key={b.banco} className={b.banco ? undefined : "totais__sem-banco"}>
+              <tr key={b.banco} className={b.banco || semAvisoBanco ? undefined : "totais__sem-banco"}>
                 <th scope="row">
-                  {b.banco === CONTA_ITAU ? "Itaú (todos os bancos, menos Bradesco)" : b.banco || "Sem banco: escolha a conta abaixo"}
+                  {b.banco === CONTA_ITAU ? "Itaú (todos os bancos, menos Bradesco)" : b.banco || (semAvisoBanco ? "Outros repasses" : "Sem banco: escolha a conta abaixo")}
                   {b.banco && <span className="caso__meta totais__inclui">Inclui: {b.bancos.join(", ")}</span>}
                 </th>
                 <td>{b.repasses}</td>
@@ -564,7 +566,7 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, do
             )}
           </ul>
         </div>}
-        {t.semBanco.length > 0 && (
+        {t.semBanco.length > 0 && !semAvisoBanco && (
           // Na impressão, sem banco com conta escolhida sai como repasse normal: o quadro só imprime os que faltam escolher.
           <div className={`sem-banco sem-banco--destaque ${faltam ? "" : "nao-imprimir"}`}>
             <p className="sem-banco__titulo sem-banco__titulo--destaque">
@@ -631,7 +633,7 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, do
         return (
           <section key={conta || "sem"} className="pagamentos">
             <h3>
-              {conta ? `Sai do ${NOME_CONTA[conta]}` : "Sem banco no extrato: escolha a conta acima"} · {linhas.length} repasse(s) ·{" "}
+              {conta ? `Sai do ${NOME_CONTA[conta]}` : semAvisoBanco ? "Outros repasses" : "Sem banco no extrato: escolha a conta acima"} · {linhas.length} repasse(s) ·{" "}
               {reais(linhas.reduce((n, { r }) => n + r.valor - r.caucao, 0))}
             </h3>
             <table className="pagamentos__tabela">
@@ -696,7 +698,14 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, do
                         ) : (
                           // Na impressão, sem banco com conta escolhida sai como repasse normal (sem avisos).
                           <>
-                            <span className={atual ? "nao-imprimir" : undefined}>sem dados bancários no extrato</span>
+                            {!semAvisoBanco && <span className={atual ? "nao-imprimir" : undefined}>sem dados bancários no extrato</span>}
+                            {/* Caixa sem avisos: sem o quadro "sem banco", a conta se escolhe aqui (só na tela). */}
+                            {semAvisoBanco && !atual &&
+                              ([CONTA_ITAU, CONTA_BRADESCO] as const).map((conta) => (
+                                <button key={conta} type="button" className="botao botao--texto nao-imprimir" onClick={() => aoEscolher(chaveRepasse(c.contrato, r), conta)}>
+                                  Pagar pelo {NOME_CONTA[conta]}
+                                </button>
+                              ))}
                             {atual && (
                               <span className="troca nao-imprimir">
                                 <strong>Conta escolhida à mão: pagar pelo {NOME_CONTA[atual as Conta]}</strong>
@@ -838,6 +847,8 @@ type PropsResultado = {
   donos: string[];
   /** Caixa de represados que soma a caução no relatório (marcada no Supabase). */
   somarCaucao?: boolean;
+  /** Caixa de represados que mostra os repasses sem banco como os outros, sem avisos (marcada no Supabase). */
+  semAvisoBanco?: boolean;
   /** Extratos que a pessoa excluiu: entram na comparação com o total do NIDO. */
   excluidos: Repasse[];
   /** Decisões da tela, guardadas pelo App (conferência compartilhada): divergências aceitas (id do caso), trocas de
@@ -850,7 +861,7 @@ type PropsResultado = {
   aoMudarManuais: (m: Manual[]) => void;
 };
 
-export function Resultado({ casos: originais, modo, represados, donos, somarCaucao = false, excluidos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar, aceitos, aoAceitar, escolhas, aoEscolher, manuais, aoMudarManuais }: PropsResultado) {
+export function Resultado({ casos: originais, modo, represados, donos, somarCaucao = false, semAvisoBanco = false, excluidos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar, aceitos, aoAceitar, escolhas, aoEscolher, manuais, aoMudarManuais }: PropsResultado) {
   const [relatorio, setRelatorio] = useState(false);
   const [dono, setDono] = useState("");
   // Dois boletos no mesmo vencimento viram dois casos (separarBoletos): o arquivo/página diferencia.
@@ -900,6 +911,7 @@ export function Resultado({ casos: originais, modo, represados, donos, somarCauc
         somaRep={somaRep}
         donos={donos}
         somarCaucao={somarCaucao}
+        semAvisoBanco={semAvisoBanco}
         dono={dono}
         setDono={setDono}
         jaPagos={jaPagos}
