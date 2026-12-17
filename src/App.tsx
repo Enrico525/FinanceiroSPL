@@ -28,6 +28,8 @@ type Lado = "recibos" | "repasses" | "anteriores";
 /** geral: todos os extratos de uma vez. um: um extrato por vez, mantendo os recibos carregados. */
 export type Modo = "geral" | "um";
 type Pagina = PaginaLiberavel | "admin";
+// Código da caixa dos represados no endereço: a chave é nome de proprietário, que não deve ir para o histórico.
+const codigoCaixa = (chave: string) => [...chave].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
 type Arquivos = { recibos: ArquivoLido<Recibo>[]; repasses: ArquivoLido<Repasse>[]; anteriores: ArquivoLido<Repasse>[] };
 const VAZIO: Arquivos = { recibos: [], repasses: [], anteriores: [] };
 
@@ -64,14 +66,12 @@ export function App() {
   // Já pagos em lote anterior saem da soma sozinhos; `liberados` são os que a pessoa confirmou que ainda deve pagar.
   const [liberados, setLiberados] = useState<Set<string>>(new Set());
   const jaPagos = useMemo(() => (base ? jaPagosAntes(base.repasses, base.anteriores) : []), [base]);
-  // A página fica no endereço (#geral) para o F5 voltar a ela; nada é guardado no navegador.
+  // A página fica no endereço (#geral, #represados/<caixa>[/conferindo]) para o F5 voltar a ela; nada é guardado no navegador.
   const [pagina, setPagina] = useState<Pagina>(() => {
-    const h = location.hash.slice(1);
+    const h = location.hash.slice(1).split("/")[0];
     return h === "admin" || PAGINAS.some((p) => p.id === h) ? (h as Pagina) : "geral";
   });
-  useEffect(() => {
-    if (!linkApagar) history.replaceState(null, "", "#" + pagina);
-  }, [pagina, linkApagar]);
+  const caixaDoEndereco = useRef(location.hash.startsWith("#represados/") ? location.hash.split("/").slice(1) : []);
   const modo: Modo = pagina === "um" ? "um" : "geral";
   // Represados guardados no banco (todas as usuárias veem os mesmos); `usados` são os ids da conferência em tela.
   const [represados, setRepresados] = useState<Represados | null>(null);
@@ -462,6 +462,22 @@ export function App() {
     setLiberados(new Set());
     setAvisoRepresados("");
   };
+
+  useEffect(() => {
+    if (linkApagar) return;
+    const caixa = pagina === "represados" && aberto ? `/${codigoCaixa(aberto)}${selecionado ? "/conferindo" : ""}` : "";
+    history.replaceState(null, "", `#${pagina}${caixa}`);
+  }, [pagina, linkApagar, aberto, selecionado]);
+  // F5: reabre a caixa do endereço (e a conferência dela, sem as decisões da tela) quando os represados chegam.
+  useEffect(() => {
+    const [codigo, conferindo] = caixaDoEndereco.current;
+    if (!represados || !codigo) return;
+    caixaDoEndereco.current = [];
+    const g = grupos.find((x) => codigoCaixa(x.chave) === codigo);
+    if (!g) return;
+    setAberto(g.chave);
+    if (conferindo && g.repasses.length) conferirRepresado(g.chave);
+  }, [represados]);
 
   const concluirRepresados = async () => {
     if (!confirm(`Concluir a conferência de ${grupoEmTela?.nome} e apagar do banco os ${usados.length} documentos dela? Não dá para desfazer.`)) return;

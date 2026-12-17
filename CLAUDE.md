@@ -121,6 +121,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Página no endereço (17/12/2026, pedido do usuário): a página atual fica no `#` da URL (`#geral`, `#calendario`,
   `#admin`…), então o F5 volta para ela em vez da primeira. Não é armazenamento (nada no navegador); página não
   liberada ou desconhecida no endereço cai na primeira liberada. O `#apagar=` do link do Telegram tem prioridade.
+  Em Represados, a caixa aberta vai junto (`#represados/<código>`, e `/conferindo` com a conferência aberta): o F5
+  reabre a caixa e refaz a conferência dela, sem as decisões da tela (só em memória). O código é um hash da chave
+  (`codigoCaixa`), para o nome do proprietário não ir para o histórico do navegador; caixa que sumiu volta aos cartões.
 - Lançamentos manuais (11/2026): repasses feitos por fora do NIDO (sem extrato) são digitados no relatório, com a
   conta (Itaú/Bradesco); só somam nos totais, sem conferência, e ficam só em memória.
 - Dados bancários no relatório (11/2026): CPF/CNPJ, forma, banco, agência, conta, tipo e descrição do cabeçalho do
