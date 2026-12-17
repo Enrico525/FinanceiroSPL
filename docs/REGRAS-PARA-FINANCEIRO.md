@@ -80,7 +80,7 @@ Cada linha do recibo é procurada no extrato pelo **valor exato e pelo sentido**
 | --- | --- | --- |
 | Aluguel, condomínio, IPTU e demais cobranças | Repassados com o mesmo valor | Divergência |
 | Multa e juros | Repassados (exceto com taxa de intermediação, em que a multa fica retida) | Divergência |
-| Depósito caução | Total dos extratos igual ao do recibo (em Contas PG Special fica retido) | Divergência; sem recibo para comparar, aviso de que não foi conferido |
+| Depósito caução | Total dos extratos igual ao do recibo, sem débito nenhum (em Contas PG Special fica retido) | Divergência; sem recibo para comparar, aviso de que não foi conferido |
 | Abono e IRRF | Crédito ao inquilino no recibo, débito ao proprietário no extrato | Divergência |
 | Taxa de expediente, serviço despachante, taxa de assinatura digital, taxa de boleto, matrícula atualizada, boleto de caucionamento | Ficam retidos, não podem ir ao proprietário | Divergência |
 | Seguros | Normalmente retidos | Seguro repassado vai para conferência manual (há casos em que é repassado) |

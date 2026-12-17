@@ -557,6 +557,27 @@ describe("conferência recibo × repasse", () => {
     expect([special[0].status, special[0].caucao]).toEqual(["manual", undefined]);
   });
 
+  it("depósito caução não pode ter débito: nem na linha da caução, nem no extrato só de caução", () => {
+    const pre = { situacao: "PRE-CADASTRO" };
+    const caucao = (r: Recibo[], p: Repasse[]) => conferir(r, p).map((c) => [c.status, c.caucao?.texto.replace(/ /g, " ")])[0];
+    const r = recibo([["Depósito Caução", 300000, 0]]);
+    // Extrato só de caução com uma taxa descontada (mesmo sem recibo).
+    const comTaxa = repasse([["Depósito Caução", 300000, true], ["Vistoria", 20000, false]], pre);
+    const msg = 'Débito em depósito caução: "Vistoria" R$ 200,00. A caução vai inteira ao proprietário, sem débito.';
+    expect(caucao([r], [comTaxa])).toEqual(["divergencia", msg]);
+    expect(caucao([], [comTaxa])).toEqual(["divergencia", msg]);
+    // Débito na própria linha da caução, mesmo com aluguel no extrato.
+    expect(caucao([linhasRecibo([["Depósito Caução", 300000, 0]])], [linhasRepasse([["Depósito Caução", 300000, false]])])).toEqual([
+      "divergencia",
+      'Débito em depósito caução: "Depósito Caução" R$ 3.000,00. A caução vai inteira ao proprietário, sem débito.',
+    ]);
+    // Caução junto com aluguel: a taxa ADM do aluguel não é débito da caução.
+    expect(caucao([linhasRecibo([["Depósito Caução", 300000, 0]])], [linhasRepasse([["Depósito Caução", 300000, true]])])).toEqual([
+      "ok",
+      "Depósito caução de R$ 3.000,00 igual ao do recibo.",
+    ]);
+  });
+
   const linhasRecibo = (extra: [string, number, number][]) =>
     recibo([...RECIBO_NORMAL.linhas.map((l) => [l.historico, l.debito, l.credito] as [string, number, number]), ...extra]);
   const linhasRepasse = (extra: [string, number, boolean][]) =>
