@@ -14,8 +14,8 @@ ${cab(4)}
 <row r="5"><c r="A5"><v>3</v></c><c r="B5" s="2"><v>46348</v></c><c r="C5"><v>11111</v></c><c r="D5" s="1"><v>1000</v></c><c r="E5" s="1"><v>99</v></c><c r="J5" s="1"><v>1099</v></c><c r="K5" ${s("velha")}</c></row>
 <row r="6"><c r="A6"><v>4</v></c><c r="B6" s="2"><v>46348</v></c><c r="C6"><v>22222</v></c><c r="D6" s="1"><v>500</v></c><c r="J6" s="1"><v>500</v></c></row>
 <row r="7"/>
-<row r="8"><c r="J8" s="1"><f>SUM(J5:J7)</f><v>1599</v></c></row>
-<row r="10"><c r="A10" ${s("RUA SANTO ELIAS, 394")}</c></row>
+<row r="8"><c r="J8" s="1"><f>SUM(J5:J7)</f><v>1599</v></c><c r="N8" ${s("SABESP")}</c></row>
+<row r="10"><c r="A10" ${s("RUA SANTO ELIAS, 394")}</c><c r="N10"><f>SUM(N8:N8)</f><v>0</v></c></row>
 ${cab(11)}
 <row r="12"><c r="A12"><v>1</v></c><c r="B12" ${s("10/12")}</c><c r="C12"><v>33333</v></c><c r="D12" s="1"><v>800</v></c><c r="J12" s="1"><f>SUM(D12:I12)</f><v>800</v></c></row>
 <row r="13"><c r="J13" s="1"><f>SUM(J12:J12)</f><v>800</v></c></row>
@@ -80,6 +80,9 @@ describe("planilha do proprietário", () => {
     expect(cel("J14")).toContain("<f>SUM(J13:J13)</f>"); // bloco de baixo desceu uma linha
     expect(cel("B13")).toContain("10/12"); // vencimento em texto continua texto
     expect(f).toContain('<mergeCell ref="A11:K11"/>');
+    // quadro ao lado dos blocos (como "Contas pagas Special") fica onde estava
+    expect(cel("N8")).toContain("SABESP");
+    expect(cel("N10")).toContain("<f>SUM(N8:N8)</f>");
     // rua que não existia: bloco novo no fim
     expect(f).toMatch(/R MILLER Nº 557/);
     expect(avisos.join("\n")).toMatch(/22222.*não veio/);

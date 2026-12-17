@@ -316,7 +316,7 @@ input:focus-visible + .botao, label.botao:focus-within { outline: 3px solid var(
 .represado__lista .selo { margin-right: 0.35rem; }
 .represado__valor { white-space: nowrap; font-variant-numeric: tabular-nums; }
 strong.represado__valor { font-size: 1.05rem; }
-.represado .acoes.represado__acoes { justify-content: flex-end; margin: 1.25rem 0 0; padding-top: 1rem; border-top: 1px solid var(--linha); }
+.represado .acoes.represado__acoes { margin: 1rem 0 0; }
 @media (max-width: 760px) { .represado { padding: 1.25rem 1rem; } }
 .caso { border-top: 1px solid var(--linha); padding-top: 0.6rem; }
 .resultado .caso + .caso { margin-top: 0.6rem; }
