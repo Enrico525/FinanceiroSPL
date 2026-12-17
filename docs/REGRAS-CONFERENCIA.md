@@ -80,6 +80,8 @@ Em qualquer situação, contrato partilhado com extrato faltando de algum propri
   recibo ou só no extrato, é divergência. Extrato com caução sem recibo (Aluguel Garantido, pré-cadastro sem recibo,
   extrato sem recibo) recebe aviso de que a caução não foi conferida. Em **Contas PG Special** a caução fica retida
   como todo o resto. O card azul "Depósito caução" mostra, em cada caução, "Igual ao recibo" ou o erro.
+  A caução vai **inteira**: débito na linha da caução, ou qualquer débito no extrato só de caução (taxa, vistoria…),
+  é divergência, com ou sem recibo. O Total Pendente (crédito − débito) já é conferido com a soma das linhas.
 - Lançamento com **“diferença”** no histórico vai para conferência manual.
 - **Vários proprietários**: com os extratos de todos os donos, as partes devem somar o total, com tolerância de
   1 centavo por proprietário (arredondamento do NIDO). Se só parte dos donos foi enviada, cada parte é conferida pelo

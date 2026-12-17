@@ -148,6 +148,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   divergência (uma só: a conferência linha a linha pula a caução). Extrato com caução sem recibo: aviso "não foi
   conferida". Contas PG Special continua retendo a caução (fica com `conferirPar`). Valor × aluguéis não é
   conferido (decisão do usuário). O card azul mostra em cada caução "Igual ao recibo" ou o erro, e a caução só no recibo.
+  Sem débito (17/12/2026, pedido do usuário): débito na linha da caução, ou qualquer débito no extrato só de caução,
+  é divergência (com ou sem recibo). Lido das linhas, não da linha "Total de débitos e créditos": um campo novo no
+  `Repasse` mudaria a chave de conteúdo dos extratos já guardados (viraria "duas versões"); linha não lida já dá
+  divergência pelo líquido × Total Pendente.
 - "Só cauções" no relatório (10/12/2026, pedido do usuário): ao lado de Todos/Só Bradesco/Só Itaú, mostra só os
   depósitos caução (conferência e represados, os mesmos do card azul) numa tabela com as mesmas colunas das de
   pagamento (contrato + competência, proprietário/titular + CPF/CNPJ, dados bancários, valor) e o total;

@@ -333,6 +333,15 @@ export const caucaoDe = (r: Repasse) => r.linhas.filter((l) => ehCaucao(l.histor
  */
 function conferirCaucao(recibo: Recibo | null, repasses: Repasse[]): ConferenciaCaucao | undefined {
   if (regraSituacao(repasses[0].situacao).modo === "special") return;
+  // A caução vai inteira ao proprietário (17/12/2026, pedido do usuário): nada na coluna de débito da linha de caução,
+  // nem em linha nenhuma do extrato só de caução (taxa, vistoria…). O Total Pendente já é conferido com as linhas (líquido).
+  const soCaucao = (r: Repasse) => r.linhas.some((l) => ehCaucao(l.historico)) && r.linhas.every((l) => ehCaucao(l.historico) || l.credito <= l.debito);
+  const debitos = repasses.flatMap((r) => r.linhas.filter((l) => l.debito > 0 && (ehCaucao(l.historico) || soCaucao(r))));
+  if (debitos.length)
+    return {
+      tipo: "divergencia",
+      texto: `Débito em depósito caução: ${debitos.map((l) => `"${l.historico}" ${reais(l.debito)}`).join(", ")}. A caução vai inteira ao proprietário, sem débito.`,
+    };
   const extrato = [...agruparLinhas(repasses).values()]
     .map((partes) => partes[0])
     .filter((l) => ehCaucao(l.historico))
