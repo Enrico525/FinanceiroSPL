@@ -209,7 +209,7 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
   const limparCaixa = () => {
     const c = caixas.find((x) => x.chave === caixaEscolhida);
     if (!c) return;
-    const ids = [...new Set([...c.repasses, ...c.contratos.flatMap((x) => x.recibos)].map((r) => r.id))];
+    const ids = c.ids;
     if (!confirm(`Apagar os ${ids.length} documentos guardados de ${c.nome}? Não dá para desfazer.`)) return;
     fazer(() => apagarRepresados(ids), `Represados de ${c.nome} apagados.`).then(() => setCaixaEscolhida(""));
   };

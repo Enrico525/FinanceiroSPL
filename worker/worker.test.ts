@@ -1,14 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { LIMITES, PedidoAnalise } from "../shared/contrato";
 import { normalizarNome } from "../shared/credenciais";
 import type { Ambiente } from "./ambiente";
-import { autenticar } from "./auth";
+import { autenticarComPapel } from "./auth";
 import worker from "./index";
 import { COOKIE_SESSAO, criarConfiavel, criarSessao } from "./sessao";
-import { extrairResultado, SCHEMA_RESULTADO } from "./openai";
 import { montarMensagem } from "./alerta";
 
-const doc = (id: "A" | "B", texto = "x") => ({ id, paginas: [{ numero: 1, texto }] });
+const autenticar = async (r: Request, env: Parameters<typeof autenticarComPapel>[1]) => (await autenticarComPapel(r, env))?.email ?? null;
 
 const URL_APP = "https://financeiro.exemplo.com";
 const SENHA = "senha-de-teste";
@@ -62,8 +60,6 @@ async function ambiente(extra: Partial<Ambiente> = {}): Promise<Ambiente> {
   return {
     AMBIENTE: "producao",
     SESSION_SECRET: "s".repeat(40),
-    OPENAI_MODEL: "",
-    OPENAI_API_KEY: "",
     SUPABASE_URL: "https://banco.exemplo.supabase.co",
     SUPABASE_KEY: "sb_secret_teste",
     TURNSTILE_SECRET: "turnstile_teste",
@@ -261,57 +257,6 @@ describe("autenticar", () => {
   it("API exige sessão: /api/eu sem login dá 401", async () => {
     const r = await worker.fetch(new Request(`${URL_APP}/api/eu`), await ambiente());
     expect(r.status).toBe(401);
-  });
-});
-
-describe("PedidoAnalise", () => {
-  it("aceita exatamente A e B", () => {
-    expect(PedidoAnalise.safeParse({ documentos: [doc("A"), doc("B")] }).success).toBe(true);
-    expect(PedidoAnalise.safeParse({ documentos: [doc("A")] }).success).toBe(false);
-    expect(PedidoAnalise.safeParse({ documentos: [doc("A"), doc("B"), doc("B")] }).success).toBe(false);
-    expect(PedidoAnalise.safeParse({ documentos: [doc("B"), doc("A")] }).success).toBe(false);
-  });
-
-  it("rejeita campos extras (ex.: binário do PDF)", () => {
-    const comArquivo = { documentos: [{ ...doc("A"), arquivo: "JVBERi0..." }, doc("B")] };
-    expect(PedidoAnalise.safeParse(comArquivo).success).toBe(false);
-  });
-
-  it("rejeita texto acima do limite", () => {
-    const grande = "x".repeat(LIMITES.caracteresTotais);
-    const r = PedidoAnalise.safeParse({ documentos: [doc("A", grande), doc("B")] });
-    expect(r.success).toBe(false);
-    expect(r.error?.issues.some((i) => i.message === "texto muito extenso")).toBe(true);
-  });
-});
-
-describe("resposta da OpenAI", () => {
-  const valido = {
-    resumo: "r",
-    documentos: [{ id: "A", tipo: "extrato", periodo: null }],
-    itens: [],
-    divergencias: [],
-    nao_identificado: [],
-    observacoes: [],
-  };
-  const resposta = (conteudo: object, status = "completed") => ({
-    status,
-    output: [{ type: "message", content: [conteudo] }],
-  });
-
-  it("extrai e valida o JSON estruturado", () => {
-    expect(extrairResultado(resposta({ type: "output_text", text: JSON.stringify(valido) }))).toEqual(valido);
-  });
-
-  it("rejeita recusa, resposta incompleta e JSON fora do contrato", () => {
-    expect(() => extrairResultado(resposta({ type: "refusal", refusal: "não" }))).toThrow();
-    expect(() => extrairResultado(resposta({ type: "output_text", text: "{}" }, "incomplete"))).toThrow();
-    expect(() => extrairResultado(resposta({ type: "output_text", text: '{"resumo":1}' }))).toThrow();
-  });
-
-  it("gera JSON Schema compatível com o modo estrito", () => {
-    expect(SCHEMA_RESULTADO).toMatchObject({ type: "object", additionalProperties: false });
-    expect(SCHEMA_RESULTADO).not.toHaveProperty("$schema");
   });
 });
 

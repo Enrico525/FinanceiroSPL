@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { CONTA_BRADESCO, CONTA_ITAU, caucaoDe, chaveRepasse, compararComNido, type Candidato, idRepasse, nomeSimples, contaDeSaida, contaDoRepasse, reais, somarRepresados, totais, totalDoDia, type Caso, type Conta, type JaPago, type Manual } from "../nido/conferir";
+import { CONTA_BRADESCO, CONTA_ITAU, SEM_BANCO_ESCOLHIDO, caucaoDe, chaveRepasse, compararComNido, type Candidato, idRepasse, nomeSimples, contaDeSaida, contaDoRepasse, reais, somarRepresados, totais, totalDoDia, type Caso, type Conta, type JaPago, type Manual } from "../nido/conferir";
 import { valorDigitado, type Repasse } from "../nido/ler";
 import type { Modo } from "../App";
 import { normalizarNome } from "../../shared/credenciais";
@@ -514,7 +514,7 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, se
               <tr key={b.banco} className={b.banco || semAvisoBanco ? undefined : "totais__sem-banco"}>
                 <th scope="row">
                   {b.banco === CONTA_ITAU ? "Itaú (todos os bancos, menos Bradesco)" : b.banco || (semAvisoBanco ? "Outros repasses" : "Sem banco: escolha a conta abaixo")}
-                  {b.banco && <span className="caso__meta totais__inclui">Inclui: {b.bancos.join(", ")}</span>}
+                  {b.banco && <span className="caso__meta totais__inclui">Inclui: {(semAvisoBanco ? b.bancos.filter((n) => n !== SEM_BANCO_ESCOLHIDO) : b.bancos).join(", ")}</span>}
                 </th>
                 <td>{b.repasses}</td>
                 <td>
@@ -699,9 +699,9 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, se
                           // Na impressão, sem banco com conta escolhida sai como repasse normal (sem avisos).
                           <>
                             {!semAvisoBanco && <span className={atual ? "nao-imprimir" : undefined}>sem dados bancários no extrato</span>}
-                            {/* Caixa sem avisos: sem o quadro "sem banco", a conta se escolhe aqui (só na tela). */}
-                            {semAvisoBanco && !atual &&
-                              ([CONTA_ITAU, CONTA_BRADESCO] as const).map((conta) => (
+                            {/* Caixa sem avisos: sem o quadro "sem banco", a conta se escolhe (e se troca) aqui, só na tela. */}
+                            {semAvisoBanco &&
+                              ([CONTA_ITAU, CONTA_BRADESCO] as const).filter((conta) => conta !== atual).map((conta) => (
                                 <button key={conta} type="button" className="botao botao--texto nao-imprimir" onClick={() => aoEscolher(chaveRepasse(c.contrato, r), conta)}>
                                   Pagar pelo {NOME_CONTA[conta]}
                                 </button>

@@ -20,7 +20,6 @@ banco, agência e conta). E-mail da usuária para login (conta no Supabase Auth)
 | Computador do usuário | PDF baixado pelo "Juntar PDF" e relatório impresso/salvo em PDF (contém CPF/CNPJ e dados bancários) | Fora do controle do app: cabe ao usuário guardar e descartar ⚖️ |
 | Cloudflare Worker | Nenhum dado dos documentos (a conferência roda no navegador) | — |
 | Cookie de sessão (navegador) | Nome do usuário, assinado | Até 8 h ou até sair |
-| OpenAI | Nenhum (rota `/api/analisar` existe, mas o app não a usa) | — |
 | Supabase (tabela `represados`) | Só os **represados**: dados lidos dos recibos e extratos (nomes, CPF/CNPJ, valores, endereço, dados bancários) e o nome de quem guardou, mais a lista de nomes dos proprietários represados. O PDF não. | Até a pessoa concluir a conferência daquele proprietário (apaga na hora) ⚖️ |
 | Supabase (tabela `represados_log`) | Log dos represados: uma linha por documento guardado e uma por documento apagado (a troca para uma linha só por limpeza, "limpou", está em `supabase/represados.sql` e falta rodar no SQL Editor); quando, tipo, quem guardou e quem apagou. Sem nome, CPF ou valor. | 30 dias (cada gravação apaga o que for mais antigo) |
 | Supabase (tabela `conferencia`) | A **conferência do dia** de "Repasses juntados", compartilhada pelas usuárias: dados lidos dos recibos, extratos e lotes anteriores (nomes, CPF/CNPJ, valores, endereço, dados bancários), extratos excluídos e liberados, represados separados na leva, divergências aceitas, trocas de conta, lançamentos manuais e quem salvou por último. O PDF não. | Até a meia-noite de Brasília (cron apaga) ⚖️ |
@@ -40,13 +39,11 @@ Logs técnicos contêm apenas categoria de erro e rota, sem conteúdo.
 - **Telegram**: recebe os alertas (bot do responsável). Conversa com bot não tem criptografia de ponta a ponta: o Telegram consegue ler. O texto livre do "Avisar um problema" pede para não escrever nome, CPF, conta nem valor, mas quem decide é a pessoa. ⚖️
 
 - **Cloudflare** — hospedagem. Processamento fora do Brasil. ⚖️
-- **OpenAI** — nenhum dado é enviado hoje (a rota existe, mas o app não a usa). Se voltar a ser usada:
-  processamento fora do Brasil; avaliar Zero Data Retention. ⚖️
 
 ## Pontos para o jurídico / DPO ⚖️
 
 - Base legal do tratamento (art. 7º / 11 da LGPD).
-- Transferência internacional (art. 33) e contratos (DPA) com Cloudflare e OpenAI.
+- Transferência internacional (art. 33) e contratos (DPA) com Cloudflare.
 - Transparência aos titulares e canal de atendimento aos direitos (art. 18).
 - Encarregado (DPO) e canal de contato: **a definir**.
 - Registro de auditoria: logs dos represados (`represados_log`) e da conferência do dia (`conferencia_log`), 30 dias, visíveis ao administrador no app.

@@ -4,7 +4,7 @@
 import type { PedidoAdmin, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria } from "../shared/contrato";
 import type { Ambiente } from "./ambiente";
 import { supabaseAuth } from "./login";
-import { ErroBanco } from "./represados";
+import { ErroBanco, supabase } from "./represados";
 
 type AmbienteAdmin = Pick<Ambiente, "ADMIN_EMAIL" | "SUPABASE_URL" | "SUPABASE_KEY">;
 
@@ -122,12 +122,7 @@ export const apagarUsuaria = (env: AmbienteAdmin, { id }: PedidoUsuaria) =>
 
 /** Os dois logs (30 dias, sem nome nem valor), mais recentes primeiro. */
 export async function lerLogs(env: AmbienteAdmin) {
-  const ler = async (tabela: string) => {
-    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${tabela}?select=*&order=quando.desc&limit=1000`, { headers: { apikey: env.SUPABASE_KEY } });
-    if (!r.ok) throw new ErroBanco();
-    return r.json() as Promise<Record<string, unknown>[]>;
-  };
-  if (!env.SUPABASE_URL || !env.SUPABASE_KEY) throw new ErroBanco();
+  const ler = async (tabela: string) => (await supabase(env, `${tabela}?select=*&order=quando.desc&limit=1000`)).json() as Promise<Record<string, unknown>[]>;
   const [conferencia, represados] = await Promise.all([ler("conferencia_log"), ler("represados_log")]);
   return { conferencia, represados };
 }

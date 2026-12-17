@@ -1,18 +1,10 @@
 // Conferência do dia compartilhada (supabase/conferencia.sql): uma linha só (id = 1), via REST (PostgREST).
 import type { Conferencia, ConferenciaConcluida, ItemLog, PedidoConferencia } from "../shared/contrato";
 import type { Ambiente } from "./ambiente";
-import { ErroBanco } from "./represados";
+import { ErroBanco, rest } from "./represados";
 
 /** A outra pessoa salvou antes (versão do banco mudou). */
 export class ErroConflito extends Error {}
-
-async function rest(env: Ambiente, caminho: string, init: RequestInit = {}): Promise<Response> {
-  if (!env.SUPABASE_URL || !env.SUPABASE_KEY) throw new ErroBanco();
-  return fetch(`${env.SUPABASE_URL}/rest/v1/${caminho}`, {
-    ...init,
-    headers: { apikey: env.SUPABASE_KEY, "Content-Type": "application/json", ...init.headers },
-  });
-}
 
 async function ok(r: Promise<Response>): Promise<Response> {
   const resposta = await r;

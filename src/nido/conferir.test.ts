@@ -410,6 +410,14 @@ describe("conferência recibo × repasse", () => {
     expect(textos([RECIBO_NORMAL], [REPASSE_NORMAL, outro])[0]).toMatch(/^divergencia: Mais de um repasse na competência 10\/2026/);
   });
 
+  it("mesmo proprietário duas vezes no mesmo vencimento, com competências diferentes, não sai da soma calado", () => {
+    const p = repasse([["Aluguel", 100000, true]], { situacao: "Aluguel Garantido" });
+    const casos = conferir([], [p, { ...p, numero: "2", competencia: "11/2026" }]);
+    expect(casos.map((c) => c.status)).toEqual(["divergencia"]);
+    expect(casos[0].apontamentos[0].texto).toMatch(/^Mais de um repasse nas competências 10\/2026 e 11\/2026/);
+    expect(casos[0].duplicados?.map((d) => d.numero)).toEqual(["2"]);
+  });
+
   it("dois boletos no mesmo vencimento, cada um com seu recibo e extrato, são conferidos separados (14682)", () => {
     const multa = recibo([["Multa Rescisória 50%", 100000, 0], ["Taxa de Expediente", 750, 0]], { pagina: 1 });
     const dif = recibo([["Dif. 8 dias aluguel", 30000, 0], ["Taxa de Expediente", 750, 0]], { pagina: 2 });

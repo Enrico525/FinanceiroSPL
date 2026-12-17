@@ -33,9 +33,13 @@ export function caixasDosRepresados(represados: Represados | null) {
     const contratos = [...new Set(g.repasses.map((r) => r.dados.contrato))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
     const marcados = new Set((represados?.somaCaucao ?? []).map(nomeSimples));
     const semAviso = new Set((represados?.semAvisoBanco ?? []).map(nomeSimples));
+    // Recibo de contrato com extrato em outra caixa fica no banco até a última concluir (senão ela fica sem recibo).
+    const deOutra = (contrato: string) => [...porChave].some(([k, o]) => k !== chave && o.repasses.some((r) => r.dados.contrato === contrato));
     return {
       chave,
       nomes,
+      /** O que "Concluir e apagar do banco" (e o "apagar de um nome" do Administrador) apaga desta caixa. */
+      ids: [...g.repasses, ...recibos.filter((r) => contratos.includes(r.dados.contrato) && !deOutra(r.dados.contrato))].map((r) => r.id),
       // Caixa marcada no Supabase (represados_nomes.soma_caucao): o relatório soma a caução no total.
       somaCaucao: nomes.some((n) => marcados.has(nomeSimples(n))),
       // Marcada em represados_nomes.sem_aviso_banco: sem banco aparece como os outros, sem avisos.

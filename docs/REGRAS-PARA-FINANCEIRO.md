@@ -93,7 +93,7 @@ Cada linha do recibo é procurada no extrato pelo **valor exato e pelo sentido**
 **Valor pago e duplicidade**
 
 - Em cada extrato, créditos − débitos tem que ser igual ao valor pago ou a repassar ao proprietário. Diferença: divergência.
-- **Grave:** mais de um repasse na mesma competência para o mesmo contrato e proprietário é divergência (repasse em dobro). No modo “Repasses únicos” só é detectado entre os extratos da mesma conferência.
+- **Grave:** mais de um repasse no mesmo vencimento para o mesmo contrato e proprietário (mesmo em competências diferentes) é divergência (repasse em dobro). No modo “Repasses únicos” só é detectado entre os extratos da mesma conferência.
 
 **Vários proprietários no mesmo contrato**
 

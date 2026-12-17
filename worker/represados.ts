@@ -6,13 +6,21 @@ import { criarPedidoApagar, lerPedidoApagar } from "./sessao";
 
 export class ErroBanco extends Error {}
 
-async function supabase(env: Ambiente, caminho: string, init: RequestInit = {}): Promise<Response> {
+type AmbienteBanco = Pick<Ambiente, "SUPABASE_URL" | "SUPABASE_KEY">;
+
+/** Tabelas do Supabase (PostgREST) com a chave secreta; a resposta vem como está (quem chama olha o status). */
+export async function rest(env: AmbienteBanco, caminho: string, init: RequestInit = {}): Promise<Response> {
   if (!env.SUPABASE_URL || !env.SUPABASE_KEY) throw new ErroBanco();
-  const resposta = await fetch(`${env.SUPABASE_URL}/rest/v1/${caminho}`, {
+  return fetch(`${env.SUPABASE_URL}/rest/v1/${caminho}`, {
     ...init,
     // Só "apikey": as chaves novas (sb_secret_…) não são JWT e não vão no Authorization.
     headers: { apikey: env.SUPABASE_KEY, "Content-Type": "application/json", ...init.headers },
   });
+}
+
+/** Como `rest`, mas resposta de erro vira ErroBanco. */
+export async function supabase(env: AmbienteBanco, caminho: string, init: RequestInit = {}): Promise<Response> {
+  const resposta = await rest(env, caminho, init);
   if (!resposta.ok) throw new ErroBanco();
   return resposta;
 }

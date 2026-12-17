@@ -449,7 +449,7 @@ export function App() {
     if (!g) return;
     const recibos = g.contratos.flatMap((c) => c.recibos);
     setSelecionado(chave);
-    setUsados([...g.repasses, ...recibos].map((r) => r.id));
+    setUsados(g.ids);
     setBase({ recibos: recibos.map((r) => r.dados), repasses: g.repasses.map((r) => r.dados), anteriores: [] });
     setRemovidos(new Set());
     setLiberados(new Set());
