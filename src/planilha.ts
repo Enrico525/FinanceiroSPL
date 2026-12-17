@@ -156,6 +156,82 @@ export async function doZip(bytes: Uint8Array, quero: (nome: string) => boolean)
   return arquivos;
 }
 
+const TABELA_CRC = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc32 = (b: Uint8Array) => {
+  let c = ~0;
+  for (const x of b) c = TABELA_CRC[(c ^ x) & 255] ^ (c >>> 8);
+  return ~c >>> 0;
+};
+
+/**
+ * Novo zip com os arquivos de `novos` trocados (ou acrescentados), sem compressão, e os de `tirar` fora; o resto vai
+ * byte a byte como estava (imagens, configurações de impressão…).
+ */
+export function trocarNoZip(bytes: Uint8Array, novos: Map<string, string>, tirar = new Set<string>()): Uint8Array {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let fim = bytes.length - 22;
+  while (fim >= 0 && dv.getUint32(fim, true) !== 0x06054b50) fim--;
+  if (fim < 0) throw new Error("zip");
+  const texto = new TextDecoder();
+  const utf8 = new TextEncoder();
+  const entradas: { nome: string; metodo: number; crc: number; tamanho: number; dados: Uint8Array }[] = [];
+  let p = dv.getUint32(fim + 16, true);
+  for (let n = dv.getUint16(fim + 10, true); n > 0; n--) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("zip");
+    const tamNome = dv.getUint16(p + 28, true);
+    const local = dv.getUint32(p + 42, true);
+    const nome = texto.decode(bytes.subarray(p + 46, p + 46 + tamNome));
+    const ini = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+    const e = { nome, metodo: dv.getUint16(p + 10, true), crc: dv.getUint32(p + 16, true), tamanho: dv.getUint32(p + 24, true), dados: bytes.subarray(ini, ini + dv.getUint32(p + 20, true)) };
+    p += 46 + tamNome + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+    if (!tirar.has(nome)) entradas.push(e);
+  }
+  const novo = (nome: string, conteudo: string) => {
+    const dados = utf8.encode(conteudo);
+    return { nome, metodo: 0, crc: crc32(dados), tamanho: dados.length, dados };
+  };
+  const lista = entradas.map((e) => (novos.has(e.nome) ? novo(e.nome, novos.get(e.nome)!) : e));
+  for (const [nome, conteudo] of novos) if (!entradas.some((e) => e.nome === nome)) lista.push(novo(nome, conteudo));
+
+  const partes: Uint8Array[] = [];
+  const central: Uint8Array[] = [];
+  let pos = 0;
+  for (const e of lista) {
+    const nome = utf8.encode(e.nome);
+    const cab = new DataView(new ArrayBuffer(30));
+    // assinatura, versão 2.0, nomes em UTF-8, método, hora 0, data 01/01/1980, crc, tamanhos, nome
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, e.metodo, 2], [12, 0x21, 2], [14, e.crc, 4], [18, e.dados.length, 4], [22, e.tamanho, 4], [26, nome.length, 2]].forEach(([o, v, t]) =>
+      t === 4 ? cab.setUint32(o, v, true) : cab.setUint16(o, v, true),
+    );
+    const cen = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, e.metodo, 2], [14, 0x21, 2], [16, e.crc, 4], [20, e.dados.length, 4], [24, e.tamanho, 4], [28, nome.length, 2], [42, pos, 4]].forEach(([o, v, t]) =>
+      t === 4 ? cen.setUint32(o, v, true) : cen.setUint16(o, v, true),
+    );
+    partes.push(new Uint8Array(cab.buffer), nome, e.dados);
+    central.push(new Uint8Array(cen.buffer), nome);
+    pos += 30 + nome.length + e.dados.length;
+  }
+  const tamCentral = central.reduce((n, b) => n + b.length, 0);
+  const eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0, 0x06054b50, true);
+  eocd.setUint16(8, lista.length, true);
+  eocd.setUint16(10, lista.length, true);
+  eocd.setUint32(12, tamCentral, true);
+  eocd.setUint32(16, pos, true);
+  const tudo = [...partes, ...central, new Uint8Array(eocd.buffer)];
+  const saida = new Uint8Array(tudo.reduce((n, b) => n + b.length, 0));
+  let o = 0;
+  for (const b of tudo) {
+    saida.set(b, o);
+    o += b.length;
+  }
+  return saida;
+}
+
 const coluna = (ref: string) => [...ref.replace(/\d/g, "")].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1;
 
 /** Primeira aba do .xlsx como linhas de células (texto ou número). */

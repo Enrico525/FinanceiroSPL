@@ -232,7 +232,15 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   Sem aviso de banco (17/12/2026, pedido do usuário, mesmo grupo): `represados_nomes.sem_aviso_banco` tira do
   relatório da caixa o quadro âmbar "sem banco", o "sem dados bancários no extrato" e o destaque da linha; esses
   repasses ficam em "Outros repasses" (totais e tabela) como os demais. A conta ainda pode ser escolhida na tela
-  ("Pagar pelo Itaú/Bradesco" na linha, não imprime). Nas tabelas de pagamento, o mesmo contrato em vários meses sai em ordem de vencimento. "Concluir e apagar do banco" apaga só os documentos daquela caixa (o recibo de contrato com extrato em outra
+  ("Pagar pelo Itaú/Bradesco" na linha, não imprime).
+  Planilha do proprietário (17/12/2026, pedido do usuário, só nessa caixa: aparece com `soma_caucao`): no relatório,
+  "Escolher planilha e baixar preenchida" recebe o .xlsx que ele já usa e baixa o mesmo arquivo com a **última aba**
+  preenchida pelos extratos do relatório (`src/planilhaRepasse.ts`; só no navegador, nada guardado). Muda só valores
+  (formatação igual): linha achada pelo Cód. (= contrato); a coluna de cada lançamento vem do cabeçalho do bloco da rua
+  (Aluguel, Multa, Desp. Área Comum, "… Prop" → Desp. início locação, IPTU, Abono, TAG, Faxineira, Taxa Adm.; o resto,
+  caução inclusive, em Extra); vencimento do extrato; total com fórmula fica fórmula, digitado vira a soma. Contrato fora
+  da planilha: linha nova no bloco da rua (bloco novo no fim se a rua não existe) e aviso. Contrato da planilha sem
+  extrato: só aviso, valores antigos ficam. A aba e o título "PLANILHA …" ganham o nome digitado (padrão: quinzena de hoje). Nas tabelas de pagamento, o mesmo contrato em vários meses sai em ordem de vencimento. "Concluir e apagar do banco" apaga só os documentos daquela caixa (o recibo de contrato com extrato em outra
   caixa fica até a última concluir, `ids` em `caixasDosRepresados`, 17/12/2026; inclusive extrato removido da análise: se foi removido, não era
   para estar ali, então não fica guardado; decidido em 26/11/2026). Acesso só pelo Worker (`worker/represados.ts`, Secrets
   `SUPABASE_URL`/`SUPABASE_KEY`, chave `sb_secret_…` só no header `apikey`). RLS ligado sem políticas, sem permissão para

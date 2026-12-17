@@ -5,6 +5,7 @@ import { valorDigitado, type Repasse } from "../nido/ler";
 import type { Modo } from "../App";
 import { normalizarNome } from "../../shared/credenciais";
 import { alertar } from "../alerta";
+import { PlanilhaRepasse } from "./PlanilhaRepasse";
 
 // O NIDO às vezes traz a Descrição só com "***" (cadastro sem observação): sem letra nem número, não conta.
 // O cadastro do NIDO às vezes numera o titular ("1 - José", 15188): o número sai.
@@ -120,6 +121,8 @@ type PropsRelatorio = {
   excluidos: Repasse[];
   /** Depósitos caução da conferência e dos represados (o mesmo do card "Depósito caução"). */
   caucoes: ({ id: string; contrato: string; valor: number; represado: boolean } & Pick<Repasse, "proprietario" | "banco" | "pagamento" | "competencia">)[];
+  /** Extratos lidos (para a planilha do proprietário da caixa marcada). */
+  extratos: Repasse[];
 };
 
 /**
@@ -197,7 +200,7 @@ const dataOrdenavel = (d: string) => d.split("/").reverse().join("");
 
 const NOME_CONTA = { [CONTA_ITAU]: "Itaú", [CONTA_BRADESCO]: "Bradesco" } as const;
 
-function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, semAvisoBanco, dono, setDono, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
+function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somarCaucao, semAvisoBanco, dono, setDono, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
   const titulo = Object.fromEntries(SECOES.map((s) => [s.status, s.titulo]));
   // Relatório separado por conta de saída: com "Bradesco" ou "Itaú" escolhido, tudo (totais, lançamentos manuais,
   // contratos e impressão) mostra só os repasses daquela conta. Sem banco e sem conta escolhida: só em "Todos".
@@ -744,6 +747,16 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, se
           </section>
         );
       })}
+      {/* shortcut: aparece na caixa que soma a caução (soma_caucao), hoje só a do proprietário que pediu; se outra caixa
+          for marcada e não quiser a planilha, criar uma marca própria em represados_nomes. */}
+      {somarCaucao && (
+        <PlanilhaRepasse
+          extratos={(() => {
+            const ids = new Set(todos.flatMap((c) => c.repasses.map((r) => r.id)));
+            return extratos.filter((r, i, a) => ids.has(idRepasse(r)) && a.findIndex((x) => idRepasse(x) === idRepasse(r)) === i);
+          })()}
+        />
+      )}
       {/* Represados desta leva: separados antes da conferência e fora de todos os totais. Só na tela, não imprime. */}
       {!filtro && represados.length > 0 && (
         <section className="sem-banco nao-imprimir" aria-label="Represados desta leva">
@@ -851,6 +864,8 @@ type PropsResultado = {
   semAvisoBanco?: boolean;
   /** Extratos que a pessoa excluiu: entram na comparação com o total do NIDO. */
   excluidos: Repasse[];
+  /** Todos os extratos lidos: a planilha do proprietário usa os que estão no relatório. */
+  extratos?: Repasse[];
   /** Decisões da tela, guardadas pelo App (conferência compartilhada): divergências aceitas (id do caso), trocas de
    * conta (chaveRepasse) e lançamentos manuais. */
   aceitos: Set<string>;
@@ -861,7 +876,7 @@ type PropsResultado = {
   aoMudarManuais: (m: Manual[]) => void;
 };
 
-export function Resultado({ casos: originais, modo, represados, donos, somarCaucao = false, semAvisoBanco = false, excluidos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar, aceitos, aoAceitar, escolhas, aoEscolher, manuais, aoMudarManuais }: PropsResultado) {
+export function Resultado({ extratos = [], casos: originais, modo, represados, donos, somarCaucao = false, semAvisoBanco = false, excluidos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar, aceitos, aoAceitar, escolhas, aoEscolher, manuais, aoMudarManuais }: PropsResultado) {
   const [relatorio, setRelatorio] = useState(false);
   const [dono, setDono] = useState("");
   // Dois boletos no mesmo vencimento viram dois casos (separarBoletos): o arquivo/página diferencia.
@@ -916,6 +931,7 @@ export function Resultado({ casos: originais, modo, represados, donos, somarCauc
         setDono={setDono}
         jaPagos={jaPagos}
         excluidos={excluidos}
+        extratos={extratos}
       />
       </>
     );
