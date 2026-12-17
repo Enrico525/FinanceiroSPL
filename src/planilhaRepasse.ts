@@ -72,10 +72,11 @@ const formula = (s: string, f: string, v: number) => `<c${s}><f>${f}</f><v>${v}<
 const temFormula = (xml?: string) => !!xml && /<f[\s>]/.test(xml);
 
 /** Linha ≥ n desce uma: refs "A12", "$L$12" (fora de nomes como LOG10). */
-const deslocar = (txt: string, n: number) =>
-  txt.replace(/(?<![A-Za-z0-9_])(\$?[A-Z]{1,3}\$?)(\d+)(?![\d(A-Za-z_])/g, (m, c: string, r: string) => (Number(r) >= n ? c + (Number(r) + 1) : m));
-const deslocarFormulas = (xml: string, n: number) =>
-  xml.replace(/(<f\b[^>]*>)([\s\S]*?)(<\/f>)/g, (_, a: string, f: string, b: string) => a.replace(/ref="([^"]*)"/, (_m, r: string) => `ref="${deslocar(r, n)}"`) + deslocar(f, n) + b);
+/** Linha ≥ n desce uma, só nas colunas até `ate`: refs "A12", "$L$12" (fora de nomes como LOG10). */
+const deslocar = (txt: string, n: number, ate: number) =>
+  txt.replace(/(?<![A-Za-z0-9_])(\$?[A-Z]{1,3}\$?)(\d+)(?![\d(A-Za-z_])/g, (m, c: string, r: string) => (Number(r) >= n && indice(c) <= ate ? c + (Number(r) + 1) : m));
+const deslocarFormulas = (xml: string, n: number, ate: number) =>
+  xml.replace(/(<f\b[^>]*>)([\s\S]*?)(<\/f>)/g, (_, a: string, f: string, b: string) => a.replace(/ref="([^"]*)"/, (_m, r: string) => `ref="${deslocar(r, n, ate)}"`) + deslocar(f, n, ate) + b);
 
 const centavosEmReais = (c: number) => Math.round(c) / 100;
 const serialExcel = (data: string) => {
@@ -146,16 +147,35 @@ export async function preencherPlanilha(bytes: Uint8Array, extratos: Repasse[], 
   let antes = folha.slice(0, ini);
   let depois = folha.slice(ini + (m?.[0].length ?? 0));
   let nomesDefinidos = wb;
-  const inserir = (n: number) => {
-    for (const l of linhas) {
-      if (l.n >= n) l.n++;
-      for (const [c, x] of l.cel) if (temFormula(x)) l.cel.set(c, deslocarFormulas(x, n));
+  // Desce só as colunas dos blocos (até `ate`): o que fica ao lado, como o quadro "Contas pagas Special", não sai do lugar.
+  const inserir = (n: number, ate: number) => {
+    const destino = new Map<Linha, Linha>();
+    for (const l of linhas.filter((x) => x.n >= n).sort((a, b) => b.n - a.n)) {
+      const abaixo = linha(l.n + 1);
+      for (const [c, x] of [...l.cel])
+        if (c <= ate) {
+          abaixo.cel.set(c, x);
+          l.cel.delete(c);
+        }
+      destino.set(l, abaixo);
     }
-    const refs = (x: string) => x.replace(/\b(ref|sqref)="([^"]*)"/g, (_, a: string, v: string) => `${a}="${deslocar(v, n)}"`);
+    for (const l of linhas) for (const [c, x] of l.cel) if (temFormula(x)) l.cel.set(c, deslocarFormulas(x, n, ate));
+    const mover = (l: Linha) => destino.get(l) ?? l;
+    for (const b of blocos) {
+      b.tituloLinha = mover(b.tituloLinha);
+      b.cab = mover(b.cab);
+      b.sub = b.sub && mover(b.sub);
+      b.dados = b.dados.map(mover);
+    }
+    for (const l of [...usados]) if (destino.has(l)) {
+      usados.delete(l);
+      usados.add(mover(l));
+    }
+    const refs = (x: string) => x.replace(/\b(ref|sqref)="([^"]*)"/g, (_, a: string, v: string) => `${a}="${deslocar(v, n, ate)}"`);
     antes = refs(antes);
     depois = refs(depois);
     const nomeEsc = esc(aba.nome).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    nomesDefinidos = nomesDefinidos.replace(new RegExp(`(<definedName\\b[^>]*>)([^<]*(?:'?${nomeEsc}'?)![^<]*)(</definedName>)`, "g"), (_, a: string, f: string, b: string) => a + deslocar(f, n) + b);
+    nomesDefinidos = nomesDefinidos.replace(new RegExp(`(<definedName\\b[^>]*>)([^<]*(?:'?${nomeEsc}'?)![^<]*)(</definedName>)`, "g"), (_, a: string, f: string, b: string) => a + deslocar(f, n, ate) + b);
   };
 
   // ---- blocos: linha "Und | Venct | Cód. | …", título acima e subtotal no fim ----
@@ -257,7 +277,7 @@ export async function preencherPlanilha(bytes: Uint8Array, extratos: Repasse[], 
         return l;
       }
     }
-    inserir(limite);
+    inserir(limite, Math.max(...b.colunas.values()));
     const l = linha(limite);
     b.dados.push(l);
     esticarSubtotal(b, limite);

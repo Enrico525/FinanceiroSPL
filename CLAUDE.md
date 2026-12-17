@@ -255,7 +255,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   (formatação igual): linha achada pelo Cód. (= contrato); a coluna de cada lançamento vem do cabeçalho do bloco da rua
   (Aluguel, Multa, Desp. Área Comum, "… Prop" → Desp. início locação, IPTU, Abono, TAG, Faxineira, Taxa Adm.; o resto,
   caução inclusive, em Extra); vencimento do extrato; total com fórmula fica fórmula, digitado vira a soma. Contrato fora
-  da planilha: linha nova no bloco da rua (bloco novo no fim se a rua não existe) e aviso. Contrato da planilha sem
+  da planilha: linha nova no bloco da rua (bloco novo no fim se a rua não existe) e aviso; inserir linha desce só as
+  colunas dos blocos, e o quadro "Contas pagas Special" ao lado nunca é mexido (17/12/2026, pedido do usuário). Contrato da planilha sem
   extrato: só aviso, valores antigos ficam. A aba e o título "PLANILHA …" ganham o nome digitado (padrão: quinzena de hoje). Nas tabelas de pagamento, o mesmo contrato em vários meses sai em ordem de vencimento. "Concluir e apagar do banco" apaga só os documentos daquela caixa (o recibo de contrato com extrato em outra
   caixa fica até a última concluir, `ids` em `caixasDosRepresados`, 17/12/2026; inclusive extrato removido da análise: se foi removido, não era
   para estar ali, então não fica guardado; decidido em 26/11/2026). Acesso só pelo Worker (`worker/represados.ts`, Secrets
