@@ -108,6 +108,10 @@ type PropsRelatorio = {
   /** Soma dos represados sem caução e a caução deles (`somarRepresados`), calculada uma vez no Resultado. */
   somaRep: { valor: number; caucao: number };
   donos: string[];
+  /** Caixa partilhada dos represados: relatório só de um dos proprietários ("" = todos). Fica no Resultado porque o
+   * quadro vermelho do topo (Barrados) também filtra por ele. */
+  dono: string;
+  setDono: (nome: string) => void;
   jaPagos: (JaPago & { liberado: boolean })[];
   excluidos: Repasse[];
   /** Depósitos caução da conferência e dos represados (o mesmo do card "Depósito caução"). */
@@ -184,15 +188,17 @@ function CompararNido({ app, extratos, faltam, sobram }: { app: number; extratos
   );
 }
 
+// "dd/mm/aaaa" vira "aaaammdd" para ordenar.
+const dataOrdenavel = (d: string) => d.split("/").reverse().join("");
+
 const NOME_CONTA = { [CONTA_ITAU]: "Itaú", [CONTA_BRADESCO]: "Bradesco" } as const;
 
-function Relatorio({ caucoes, casos, represados, somaRep, donos, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
+function Relatorio({ caucoes, casos, represados, somaRep, donos, dono, setDono, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
   const titulo = Object.fromEntries(SECOES.map((s) => [s.status, s.titulo]));
   // Relatório separado por conta de saída: com "Bradesco" ou "Itaú" escolhido, tudo (totais, lançamentos manuais,
   // contratos e impressão) mostra só os repasses daquela conta. Sem banco e sem conta escolhida: só em "Todos".
   const [filtro, setFiltro] = useState<Conta | "">("");
-  // Caixa partilhada dos represados: relatório só de um dos proprietários (lançamentos manuais não são de ninguém, ficam fora).
-  const [dono, setDono] = useState("");
+  // Caixa partilhada dos represados: com dono, relatório só de um dos proprietários (lançamentos manuais não são de ninguém, ficam fora).
   // "Só cauções": lista dos depósitos caução (fora do total) para conferir e imprimir à parte.
   const [soCaucao, setSoCaucao] = useState(false);
   const todos = secoes.flatMap((s) => casos.filter((c) => c.status === s.status));
@@ -244,7 +250,8 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, jaPagos, exclui
   const pagamentos = lista
     .flatMap((c) => c.repasses.map((r) => ({ c, r, conta: contaDoRepasse(c.contrato, r, escolhas) })))
     .filter(({ r }) => r.valor - r.caucao !== 0) // extrato só de caução não é pago; aparece no total à parte
-    .sort((a, b) => Number(a.c.contrato) - Number(b.c.contrato));
+    // Mesmo contrato em vários meses (represados acumulam): em ordem de vencimento.
+    .sort((a, b) => Number(a.c.contrato) - Number(b.c.contrato) || dataOrdenavel(a.c.vencimento).localeCompare(dataOrdenavel(b.c.vencimento)));
   // Pesquisa da lista de excluir: só os dígitos contam, então "1.234,56" e "123456" acham o mesmo valor.
   const [buscaContrato, setBuscaContrato] = useState("");
   const [buscaValor, setBuscaValor] = useState("");
@@ -829,6 +836,7 @@ type PropsResultado = {
 
 export function Resultado({ casos: originais, modo, represados, donos, excluidos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar, aceitos, aoAceitar, escolhas, aoEscolher, manuais, aoMudarManuais }: PropsResultado) {
   const [relatorio, setRelatorio] = useState(false);
+  const [dono, setDono] = useState("");
   // Dois boletos no mesmo vencimento viram dois casos (separarBoletos): o arquivo/página diferencia.
   const id = (c: Caso) => `${c.contrato}|${c.vencimento}|${c.onde[0] ?? ""}`;
   const casos: Visto[] = originais.map((c) => (aceitos.has(id(c)) ? { ...c, status: "ok", aceito: true } : c));
@@ -844,7 +852,15 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
   const somaCaucoes = caucoes.reduce((n, c) => n + c.valor, 0);
   const somaRep = somarRepresados(represados);
 
-  const barrados = <Barrados casos={originais} jaPagos={jaPagos} aoLiberar={aoLiberar} />;
+  // No relatório "Só <nome>" (caixa partilhada dos represados), o quadro vermelho também mostra só o desse proprietário.
+  const doDono = (nome: string) => !dono || !relatorio || nomeSimples(nome) === nomeSimples(dono);
+  const barrados = (
+    <Barrados
+      casos={originais.map((c) => ({ ...c, repasses: c.repasses.filter((r) => doDono(r.proprietario)), versoes: c.versoes?.filter((v) => doDono(v.proprietario)) }))}
+      jaPagos={jaPagos.filter((j) => doDono(j.proprietario))}
+      aoLiberar={aoLiberar}
+    />
+  );
   if (relatorio)
     return (
       <>
@@ -855,7 +871,10 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
         secoes={secoes}
         escolhas={escolhas}
         aoEscolher={aoEscolher}
-        aoFechar={() => setRelatorio(false)}
+        aoFechar={() => {
+          setRelatorio(false);
+          setDono("");
+        }}
         removidos={removidos}
         aoRemoverRepasse={aoRemoverRepasse}
         aoRestaurar={aoRestaurar}
@@ -864,6 +883,8 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
         represados={represados}
         somaRep={somaRep}
         donos={donos}
+        dono={dono}
+        setDono={setDono}
         jaPagos={jaPagos}
         excluidos={excluidos}
       />

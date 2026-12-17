@@ -225,7 +225,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   repassar" aparece a soma dos represados da leva e, embaixo dela, o total do dia com eles e com toda a caução
   (da conferência e dos represados; pedido do usuário, 09/12/2026). O Total a repassar não muda; só na tela. Caução dos represados fica fora da soma deles e separada (09/12/2026):
   entra no card e no quadradinho azuis da caução (marcada "represado"), não no card dos represados; no relatório, na linha "Fora do total", com valor à parte, e em azul embaixo da soma dos represados (conferência + represados; o bloco da direita aparece sempre em "Todos", com 0). Sempre à vista, com R$ 0,00 quando não há. Na caixa partilhada (mais de um nome), o relatório tem "Só <nome>" e
-  "Salvar só de <nome>" para cada proprietário (lançamentos manuais ficam fora). "Concluir e apagar do banco" apaga só os documentos daquela caixa (inclusive extrato removido da análise: se foi removido, não era
+  "Salvar só de <nome>" para cada proprietário (lançamentos manuais ficam fora; o quadro vermelho do topo também
+  mostra só o dele, 17/12/2026). Nas tabelas de pagamento, o mesmo contrato em vários meses sai em ordem de vencimento. "Concluir e apagar do banco" apaga só os documentos daquela caixa (inclusive extrato removido da análise: se foi removido, não era
   para estar ali, então não fica guardado; decidido em 26/11/2026). Acesso só pelo Worker (`worker/represados.ts`, Secrets
   `SUPABASE_URL`/`SUPABASE_KEY`, chave `sb_secret_…` só no header `apikey`). RLS ligado sem políticas, sem permissão para
   `anon`/`authenticated`; o projeto não dá acesso automático às tabelas novas, então `service_role` recebe só o necessário
