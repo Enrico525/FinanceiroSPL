@@ -527,6 +527,36 @@ describe("conferência recibo × repasse", () => {
     expect(status([r], [comAdm])).toEqual(["divergencia"]);
   });
 
+  it("depósito caução: conferido com o do recibo, só de um lado é divergência, sem recibo avisa", () => {
+    const pre = { situacao: "PRE-CADASTRO" };
+    const caucao = (c: ReturnType<typeof conferir>[number]) => c.caucao && `${c.caucao.tipo}: ${c.caucao.texto}`.replace(/\u00a0/g, " ");
+    const [igual] = conferir([recibo([["Depósito Caução", 1050000, 0]])], [repasse([["Depósito Caução", 1050000, true]], pre)]);
+    expect([igual.status, caucao(igual)]).toEqual(["ok", "ok: Depósito caução de R$ 10.500,00 igual ao do recibo."]);
+    expect(igual.conferidos).toContain(igual.caucao!.texto);
+    // Valor diferente: uma divergência só, a da caução (a conferência linha a linha não repete).
+    expect(textos([recibo([["Depósito Caução", 1050000, 0]])], [repasse([["Depósito Caução", 1000000, true]], pre)])).toEqual([
+      "divergencia: Depósito caução diferente do recibo: recibo R$ 10.500,00, extrato de repasse R$ 10.000,00.",
+    ]);
+    // Só no recibo, junto com o aluguel.
+    const [soRecibo] = conferir([linhasRecibo([["Depósito Caução", 600000, 0]])], [REPASSE_NORMAL]);
+    expect([soRecibo.status, caucao(soRecibo)]).toEqual(["divergencia", "divergencia: Depósito caução diferente do recibo: recibo R$ 6.000,00, extrato de repasse R$ 0,00."]);
+    // Só no extrato.
+    expect(textos([RECIBO_NORMAL], [linhasRepasse([["Depósito Caução", 600000, true]])])).toEqual([
+      "divergencia: Depósito caução diferente do recibo: recibo R$ 0,00, extrato de repasse R$ 6.000,00.",
+    ]);
+    // Contrato partilhado: vale o total do lançamento, não a parte de cada um.
+    const metade = (proprietario: string, numero: string) => repasse([["Depósito Caução", 600000, true, 0.5]], { ...pre, proprietario, numero });
+    expect(conferir([recibo([["Depósito Caução", 600000, 0]], { locador: "A" })], [metade("A", "1"), metade("B", "2")])[0].caucao?.tipo).toBe("ok");
+    // Sem recibo (Aluguel Garantido): aviso, sem mudar o status.
+    const [semRecibo] = conferir([], [repasse([["Depósito Caução", 300000, true]], { situacao: "Aluguel Garantido" })]);
+    expect([semRecibo.status, caucao(semRecibo)]).toEqual(["ok", "aviso: Depósito caução de R$ 3.000,00 sem recibo para comparar: a caução não foi conferida."]);
+    // Sem caução de nenhum lado: nada.
+    expect(conferir([RECIBO_NORMAL], [REPASSE_NORMAL])[0].caucao).toBeUndefined();
+    // Contas PG Special retém a caução como o resto (regra de antes, sem conferência à parte).
+    const special = conferir([recibo([["Aluguel", 200000, 0], ["Depósito Caução", 600000, 0]])], [repasse([["Aluguel", 200000, true], ["Taxa ADM./Aluguel", 10000, false]], { situacao: "Contas PG Special" })]);
+    expect([special[0].status, special[0].caucao]).toEqual(["manual", undefined]);
+  });
+
   const linhasRecibo = (extra: [string, number, number][]) =>
     recibo([...RECIBO_NORMAL.linhas.map((l) => [l.historico, l.debito, l.credito] as [string, number, number]), ...extra]);
   const linhasRepasse = (extra: [string, number, boolean][]) =>

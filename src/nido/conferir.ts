@@ -28,7 +28,10 @@ export type Caso = {
   duplicados?: { id: string; proprietario: string; numero: string; valor: number }[];
   /** Extrato que veio em duas versões diferentes: cada versão, fora da soma até sobrar só a certa. */
   versoes?: { id: string; proprietario: string; numero: string; valor: number; onde: string }[];
+  /** Conferência do depósito caução (`conferirCaucao`), quando há caução no recibo ou nos extratos. */
+  caucao?: ConferenciaCaucao;
 };
+export type ConferenciaCaucao = Apontamento | { tipo: "ok"; texto: string };
 
 export const reais = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -237,6 +240,8 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
 
   if (!recibo) return;
 
+  // Depósito caução tem conferência própria (conferirCaucao); em Contas PG Special fica retido como o resto, aqui.
+  const caucaoAParte = (h: string) => modo !== "special" && ehCaucao(h);
   // Cada lançamento do recibo é procurado no repasse pelo valor e pelo sentido (crédito/débito).
   const livres = new Set(linhas.filter((l) => !ehPagamentoAdm(l.historico) && !ehIntermediacao(l.historico)));
   const tirar = (valor: number, credito: boolean, historico: string) => {
@@ -256,6 +261,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
       ap.push({ tipo: "manual", texto: `"${h}" (${reais(valor)}) no recibo: só vale por acordo do contrato, conferir manualmente.` });
       continue;
     }
+    if (caucaoAParte(h)) continue;
     if (ehDiferenca(h)) {
       // Se também estiver no extrato, o apontamento manual já sai pelas linhas do extrato.
       if (!tirar(valor, vaiComoCredito, h))
@@ -288,7 +294,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
   }
 
   for (const l of livres)
-    if (ehDiferenca(l.historico)) continue;
+    if (ehDiferenca(l.historico) || caucaoAParte(l.historico)) continue;
     else if (l.credito > l.debito) div(`Crédito ao proprietário sem correspondente no recibo: "${l.historico}" ${reais(l.bruto)}.`);
     else if (l.debito > l.credito && !ehDebitoPrevisto(l.historico))
       ap.push({ tipo: "aviso", texto: `Débito ao proprietário sem origem no recibo: "${l.historico}" ${reais(l.bruto)}.` });
@@ -317,6 +323,27 @@ export type Manual = { conta: Conta; valor: number };
 const ehCaucao = (h: string) => /^dep[oó]sito cau[cç][aã]o/i.test(h);
 /** Soma das linhas de depósito caução do extrato. */
 export const caucaoDe = (r: Repasse) => r.linhas.filter((l) => ehCaucao(l.historico)).reduce((n, l) => n + l.credito - l.debito, 0);
+
+/**
+ * Depósito caução (17/12/2026, pedido do usuário): o total dos lançamentos de caução dos extratos (o bruto, não as
+ * partes) tem de ser igual ao do recibo; caução só de um lado também é divergência. Extrato com caução sem recibo:
+ * aviso de que não foi conferida. Contas PG Special retém a caução como todo o resto: fica com `conferirPar`.
+ * shortcut: com extrato de algum proprietário faltando, caução que vai 100% para ele não aparece e vira divergência
+ * (o contrato já aponta a falta); se acontecer com motivo conhecido (represado, removido), tratar aqui.
+ */
+function conferirCaucao(recibo: Recibo | null, repasses: Repasse[]): ConferenciaCaucao | undefined {
+  if (regraSituacao(repasses[0].situacao).modo === "special") return;
+  const extrato = [...agruparLinhas(repasses).values()]
+    .map((partes) => partes[0])
+    .filter((l) => ehCaucao(l.historico))
+    .reduce((n, l) => n + Math.sign(l.credito - l.debito) * l.bruto, 0);
+  const doRecibo = (recibo?.linhas ?? []).filter((l) => ehCaucao(l.historico)).reduce((n, l) => n + l.debito - l.credito, 0);
+  if (!extrato && !doRecibo) return;
+  if (!recibo) return { tipo: "aviso", texto: `Depósito caução de ${reais(extrato)} sem recibo para comparar: a caução não foi conferida.` };
+  if (extrato !== doRecibo)
+    return { tipo: "divergencia", texto: `Depósito caução diferente do recibo: recibo ${reais(doRecibo)}, extrato de repasse ${reais(extrato)}.` };
+  return { tipo: "ok", texto: `Depósito caução de ${reais(extrato)} igual ao do recibo.` };
+}
 /** Represados da leva: `valor` sem caução e a `caucao` deles, à parte. */
 export function somarRepresados(represados: Repasse[]) {
   const caucao = represados.reduce((n, r) => n + caucaoDe(r), 0);
@@ -465,6 +492,9 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
         ap.push({ tipo: "divergencia", texto: `Vencimento diferente: extrato de repasse ${vencimento}, recibo ${outro.vencimento}.` });
       else semPar = "sem_recibo";
     } else conferirPar(recibo, unicos, ap, ok, explicados.has(contrato));
+    const caucao = r0 ? conferirCaucao(recibo, unicos) : undefined;
+    if (caucao?.tipo === "ok") ok.push(caucao.texto);
+    else if (caucao) ap.push(caucao);
     const parteFaltando = semPar === null && r0 && !explicados.has(contrato) ? parteQueFalta(unicos) : null;
 
     casos.push({
@@ -492,6 +522,7 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
       ...(versoes.length ? { versoes } : {}),
       ...(parteFaltando ? { parteFaltando } : {}),
       ...(duplicadosFora.length ? { duplicados: duplicadosFora } : {}),
+      ...(caucao ? { caucao } : {}),
     });
   }
   const ordem = { divergencia: 0, manual: 1, sem_extrato: 2, sem_recibo: 3, ok: 4 };
