@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { caixaDoExtrato, caucaoDe, somarRepresados, totalDoDia, extratosSemDestino, compararComNido, parteQueFalta, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
-import type { LinhaRepasse, Recibo, Repasse } from "./ler";
+import { lerRepasses, type LinhaRepasse, type Recibo, type Repasse } from "./ler";
 
 const V = "05/11/2026";
 const recibo = (linhas: [string, number, number][], extra: Partial<Recibo> = {}): Recibo => ({
@@ -571,6 +571,24 @@ describe("conferência recibo × repasse", () => {
       "divergencia",
       'Débito em depósito caução: "Depósito Caução" R$ 3.000,00. A caução vai inteira ao proprietário, sem débito.',
     ]);
+    // Formato do NIDO (exemplo de 17/12/2026, dados fictícios): o débito do PAGAMENTO é o pagamento, não débito da caução.
+    const extrato = (debito = "") =>
+      lerRepasses([
+        {
+          numero: 1,
+          texto: `Extrato de Repasse
+FULANO - (ID: 1) CPF: 000.000.000-00 FULANO - (ID: 1) CPF: 000.000.000-00
+Contrato 100 - R Exemplo Nº 1 Contrato 100 - R Exemplo Nº 1   Situação: Normal Situação: Normal
+INQ.: CPF: 000.000.000-00 - CICLANO INQ.: CPF: 000.000.000-00 - CICLANO   Taxa Adm: 6,0000 % Taxa Adm: 6,0000 %
+Repasse: Repasse:   1 - Competência: 11/2026 1 - Competência: 11/2026
+23/12/2026   Depósito Caução   4.000,00   100,00%   0,00   4.000,00
+${debito}18/12/2026   PAGAMENTO AGUARDANDO EFETIVAÇÃO PAGAMENTO AGUARDANDO EFETIVAÇÃO   4.000,00   100,00%   4.000,00   0,00
+Total de débitos e créditos Total de débitos e créditos   0,00 0,00   4.000,00 4.000,00 `,
+        },
+      ]);
+    const doNido = recibo([["Depósito Caução", 400000, 0]], { vencimento: "23/12/2026" });
+    expect(caucao([doNido], extrato())).toEqual(["ok", "Depósito caução de R$ 4.000,00 igual ao do recibo."]);
+    expect(caucao([doNido], extrato("23/12/2026   Taxa de Repasse   200,00   100,00%   200,00   0,00\n"))[0]).toBe("divergencia");
     // Caução junto com aluguel: a taxa ADM do aluguel não é débito da caução.
     expect(caucao([linhasRecibo([["Depósito Caução", 300000, 0]])], [linhasRepasse([["Depósito Caução", 300000, true]])])).toEqual([
       "ok",
