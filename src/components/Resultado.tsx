@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { CONTA_BRADESCO, CONTA_ITAU, SEM_BANCO_ESCOLHIDO, caucaoDe, chaveRepasse, compararComNido, type Candidato, idRepasse, nomeSimples, contaDeSaida, contaDoRepasse, reais, somarRepresados, totais, totalDoDia, type Caso, type ConferenciaCaucao, type Conta, type JaPago, type Manual } from "../nido/conferir";
-import { valorDigitado, type Repasse } from "../nido/ler";
+import { CONTA_BRADESCO, CONTA_ITAU, SEM_BANCO_ESCOLHIDO, caucaoDe, chaveRepasse, compararComNido, type Candidato, idRepasse, local, nomeSimples, contaDeSaida, contaDoRepasse, reais, somarRepresados, totais, totalDoDia, type Caso, type ConferenciaCaucao, type Conta, type JaPago, type Manual } from "../nido/conferir";
+import { valorDigitado, type Recibo, type Repasse } from "../nido/ler";
 import type { Modo } from "../App";
 import { normalizarNome } from "../../shared/credenciais";
 import { alertar } from "../alerta";
@@ -133,6 +133,8 @@ type PropsRelatorio = {
   caucoes: ({ id: string; contrato: string; valor: number; represado: boolean } & Pick<Repasse, "proprietario" | "banco" | "pagamento" | "competencia">)[];
   /** Extratos lidos (para a planilha do proprietário da caixa marcada). */
   extratos: Repasse[];
+  /** Recibos lidos (dados lidos de cada contrato, na caixa marcada). */
+  recibos: Recibo[];
 };
 
 /**
@@ -205,12 +207,119 @@ function CompararNido({ app, extratos, faltam, sobram }: { app: number; extratos
   );
 }
 
+/** Tudo o que foi lido do extrato e dos recibos do contrato (caixa marcada, só na tela). Texto do PDF: só como texto. */
+function DadosLidos({ extrato: e, recibos }: { extrato?: Repasse; recibos: Recibo[] }) {
+  const campos = (pares: [string, string][]) => (
+    <dl className="lido__campos">
+      {pares
+        .filter(([, v]) => v)
+        .map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+  return (
+    <div className="lido">
+      {e && (
+        <div>
+          <p>
+            <strong>Extrato nº {e.numero}</strong> · {local(e)}
+          </p>
+          {campos([
+            ["Proprietário", e.proprietario],
+            ["Documento", e.pagamento.documento],
+            ["Endereço", e.endereco],
+            ["Inquilino", e.inquilino],
+            ["Situação", e.situacao],
+            ["Competência", e.competencia],
+            ["Vencimento", e.vencimento],
+            ["Taxa ADM", e.taxaAdm === null ? "" : `${(e.taxaAdm / 10000).toLocaleString("pt-BR")}%`],
+            ["Banco", e.banco],
+            ["Forma", e.pagamento.forma],
+            ["Agência", e.pagamento.agencia],
+            ["Conta", e.pagamento.conta],
+            ["Tipo", e.pagamento.tipoConta],
+            ["Descrição", e.pagamento.descricao],
+          ])}
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Vencimento</th>
+                <th scope="col">Histórico</th>
+                <th scope="col" className="lido__num">Valor</th>
+                <th scope="col" className="lido__num">Part.</th>
+                <th scope="col" className="lido__num">Débito</th>
+                <th scope="col" className="lido__num">Crédito</th>
+              </tr>
+            </thead>
+            <tbody>
+              {e.linhas.map((l, i) => (
+                <tr key={i}>
+                  <td>{l.vencimento}</td>
+                  <td>{l.historico}</td>
+                  <td className="lido__num">{reais(l.bruto)}</td>
+                  <td className="lido__num">{l.participacao}%</td>
+                  <td className="lido__num">{reais(l.debito)}</td>
+                  <td className="lido__num">{reais(l.credito)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            Valor do extrato (pago/a repassar): <strong>{reais(e.pago)}</strong>
+          </p>
+        </div>
+      )}
+      {recibos.map((r) => (
+        <div key={local(r)}>
+          <p>
+            <strong>Recibo</strong> · {local(r)}
+          </p>
+          {campos([
+            ["Locatário", r.locatario],
+            ["Locador", r.locador],
+            ["Endereço", r.endereco],
+            ["Vencimento", r.vencimento],
+          ])}
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Vencimento</th>
+                <th scope="col">Histórico</th>
+                <th scope="col" className="lido__num">Débito</th>
+                <th scope="col" className="lido__num">Crédito</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.linhas.map((l, i) => (
+                <tr key={i}>
+                  <td>{l.vencimento}</td>
+                  <td>{l.historico}</td>
+                  <td className="lido__num">{reais(l.debito)}</td>
+                  <td className="lido__num">{reais(l.credito)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            Valor pago: <strong>{reais(r.pago)}</strong>
+          </p>
+        </div>
+      ))}
+      {!e && !recibos.length && <p>Nada lido para este contrato.</p>}
+    </div>
+  );
+}
+
 // "dd/mm/aaaa" vira "aaaammdd" para ordenar.
 const dataOrdenavel = (d: string) => d.split("/").reverse().join("");
 
 const NOME_CONTA = { [CONTA_ITAU]: "Itaú", [CONTA_BRADESCO]: "Bradesco" } as const;
 
-function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somarCaucao, semAvisoBanco, dono, setDono, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
+function Relatorio({ extratos, recibos, caucoes, casos, represados, somaRep, donos, somarCaucao, semAvisoBanco, dono, setDono, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
   const titulo = Object.fromEntries(SECOES.map((s) => [s.status, s.titulo]));
   // Relatório separado por conta de saída: com "Bradesco" ou "Itaú" escolhido, tudo (totais, lançamentos manuais,
   // contratos e impressão) mostra só os repasses daquela conta. Sem banco e sem conta escolhida: só em "Todos".
@@ -660,11 +769,12 @@ function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somar
               </thead>
               <tbody>
                 {[...mesmaConta.values()].flatMap((grupo) => [
-                  ...grupo.map(({ c, r, conta: atual }, i) => {
+                  ...grupo.flatMap(({ c, r, conta: atual }, i) => {
                   const titular = descricaoUtil(r.pagamento.descricao);
                   const junto = grupo.length > 1;
-                  return (
-                    <tr key={r.id} className={[pagamentoAchado(c.contrato, r.proprietario, r.valor - r.caucao) ? "" : "oculto-na-tela", junto ? "pagamentos__parte" : ""].join(" ").trim() || undefined}>
+                  const achado = pagamentoAchado(c.contrato, r.proprietario, r.valor - r.caucao);
+                  return [
+                    <tr key={r.id} className={[achado ? "" : "oculto-na-tela", junto ? "pagamentos__parte" : ""].join(" ").trim() || undefined}>
                       <td>
                         <strong className="pagamentos__destaque">{c.contrato}</strong>
                         <span className="caso__meta">{c.competencia && `comp. ${c.competencia}`}</span>
@@ -735,8 +845,27 @@ function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somar
                           Excluir
                         </button>
                       </td>
-                    </tr>
-                  );
+                    </tr>,
+                    // shortcut: mesma marca da planilha (soma_caucao), hoje só a caixa que pediu; outra caixa marcada sem
+                    // querer isto pede marca própria em represados_nomes.
+                    somarCaucao && (
+                      <tr key={`lido-${r.id}`} className={`nao-imprimir${achado ? "" : " oculto-na-tela"}`}>
+                        <td colSpan={4}>
+                          <DadosLidos
+                            extrato={extratos.find((x) => idRepasse(x) === r.id)}
+                            // Arquivo e página se repetem entre dias nos represados: confere também contrato e vencimento.
+                            recibos={recibos.filter(
+                              (x, j, a) =>
+                                x.contrato === c.contrato &&
+                                x.vencimento === c.vencimento &&
+                                c.onde.includes(`Recibo: ${local(x)}`) &&
+                                a.findIndex((y) => local(y) === local(x) && y.contrato === x.contrato) === j,
+                            )}
+                          />
+                        </td>
+                      </tr>
+                    ),
+                  ];
                   }),
                   grupo.length > 1 && (
                     <tr
@@ -876,6 +1005,8 @@ type PropsResultado = {
   excluidos: Repasse[];
   /** Todos os extratos lidos: a planilha do proprietário usa os que estão no relatório. */
   extratos?: Repasse[];
+  /** Todos os recibos lidos: o relatório da caixa marcada mostra os de cada contrato. */
+  recibos?: Recibo[];
   /** Decisões da tela, guardadas pelo App (conferência compartilhada): divergências aceitas (id do caso), trocas de
    * conta (chaveRepasse) e lançamentos manuais. */
   aceitos: Set<string>;
@@ -886,7 +1017,7 @@ type PropsResultado = {
   aoMudarManuais: (m: Manual[]) => void;
 };
 
-export function Resultado({ extratos = [], casos: originais, modo, represados, donos, somarCaucao = false, semAvisoBanco = false, excluidos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar, aceitos, aoAceitar, escolhas, aoEscolher, manuais, aoMudarManuais }: PropsResultado) {
+export function Resultado({ extratos = [], recibos = [], casos: originais, modo, represados, donos, somarCaucao = false, semAvisoBanco = false, excluidos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar, aceitos, aoAceitar, escolhas, aoEscolher, manuais, aoMudarManuais }: PropsResultado) {
   const [relatorio, setRelatorio] = useState(false);
   const [dono, setDono] = useState("");
   // Dois boletos no mesmo vencimento viram dois casos (separarBoletos): o arquivo/página diferencia.
@@ -945,6 +1076,7 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
         jaPagos={jaPagos}
         excluidos={excluidos}
         extratos={extratos}
+        recibos={recibos}
       />
       </>
     );

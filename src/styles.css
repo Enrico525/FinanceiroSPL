@@ -379,6 +379,16 @@ strong.represado__valor { font-size: 1.05rem; }
   .pagamentos__tabela tr { display: block; border-bottom: 1px solid var(--linha); padding: 0.3rem 0; }
   .pagamentos__tabela td { display: block; border: 0; padding: 0.1rem 0; text-align: left; }
 }
+/* Dados lidos de cada contrato, embaixo do repasse (caixa marcada, só na tela). */
+.lido { display: grid; gap: 0.75rem; padding: 0.25rem 0 0.5rem 1rem; border-left: 3px solid var(--linha-forte); font-size: 0.88rem; }
+.lido p { margin: 0.2rem 0; }
+.lido__campos { display: flex; flex-wrap: wrap; gap: 0.15rem 1.25rem; margin: 0.2rem 0 0.4rem; }
+.lido__campos dt, .lido__campos dd { display: inline; margin: 0; }
+.lido__campos dt { color: var(--suave-texto); }
+.lido__campos dt::after { content: ": "; }
+.lido table { border-collapse: collapse; width: 100%; }
+.lido th, .lido td { padding: 0.15rem 0.4rem; font-size: 0.85rem; }
+.lido .lido__num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .relatorio ul { margin: 0; padding: 0; list-style: none; font-size: 0.9rem; }
 .relatorio li + li { margin-top: 0.2rem; }
 
