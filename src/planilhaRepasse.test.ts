@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Repasse } from "./nido/ler";
 import { doZip, trocarNoZip } from "./planilha";
-import { colunasDoHistorico, preencherPlanilha, unidadeDe } from "./planilhaRepasse";
+import { abasDaPlanilha, colunasDoHistorico, preencherPlanilha, unidadeDe } from "./planilhaRepasse";
 
 // Planilha fictícia no formato da do proprietário: título, um bloco por rua, subtotal com fórmula.
 const s = (t: string) => `t="inlineStr"><is><t>${t}</t></is>`;
@@ -94,6 +94,14 @@ describe("planilha do proprietário", () => {
     expect(arq.has("xl/calcChain.xml")).toBe(false);
     expect(arq.get("[Content_Types].xml")).not.toContain("calcChain");
     expect(arq.get("xl/worksheets/sheet1.xml")).toBe("<worksheet><sheetData/></worksheet>");
+  });
+
+  it("lista as abas e preenche a escolhida", async () => {
+    expect(await abasDaPlanilha(xlsx())).toEqual(["Velha", "Nov 26"]);
+    await expect(preencherPlanilha(xlsx(), [], "X", "Velha")).rejects.toThrow(/cabeçalho/); // aba sem blocos
+    const { arquivo } = await preencherPlanilha(xlsx(), [], "Dez 26", "Nov 26");
+    expect(await abasDaPlanilha(arquivo)).toEqual(["Velha", "Dez 26"]);
+    await expect(preencherPlanilha(xlsx(), [], "X", "Não existe")).rejects.toThrow(/não está na planilha/);
   });
 
   it("recusa nome de aba inválido", async () => {

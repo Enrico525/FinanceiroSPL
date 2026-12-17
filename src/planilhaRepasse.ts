@@ -1,6 +1,6 @@
 // Planilha de repasse do proprietário (caixa de represados marcada, pedido do usuário em 17/12/2026): a pessoa anexa
-// a planilha .xlsx que já usa e o app troca só os valores da última aba pelos dos extratos conferidos, sem mexer na
-// formatação. Tudo no navegador; nada é guardado.
+// a planilha .xlsx que já usa e o app troca só os valores da aba escolhida pelos dos extratos conferidos, sem mexer na
+// formatação. A pessoa escolhe a aba (padrão: a última). Tudo no navegador; nada é guardado.
 //   - linha achada pelo Cód. (= contrato do NIDO); a coluna de cada lançamento sai do cabeçalho do bloco (cada rua tem o seu);
 //   - contrato fora da planilha: linha nova no bloco da rua (ou bloco novo no fim), com aviso;
 //   - contrato da planilha sem extrato: só aviso, valores antigos ficam;
@@ -89,7 +89,15 @@ export function nomeDaQuinzena(hoje = new Date()) {
   return `${hoje.getDate() <= 15 ? "1ª" : "2ª"} Quinzena ${mes[0].toUpperCase()}${mes.slice(1)} ${hoje.getFullYear()}`;
 }
 
-export async function preencherPlanilha(bytes: Uint8Array, extratos: Repasse[], nomeAba: string): Promise<{ arquivo: Uint8Array; avisos: string[] }> {
+/** Nomes das abas, na ordem do Excel. */
+export async function abasDaPlanilha(bytes: Uint8Array): Promise<string[]> {
+  const wb = (await doZip(bytes, (n) => n === "xl/workbook.xml")).get("xl/workbook.xml");
+  if (!wb) throw new Error("zip");
+  return [...wb.matchAll(/<sheet\b[^>]*>/g)].map((m) => desescapar(m[0].match(/\bname="([^"]*)"/)?.[1] ?? ""));
+}
+
+/** Preenche a aba `abaEscolhida` (padrão: a última) e dá a ela o nome `nomeAba`. */
+export async function preencherPlanilha(bytes: Uint8Array, extratos: Repasse[], nomeAba: string, abaEscolhida?: string): Promise<{ arquivo: Uint8Array; avisos: string[] }> {
   const nome = nomeAba.trim();
   if (!nome || nome.length > 31 || /[[\]:*?/\\]/.test(nome)) throw new Error("Nome da aba: até 31 letras, sem [ ] : * ? / \\.");
   const arq = await doZip(bytes, (n) => /^(xl\/workbook\.xml|xl\/_rels\/workbook\.xml\.rels|xl\/sharedStrings\.xml|docProps\/app\.xml|\[Content_Types\]\.xml|xl\/worksheets\/[^/]+\.xml)$/.test(n));
@@ -97,8 +105,8 @@ export async function preencherPlanilha(bytes: Uint8Array, extratos: Repasse[], 
   const rels = arq.get("xl/_rels/workbook.xml.rels");
   if (!wb || !rels) throw new Error("zip");
   const abas = [...wb.matchAll(/<sheet\b[^>]*>/g)].map((m) => ({ tag: m[0], nome: desescapar(m[0].match(/\bname="([^"]*)"/)?.[1] ?? ""), id: m[0].match(/\br:id="([^"]*)"/)?.[1] ?? "" }));
-  const aba = abas.at(-1);
-  if (!aba) throw new Error("zip");
+  const aba = abaEscolhida === undefined ? abas.at(-1) : abas.find((a) => a.nome === abaEscolhida);
+  if (!aba) throw new Error(abaEscolhida === undefined ? "zip" : `A aba "${abaEscolhida}" não está na planilha.`);
   if (abas.some((a) => a !== aba && a.nome.toLowerCase() === nome.toLowerCase())) throw new Error(`Já existe outra aba chamada "${nome}".`);
   const alvo = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0]).find((r) => r.includes(`Id="${aba.id}"`))?.match(/Target="([^"]*)"/)?.[1] ?? "";
   const caminho = alvo.startsWith("/") ? alvo.slice(1) : `xl/${alvo}`;
@@ -174,7 +182,7 @@ export async function preencherPlanilha(bytes: Uint8Array, extratos: Repasse[], 
       dados: dentro.filter((l) => (!sub || l.n < sub.n) && cod(l)),
     };
   });
-  if (!blocos.length) throw new Error("Não achei nenhum bloco com o cabeçalho \"Und | Venct | Cód.\" na última aba.");
+  if (!blocos.length) throw new Error("Não achei nenhum bloco com o cabeçalho \"Und | Venct | Cód.\" na aba escolhida.");
 
   const avisos: string[] = [];
   const codigo = (b: Bloco, l: Linha) => String(valor(l.cel.get(b.colunas.get("cod")!))).replace(/\D/g, "");

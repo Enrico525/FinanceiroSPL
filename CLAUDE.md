@@ -234,8 +234,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   repasses ficam em "Outros repasses" (totais e tabela) como os demais. A conta ainda pode ser escolhida na tela
   ("Pagar pelo Itaú/Bradesco" na linha, não imprime).
   Planilha do proprietário (17/12/2026, pedido do usuário, só nessa caixa: aparece com `soma_caucao`): no relatório,
-  "Escolher planilha e baixar preenchida" recebe o .xlsx que ele já usa e baixa o mesmo arquivo com a **última aba**
-  preenchida pelos extratos do relatório (`src/planilhaRepasse.ts`; só no navegador, nada guardado). Muda só valores
+  "Escolher planilha" recebe o .xlsx que ele já usa; uma caixa seletora lista as abas da planilha (padrão: a última) e
+  "Baixar preenchida" baixa o mesmo arquivo com a aba escolhida preenchida pelos extratos do relatório; depois a tela
+  segue com a planilha já preenchida e a lista mostra o nome novo da aba (`src/planilhaRepasse.ts`; só no navegador, nada guardado). Muda só valores
   (formatação igual): linha achada pelo Cód. (= contrato); a coluna de cada lançamento vem do cabeçalho do bloco da rua
   (Aluguel, Multa, Desp. Área Comum, "… Prop" → Desp. início locação, IPTU, Abono, TAG, Faxineira, Taxa Adm.; o resto,
   caução inclusive, em Extra); vencimento do extrato; total com fórmula fica fórmula, digitado vira a soma. Contrato fora
