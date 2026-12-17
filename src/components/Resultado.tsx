@@ -453,7 +453,7 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, do
         </div>
         {/* Sempre à vista, com 0 quando não há caução (pedido do usuário). */}
         {caucaoSomada.length > 0 && (
-          <p className="caso__meta">
+          <p className="caso__meta totais__caucao-somada">
             <strong>Caução somada no total (combinado desta caixa):</strong> {caucaoSomada.length} depósito(s) caução, que somam{" "}
             {reais(caucaoSomada.reduce((n, r) => n + (r.caucaoSomada ?? 0), 0))}.
           </p>
