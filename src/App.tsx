@@ -945,6 +945,7 @@ export function App() {
                       somarCaucao={pagina === "represados" && !!grupoEmTela?.somaCaucao}
                       semAvisoBanco={pagina === "represados" && !!grupoEmTela?.semAvisoBanco}
                       extratos={base?.repasses ?? []}
+                      recibos={base?.recibos ?? []}
                       removidos={removidos.size}
                       excluidos={(base?.repasses ?? []).filter((r, i, a) => removidos.has(idRepasse(r)) && a.findIndex((x) => idRepasse(x) === idRepasse(r)) === i)}
                       jaPagos={jaPagos.map((j) => ({ ...j, liberado: liberados.has(j.id) }))}

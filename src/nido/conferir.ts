@@ -414,7 +414,7 @@ export function jaPagosAntes(repasses: Repasse[], anteriores: Repasse[]): JaPago
 }
 
 /** "arquivo.pdf, pág. 3", e no PDF juntado também o arquivo original. */
-const local = (r: Recibo | Repasse) =>
+export const local = (r: Recibo | Repasse) =>
   `${r.arquivo}, pág. ${r.pagina}${r.origem ? ` (no juntado, veio de ${r.origem})` : ""}`;
 
 /**
