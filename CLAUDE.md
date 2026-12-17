@@ -260,7 +260,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   extrato: só aviso, valores antigos ficam. A aba e o título "PLANILHA …" ganham o nome digitado (padrão: quinzena de hoje).
   Dados lidos no relatório (17/12/2026, pedido do usuário, só nessa caixa: aparece com `soma_caucao`): embaixo de cada
   repasse das tabelas de pagamento, tudo o que foi lido do extrato (cabeçalho, dados bancários, linhas, valor; o recibo
-  não, pedido do usuário) (`DadosLidos` em `Resultado.tsx`); só na tela, a impressão não muda. Nas tabelas de pagamento, o mesmo contrato em vários meses sai em ordem de vencimento. "Concluir e apagar do banco" apaga só os documentos daquela caixa (o recibo de contrato com extrato em outra
+  não, pedido do usuário) (`DadosLidos` em `Resultado.tsx`); só na tela, a impressão não muda.
+  Na tela, as tabelas de pagamento dessa caixa saem agrupadas pela rua e número do extrato (sem a unidade; `ruaDe` e
+  `numeroDe` da planilha), com uma faixa vinho por rua; a impressão continua por contrato (17/12/2026, pedido do usuário). Nas tabelas de pagamento, o mesmo contrato em vários meses sai em ordem de vencimento. "Concluir e apagar do banco" apaga só os documentos daquela caixa (o recibo de contrato com extrato em outra
   caixa fica até a última concluir, `ids` em `caixasDosRepresados`, 17/12/2026; inclusive extrato removido da análise: se foi removido, não era
   para estar ali, então não fica guardado; decidido em 26/11/2026). Acesso só pelo Worker (`worker/represados.ts`, Secrets
   `SUPABASE_URL`/`SUPABASE_KEY`, chave `sb_secret_…` só no header `apikey`). RLS ligado sem políticas, sem permissão para

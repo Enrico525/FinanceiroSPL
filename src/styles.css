@@ -379,6 +379,8 @@ strong.represado__valor { font-size: 1.05rem; }
   .pagamentos__tabela tr { display: block; border-bottom: 1px solid var(--linha); padding: 0.3rem 0; }
   .pagamentos__tabela td { display: block; border: 0; padding: 0.1rem 0; text-align: left; }
 }
+/* Caixa marcada: título de cada rua nas tabelas de pagamento (só na tela). */
+.pagamentos__tabela .pagamentos__rua th { background: var(--vinho); color: var(--creme); font-size: 0.95rem; text-align: left; padding: 0.45rem 0.6rem; }
 /* Dados lidos de cada contrato, embaixo do repasse (caixa marcada, só na tela). */
 .lido { display: grid; gap: 0.75rem; padding: 0.25rem 0 0.5rem 1rem; border-left: 3px solid var(--linha-forte); font-size: 0.88rem; }
 .lido p { margin: 0.2rem 0; }

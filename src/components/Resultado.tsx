@@ -6,6 +6,7 @@ import type { Modo } from "../App";
 import { normalizarNome } from "../../shared/credenciais";
 import { alertar } from "../alerta";
 import { PlanilhaRepasse } from "./PlanilhaRepasse";
+import { numeroDe, ruaDe } from "../planilhaRepasse";
 
 // O NIDO às vezes traz a Descrição só com "***" (cadastro sem observação): sem letra nem número, não conta.
 // O cadastro do NIDO às vezes numera o titular ("1 - José", 15188): o número sai.
@@ -360,6 +361,156 @@ function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somar
   const achados = lista.flatMap((c) =>
     c.repasses.filter((r) => bate(buscaContrato, c.contrato, r.proprietario) && digitos(reais(r.valor)).includes(digitos(buscaValor))).map((r) => ({ c, r })),
   );
+  // Caixa marcada: rua e número do extrato (sem unidade), para agrupar as tabelas na tela.
+  const enderecoDe = new Map(extratos.map((x) => [idRepasse(x), x.endereco]));
+  const ruaDo = (p: (typeof pagamentos)[number]) => {
+    const end = enderecoDe.get(p.r.id) ?? "";
+    return [ruaDe(end), numeroDe(end) && `Nº ${numeroDe(end)}`].filter(Boolean).join(", ");
+  };
+  const porRua = somarCaucao ? [...pagamentos].sort((a, b) => ruaDo(a).localeCompare(ruaDo(b), "pt-BR", { numeric: true })) : pagamentos;
+  const tabelas = (pags: typeof pagamentos, porRua: boolean) =>
+    ([CONTA_ITAU, CONTA_BRADESCO, ""] as const).map((conta) => {
+        const linhas = pags.filter((p) => p.conta === conta);
+        if (!linhas.length) return null;
+        // Mesmo contrato e mesma conta de destino (ex.: dois boletos do 14682): linhas juntas e uma soma em destaque.
+        // Agência: só os 4 primeiros números (o NIDO traz "2423-6" num extrato e "2423" no outro: 11973).
+        const mesmaConta = new Map<string, typeof linhas>();
+        for (const p of linhas) {
+          const agencia = p.r.pagamento.agencia.replace(/\D/g, "").slice(0, 4);
+          const k = p.r.banco && p.r.pagamento.conta ? `${p.c.contrato}|${nomeSimples(p.r.banco)}|${agencia}|${p.r.pagamento.conta}` : p.r.id;
+          mesmaConta.set(k, [...(mesmaConta.get(k) ?? []), p]);
+        }
+        return (
+          <section key={conta || "sem"} className="pagamentos">
+            <h3>
+              {conta ? `Sai do ${NOME_CONTA[conta]}` : semAvisoBanco ? "Outros repasses" : "Sem banco no extrato: escolha a conta acima"} · {linhas.length} repasse(s) ·{" "}
+              {reais(linhas.reduce((n, { r }) => n + r.valor - r.caucao, 0))}
+            </h3>
+            <table className="pagamentos__tabela">
+              <thead>
+                <tr>
+                  <th scope="col">Contrato</th>
+                  <th scope="col">Proprietário</th>
+                  <th scope="col">Dados bancários</th>
+                  <th scope="col">Valor</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...mesmaConta.values()].flatMap((grupo, gi, gs) => [
+                  porRua && (gi === 0 || ruaDo(gs[gi - 1][0]) !== ruaDo(grupo[0])) && (
+                    <tr key={`rua-${grupo[0].r.id}`} className="pagamentos__rua">
+                      <th colSpan={4} scope="rowgroup">
+                        {ruaDo(grupo[0]) || "Endereço não lido"}
+                      </th>
+                    </tr>
+                  ),
+                  ...grupo.flatMap(({ c, r, conta: atual }, i) => {
+                  const titular = descricaoUtil(r.pagamento.descricao);
+                  const junto = grupo.length > 1;
+                  const achado = pagamentoAchado(c.contrato, r.proprietario, r.valor - r.caucao);
+                  return [
+                    <tr key={r.id} className={[achado ? "" : "oculto-na-tela", junto ? "pagamentos__parte" : ""].join(" ").trim() || undefined}>
+                      <td>
+                        <strong className="pagamentos__destaque">{c.contrato}</strong>
+                        <span className="caso__meta">{c.competencia && `comp. ${c.competencia}`}</span>
+                        {junto && <span className="caso__meta">Repasse {i + 1} de {grupo.length} · extrato nº {r.id.split("|")[0]}</span>}
+                        {c.status !== "ok" && !c.aceito && <span className={`selo selo--${c.status === "divergencia" ? "divergencia" : "manual"}`}>{titulo[c.status]}</span>}
+                      </td>
+                      <td>
+                        {/* Na impressão, só o titular da conta (Descrição do extrato); sem Descrição, o titular é o proprietário. */}
+                        {titular && <strong className="pagamentos__destaque so-impressao">{titular}</strong>}
+                        <strong className={`pagamentos__destaque ${titular ? "nao-imprimir" : ""}`}>{r.proprietario}</strong>
+                        {r.pagamento.documento && <span className="caso__meta">{r.pagamento.documento}</span>}
+                      </td>
+                      <td>
+                        {r.banco ? (
+                          <>
+                            <strong className="pagamentos__destaque">{r.banco}</strong>
+                            <strong className="pagamentos__conta">
+                              {[r.pagamento.agencia && `Ag. ${r.pagamento.agencia}`, r.pagamento.conta && `Conta ${r.pagamento.conta}`, r.pagamento.tipoConta]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </strong>
+                            {(r.pagamento.forma || titular) && (
+                              <span className="caso__meta">{[r.pagamento.forma, titular].filter(Boolean).join(" · ")}</span>
+                            )}
+                            {(() => {
+                              const original = contaDeSaida(r.banco) as Conta;
+                              const chave = chaveRepasse(c.contrato, r);
+                              const outra = original === CONTA_ITAU ? CONTA_BRADESCO : CONTA_ITAU;
+                              // Trocada: quadro vinho com a conta escolhida e o botão para voltar à do extrato.
+                              return atual !== original ? (
+                                <span className="troca">
+                                  <strong>Conta trocada à mão: pagar pelo {NOME_CONTA[atual as Conta]}</strong>
+                                  <button type="button" className="botao botao--texto nao-imprimir" onClick={() => aoEscolher(chave, original)}>
+                                    Voltar para o {NOME_CONTA[original]} (como veio no extrato)
+                                  </button>
+                                </span>
+                              ) : (
+                                <button type="button" className="botao botao--texto nao-imprimir" onClick={() => aoEscolher(chave, outra)}>
+                                  Pagar pelo {NOME_CONTA[outra]}
+                                </button>
+                              );
+                            })()}
+                          </>
+                        ) : (
+                          // Na impressão, sem banco com conta escolhida sai como repasse normal (sem avisos).
+                          <>
+                            {!semAvisoBanco && <span className={atual ? "nao-imprimir" : undefined}>sem dados bancários no extrato</span>}
+                            {/* Caixa sem avisos: sem o quadro "sem banco", a conta se escolhe (e se troca) aqui, só na tela. */}
+                            {semAvisoBanco &&
+                              ([CONTA_ITAU, CONTA_BRADESCO] as const).filter((conta) => conta !== atual).map((conta) => (
+                                <button key={conta} type="button" className="botao botao--texto nao-imprimir" onClick={() => aoEscolher(chaveRepasse(c.contrato, r), conta)}>
+                                  Pagar pelo {NOME_CONTA[conta]}
+                                </button>
+                              ))}
+                            {atual && (
+                              <span className="troca nao-imprimir">
+                                <strong>Conta escolhida à mão: pagar pelo {NOME_CONTA[atual as Conta]}</strong>
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </td>
+                      <td className="pagamentos__valor">
+                        <strong>{reais(r.valor - r.caucao)}</strong>
+                        {r.caucao > 0 && <span className="caso__meta">+ caução {reais(r.caucao)} (fora do total)</span>}
+                        {!!r.caucaoSomada && <span className="caso__meta">inclui caução de {reais(r.caucaoSomada)}</span>}
+                        <button type="button" className="botao botao--texto nao-imprimir" onClick={() => aoRemoverRepasse(r.id)}>
+                          Excluir
+                        </button>
+                      </td>
+                    </tr>,
+                    // shortcut: mesma marca da planilha (soma_caucao), hoje só a caixa que pediu; outra caixa marcada sem
+                    // querer isto pede marca própria em represados_nomes.
+                    somarCaucao && (
+                      <tr key={`lido-${r.id}`} className={`nao-imprimir${achado ? "" : " oculto-na-tela"}`}>
+                        <td colSpan={4}>
+                          <DadosLidos extrato={extratos.find((x) => idRepasse(x) === r.id)} />
+                        </td>
+                      </tr>
+                    ),
+                  ];
+                  }),
+                  grupo.length > 1 && (
+                    <tr
+                      key={`soma-${grupo[0].r.id}`}
+                      className={`pagamentos__soma${grupo.some(({ c, r }) => pagamentoAchado(c.contrato, r.proprietario, r.valor - r.caucao)) ? "" : " oculto-na-tela"}`}
+                    >
+                      <td colSpan={3}>
+                        <strong>Contrato {grupo[0].c.contrato}: {grupo.length} repasses diferentes para a mesma conta</strong>
+                      </td>
+                      <td className="pagamentos__valor">
+                        <strong>{reais(grupo.reduce((n, { r }) => n + r.valor - r.caucao, 0))}</strong>
+                      </td>
+                    </tr>
+                  ),
+                ])}
+              </tbody>
+            </table>
+          </section>
+        );
+      });
   return (
     <div className="relatorio">
       <div className="acoes nao-imprimir">
@@ -702,142 +853,16 @@ function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somar
         </label>
       </div>
       {!pagamentos.some(({ c, r }) => pagamentoAchado(c.contrato, r.proprietario, r.valor - r.caucao)) &&<p className="caso__meta nao-imprimir">Nenhum contrato encontrado.</p>}
-      {/* Pagamentos: um quadro por conta de saída, só com o necessário para pagar (a conferência fica na tela de resultado). */}
-      {([CONTA_ITAU, CONTA_BRADESCO, ""] as const).map((conta) => {
-        const linhas = pagamentos.filter((p) => p.conta === conta);
-        if (!linhas.length) return null;
-        // Mesmo contrato e mesma conta de destino (ex.: dois boletos do 14682): linhas juntas e uma soma em destaque.
-        // Agência: só os 4 primeiros números (o NIDO traz "2423-6" num extrato e "2423" no outro: 11973).
-        const mesmaConta = new Map<string, typeof linhas>();
-        for (const p of linhas) {
-          const agencia = p.r.pagamento.agencia.replace(/\D/g, "").slice(0, 4);
-          const k = p.r.banco && p.r.pagamento.conta ? `${p.c.contrato}|${nomeSimples(p.r.banco)}|${agencia}|${p.r.pagamento.conta}` : p.r.id;
-          mesmaConta.set(k, [...(mesmaConta.get(k) ?? []), p]);
-        }
-        return (
-          <section key={conta || "sem"} className="pagamentos">
-            <h3>
-              {conta ? `Sai do ${NOME_CONTA[conta]}` : semAvisoBanco ? "Outros repasses" : "Sem banco no extrato: escolha a conta acima"} · {linhas.length} repasse(s) ·{" "}
-              {reais(linhas.reduce((n, { r }) => n + r.valor - r.caucao, 0))}
-            </h3>
-            <table className="pagamentos__tabela">
-              <thead>
-                <tr>
-                  <th scope="col">Contrato</th>
-                  <th scope="col">Proprietário</th>
-                  <th scope="col">Dados bancários</th>
-                  <th scope="col">Valor</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...mesmaConta.values()].flatMap((grupo) => [
-                  ...grupo.flatMap(({ c, r, conta: atual }, i) => {
-                  const titular = descricaoUtil(r.pagamento.descricao);
-                  const junto = grupo.length > 1;
-                  const achado = pagamentoAchado(c.contrato, r.proprietario, r.valor - r.caucao);
-                  return [
-                    <tr key={r.id} className={[achado ? "" : "oculto-na-tela", junto ? "pagamentos__parte" : ""].join(" ").trim() || undefined}>
-                      <td>
-                        <strong className="pagamentos__destaque">{c.contrato}</strong>
-                        <span className="caso__meta">{c.competencia && `comp. ${c.competencia}`}</span>
-                        {junto && <span className="caso__meta">Repasse {i + 1} de {grupo.length} · extrato nº {r.id.split("|")[0]}</span>}
-                        {c.status !== "ok" && !c.aceito && <span className={`selo selo--${c.status === "divergencia" ? "divergencia" : "manual"}`}>{titulo[c.status]}</span>}
-                      </td>
-                      <td>
-                        {/* Na impressão, só o titular da conta (Descrição do extrato); sem Descrição, o titular é o proprietário. */}
-                        {titular && <strong className="pagamentos__destaque so-impressao">{titular}</strong>}
-                        <strong className={`pagamentos__destaque ${titular ? "nao-imprimir" : ""}`}>{r.proprietario}</strong>
-                        {r.pagamento.documento && <span className="caso__meta">{r.pagamento.documento}</span>}
-                      </td>
-                      <td>
-                        {r.banco ? (
-                          <>
-                            <strong className="pagamentos__destaque">{r.banco}</strong>
-                            <strong className="pagamentos__conta">
-                              {[r.pagamento.agencia && `Ag. ${r.pagamento.agencia}`, r.pagamento.conta && `Conta ${r.pagamento.conta}`, r.pagamento.tipoConta]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </strong>
-                            {(r.pagamento.forma || titular) && (
-                              <span className="caso__meta">{[r.pagamento.forma, titular].filter(Boolean).join(" · ")}</span>
-                            )}
-                            {(() => {
-                              const original = contaDeSaida(r.banco) as Conta;
-                              const chave = chaveRepasse(c.contrato, r);
-                              const outra = original === CONTA_ITAU ? CONTA_BRADESCO : CONTA_ITAU;
-                              // Trocada: quadro vinho com a conta escolhida e o botão para voltar à do extrato.
-                              return atual !== original ? (
-                                <span className="troca">
-                                  <strong>Conta trocada à mão: pagar pelo {NOME_CONTA[atual as Conta]}</strong>
-                                  <button type="button" className="botao botao--texto nao-imprimir" onClick={() => aoEscolher(chave, original)}>
-                                    Voltar para o {NOME_CONTA[original]} (como veio no extrato)
-                                  </button>
-                                </span>
-                              ) : (
-                                <button type="button" className="botao botao--texto nao-imprimir" onClick={() => aoEscolher(chave, outra)}>
-                                  Pagar pelo {NOME_CONTA[outra]}
-                                </button>
-                              );
-                            })()}
-                          </>
-                        ) : (
-                          // Na impressão, sem banco com conta escolhida sai como repasse normal (sem avisos).
-                          <>
-                            {!semAvisoBanco && <span className={atual ? "nao-imprimir" : undefined}>sem dados bancários no extrato</span>}
-                            {/* Caixa sem avisos: sem o quadro "sem banco", a conta se escolhe (e se troca) aqui, só na tela. */}
-                            {semAvisoBanco &&
-                              ([CONTA_ITAU, CONTA_BRADESCO] as const).filter((conta) => conta !== atual).map((conta) => (
-                                <button key={conta} type="button" className="botao botao--texto nao-imprimir" onClick={() => aoEscolher(chaveRepasse(c.contrato, r), conta)}>
-                                  Pagar pelo {NOME_CONTA[conta]}
-                                </button>
-                              ))}
-                            {atual && (
-                              <span className="troca nao-imprimir">
-                                <strong>Conta escolhida à mão: pagar pelo {NOME_CONTA[atual as Conta]}</strong>
-                              </span>
-                            )}
-                          </>
-                        )}
-                      </td>
-                      <td className="pagamentos__valor">
-                        <strong>{reais(r.valor - r.caucao)}</strong>
-                        {r.caucao > 0 && <span className="caso__meta">+ caução {reais(r.caucao)} (fora do total)</span>}
-                        {!!r.caucaoSomada && <span className="caso__meta">inclui caução de {reais(r.caucaoSomada)}</span>}
-                        <button type="button" className="botao botao--texto nao-imprimir" onClick={() => aoRemoverRepasse(r.id)}>
-                          Excluir
-                        </button>
-                      </td>
-                    </tr>,
-                    // shortcut: mesma marca da planilha (soma_caucao), hoje só a caixa que pediu; outra caixa marcada sem
-                    // querer isto pede marca própria em represados_nomes.
-                    somarCaucao && (
-                      <tr key={`lido-${r.id}`} className={`nao-imprimir${achado ? "" : " oculto-na-tela"}`}>
-                        <td colSpan={4}>
-                          <DadosLidos extrato={extratos.find((x) => idRepasse(x) === r.id)} />
-                        </td>
-                      </tr>
-                    ),
-                  ];
-                  }),
-                  grupo.length > 1 && (
-                    <tr
-                      key={`soma-${grupo[0].r.id}`}
-                      className={`pagamentos__soma${grupo.some(({ c, r }) => pagamentoAchado(c.contrato, r.proprietario, r.valor - r.caucao)) ? "" : " oculto-na-tela"}`}
-                    >
-                      <td colSpan={3}>
-                        <strong>Contrato {grupo[0].c.contrato}: {grupo.length} repasses diferentes para a mesma conta</strong>
-                      </td>
-                      <td className="pagamentos__valor">
-                        <strong>{reais(grupo.reduce((n, { r }) => n + r.valor - r.caucao, 0))}</strong>
-                      </td>
-                    </tr>
-                  ),
-                ])}
-              </tbody>
-            </table>
-          </section>
-        );
-      })}
+      {/* Pagamentos: um quadro por conta de saída, só com o necessário para pagar (a conferência fica na tela de resultado).
+          Caixa marcada (soma_caucao): na tela, agrupados pela rua e número do extrato; a impressão segue por contrato. */}
+      {somarCaucao ? (
+        <>
+          <div className="nao-imprimir">{tabelas(porRua, true)}</div>
+          <div className="so-impressao">{tabelas(pagamentos, false)}</div>
+        </>
+      ) : (
+        tabelas(pagamentos, false)
+      )}
       {/* shortcut: aparece na caixa que soma a caução (soma_caucao), hoje só a do proprietário que pediu; se outra caixa
           for marcada e não quiser a planilha, criar uma marca própria em represados_nomes. */}
       {somarCaucao && (

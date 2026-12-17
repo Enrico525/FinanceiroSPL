@@ -49,8 +49,8 @@ export function colunasDoHistorico(h: string): Campo[] {
   return [];
 }
 
-const ruaDe = (end: string) => end.split(/\s+-\s+|,/)[0].trim();
-const numeroDe = (end: string) => end.match(/N[º°o]\s*(\d+)/i)?.[1] ?? "";
+export const ruaDe = (end: string) => end.split(/\s+-\s+|,/)[0].trim();
+export const numeroDe = (end: string) => end.match(/N[º°o]\s*(\d+)/i)?.[1] ?? "";
 export function unidadeDe(end: string) {
   const u = end.match(/Und\.\s*(?:Ap\.?\s*)?([A-Za-z0-9]+)/)?.[1];
   if (u && /^\d+$/.test(u)) return String(Number(u));
