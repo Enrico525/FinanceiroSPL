@@ -64,7 +64,14 @@ export function App() {
   // Já pagos em lote anterior saem da soma sozinhos; `liberados` são os que a pessoa confirmou que ainda deve pagar.
   const [liberados, setLiberados] = useState<Set<string>>(new Set());
   const jaPagos = useMemo(() => (base ? jaPagosAntes(base.repasses, base.anteriores) : []), [base]);
-  const [pagina, setPagina] = useState<Pagina>("geral");
+  // A página fica no endereço (#geral) para o F5 voltar a ela; nada é guardado no navegador.
+  const [pagina, setPagina] = useState<Pagina>(() => {
+    const h = location.hash.slice(1);
+    return h === "admin" || PAGINAS.some((p) => p.id === h) ? (h as Pagina) : "geral";
+  });
+  useEffect(() => {
+    if (!linkApagar) history.replaceState(null, "", "#" + pagina);
+  }, [pagina, linkApagar]);
   const modo: Modo = pagina === "um" ? "um" : "geral";
   // Represados guardados no banco (todas as usuárias veem os mesmos); `usados` são os ids da conferência em tela.
   const [represados, setRepresados] = useState<Represados | null>(null);
@@ -509,12 +516,12 @@ export function App() {
     setPagina(novo);
   };
 
-  // Grupo mudou (ou a primeira página não está liberada): vai para a primeira página liberada.
+  // Grupo mudou (ou a página do endereço não está liberada): vai para a primeira página liberada.
   useEffect(() => {
-    if (!liberadas || pagina === "admin" || liberadas.includes(pagina) || !liberadas.length) return;
+    if (!liberadas || (pagina === "admin" ? admin : liberadas.includes(pagina)) || !liberadas.length) return;
     limparTudo();
     setPagina(PAGINAS.find((p) => liberadas.includes(p.id))!.id);
-  }, [liberadas, pagina]);
+  }, [liberadas, pagina, admin]);
 
   const voltarAoLogin = () => {
     limparTudo();
@@ -611,7 +618,6 @@ export function App() {
           pode={principal || master}
           aoFechar={() => {
             setLinkApagar("");
-            history.replaceState(null, "", location.pathname + location.search);
             if (pagina === "represados") recarregarRepresados();
           }}
         />
@@ -651,9 +657,9 @@ export function App() {
             </p>
           ) : (
             <>
-              {pagina === "admin" ? (
+              {pagina === "admin" && admin ? (
                 <Administrador eu={usuario ?? ""} principal={principal} master={master} />
-              ) : !liberadas?.includes(pagina) ? (
+              ) : pagina === "admin" || !liberadas?.includes(pagina) ? (
                 liberadas && (
                   <>
                     <h1>Sem páginas liberadas</h1>

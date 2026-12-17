@@ -118,6 +118,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Juntar PDF (11/2026): página que junta vários Extratos de Repasse num PDF só (`src/pdf/juntar.ts`, pdf-lib,
   copiando as páginas originais) e só **baixa** o arquivo para o computador; o app lê esse PDF como qualquer outro.
   Lateral com 3 páginas: Juntar PDF, Repasses únicos (modo "um") e Repasses juntados (modo "geral").
+- Página no endereço (17/12/2026, pedido do usuário): a página atual fica no `#` da URL (`#geral`, `#calendario`,
+  `#admin`…), então o F5 volta para ela em vez da primeira. Não é armazenamento (nada no navegador); página não
+  liberada ou desconhecida no endereço cai na primeira liberada. O `#apagar=` do link do Telegram tem prioridade.
 - Lançamentos manuais (11/2026): repasses feitos por fora do NIDO (sem extrato) são digitados no relatório, com a
   conta (Itaú/Bradesco); só somam nos totais, sem conferência, e ficam só em memória.
 - Dados bancários no relatório (11/2026): CPF/CNPJ, forma, banco, agência, conta, tipo e descrição do cabeçalho do
