@@ -75,6 +75,11 @@ Em qualquer situação, contrato partilhado com extrato faltando de algum propri
   conta como retida e vale uma vez só na soma das partes.
 - **Descontos previstos ao proprietário**: taxa de repasse, taxa de renovação e vistoria.
   Outros débitos ao proprietário sem origem no recibo aparecem como aviso.
+- **Depósito caução** (17/12/2026): o total dos lançamentos "Depósito Caução" dos extratos (o valor do lançamento,
+  não a parte de cada proprietário) tem que ser igual ao do recibo, em qualquer situação; diferente, ou caução só no
+  recibo ou só no extrato, é divergência. Extrato com caução sem recibo (Aluguel Garantido, pré-cadastro sem recibo,
+  extrato sem recibo) recebe aviso de que a caução não foi conferida. Em **Contas PG Special** a caução fica retida
+  como todo o resto. O card azul "Depósito caução" mostra, em cada caução, "Igual ao recibo" ou o erro.
 - Lançamento com **“diferença”** no histórico vai para conferência manual.
 - **Vários proprietários**: com os extratos de todos os donos, as partes devem somar o total, com tolerância de
   1 centavo por proprietário (arredondamento do NIDO). Se só parte dos donos foi enviada, cada parte é conferida pelo

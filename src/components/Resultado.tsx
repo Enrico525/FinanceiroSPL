@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { CONTA_BRADESCO, CONTA_ITAU, SEM_BANCO_ESCOLHIDO, caucaoDe, chaveRepasse, compararComNido, type Candidato, idRepasse, nomeSimples, contaDeSaida, contaDoRepasse, reais, somarRepresados, totais, totalDoDia, type Caso, type Conta, type JaPago, type Manual } from "../nido/conferir";
+import { CONTA_BRADESCO, CONTA_ITAU, SEM_BANCO_ESCOLHIDO, caucaoDe, chaveRepasse, compararComNido, type Candidato, idRepasse, nomeSimples, contaDeSaida, contaDoRepasse, reais, somarRepresados, totais, totalDoDia, type Caso, type ConferenciaCaucao, type Conta, type JaPago, type Manual } from "../nido/conferir";
 import { valorDigitado, type Repasse } from "../nido/ler";
 import type { Modo } from "../App";
 import { normalizarNome } from "../../shared/credenciais";
@@ -13,6 +13,16 @@ const descricaoUtil = (d: string) => (/[\p{L}\d]/u.test(d) ? d.replace(/^\s*\d+\
 
 const ROTULO = { divergencia: "Divergência", manual: "Conferir", aviso: "Aviso" } as const;
 const PESO = { divergencia: 0, manual: 1, aviso: 2 } as const;
+
+/** Conferência de um depósito caução, no card azul: igual ao recibo, ou o selo e o motivo. */
+function SeloCaucao({ conferencia: c }: { conferencia: ConferenciaCaucao }) {
+  if (c.tipo === "ok") return <span className="selo selo--ok">✓ Igual ao recibo</span>;
+  return (
+    <>
+      <span className={`selo selo--${c.tipo}`}>{ROTULO[c.tipo]}</span> {c.texto}
+    </>
+  );
+}
 // Caso que tinha divergência ou ia para conferência manual e a pessoa marcou como certo (só nesta tela).
 type Visto = Caso & { aceito?: boolean };
 const ACEITO = "Aceito na conferência manual";
@@ -888,10 +898,13 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
   const de = (s: Caso["status"]) => casos.filter((c) => c.status === s);
   // Caução separada dos represados: a deles entra aqui, marcada, e não no card dos represados.
   const caucoes = [
-    ...casos.flatMap((c) => c.repasses.filter((r) => r.caucao).map((r) => ({ id: r.id, contrato: c.contrato, competencia: c.competencia, proprietario: r.proprietario, banco: r.banco, pagamento: r.pagamento, valor: r.caucao, represado: false }))),
-    ...represados.filter((r) => caucaoDe(r)).map((r) => ({ id: idRepasse(r), contrato: r.contrato, competencia: r.competencia, proprietario: r.proprietario, banco: r.banco, pagamento: r.pagamento, valor: caucaoDe(r), represado: true })),
+    ...casos.flatMap((c) => c.repasses.filter((r) => r.caucao).map((r) => ({ id: r.id, contrato: c.contrato, competencia: c.competencia, proprietario: r.proprietario, banco: r.banco, pagamento: r.pagamento, valor: r.caucao, represado: false, conferencia: c.caucao }))),
+    ...represados.filter((r) => caucaoDe(r)).map((r) => ({ id: idRepasse(r), contrato: r.contrato, competencia: r.competencia, proprietario: r.proprietario, banco: r.banco, pagamento: r.pagamento, valor: caucaoDe(r), represado: true, conferencia: undefined })),
   ].sort((a, b) => Number(a.contrato) - Number(b.contrato));
   const somaCaucoes = caucoes.reduce((n, c) => n + c.valor, 0);
+  // Caução que está no recibo e não chegou a nenhum extrato: não entra na lista acima, mas é erro de caução.
+  const caucaoSoNoRecibo = casos.filter((c) => c.caucao && !c.repasses.some((r) => r.caucao));
+  const errosCaucao = casos.filter((c) => c.caucao?.tipo === "divergencia").length;
   const somaRep = somarRepresados(represados);
 
   // No relatório "Só <nome>" (caixa partilhada dos represados), o quadro vermelho também mostra só o desse proprietário.
@@ -1022,15 +1035,30 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
       <section className="secao--caucao nao-imprimir" aria-label="Depósito caução">
         <details>
           <summary>
-            <h2>Depósito caução ({caucoes.length})</h2>
+            <h2>
+              Depósito caução ({caucoes.length}){errosCaucao > 0 && <> <span className="selo selo--divergencia">{errosCaucao} com erro</span></>}
+            </h2>
             <strong className="secao__soma">{reais(somaCaucoes)}</strong>
           </summary>
-          <p className="nota">{caucoes.length ? "Depósito caução nunca entra no Total a repassar." : "Nenhum depósito caução nesta conferência."}</p>
+          <p className="nota">
+            {caucoes.length || caucaoSoNoRecibo.length ? "Depósito caução nunca entra no Total a repassar. Cada caução é conferida com a do recibo." : "Nenhum depósito caução nesta conferência."}
+          </p>
           <ul className="seletor__lista">
+            {caucaoSoNoRecibo.map((c) => (
+              <li key={`${c.contrato}|${c.vencimento}`}>
+                Contrato {c.contrato} · <SeloCaucao conferencia={c.caucao!} />
+              </li>
+            ))}
             {caucoes.map((c) => (
               <li key={c.id}>
                 Contrato {c.contrato} · {c.proprietario} · {reais(c.valor)}
-                {c.represado && " · represado"}
+                {c.represado && " · represado (conferida na página Represados)"}
+                {c.conferencia && (
+                  <>
+                    {" "}
+                    · <SeloCaucao conferencia={c.conferencia} />
+                  </>
+                )}
               </li>
             ))}
           </ul>

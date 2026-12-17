@@ -143,6 +143,11 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Juros (11/2026): são cobrados só sobre o aluguel e entram na base da taxa ADM, junto com a multa.
 - Depósito caução (11/2026): a linha "Depósito Caução" do extrato nunca soma nos totais do relatório (`totais`);
   a conferência do contrato não muda.
+  Conferência da caução (17/12/2026, pedido do usuário): `conferirCaucao` compara o total dos lançamentos de caução
+  dos extratos (o bruto, não as partes) com o do recibo, em qualquer situação; diferente ou só de um lado é
+  divergência (uma só: a conferência linha a linha pula a caução). Extrato com caução sem recibo: aviso "não foi
+  conferida". Contas PG Special continua retendo a caução (fica com `conferirPar`). Valor × aluguéis não é
+  conferido (decisão do usuário). O card azul mostra em cada caução "Igual ao recibo" ou o erro, e a caução só no recibo.
 - "Só cauções" no relatório (10/12/2026, pedido do usuário): ao lado de Todos/Só Bradesco/Só Itaú, mostra só os
   depósitos caução (conferência e represados, os mesmos do card azul) numa tabela com as mesmas colunas das de
   pagamento (contrato + competência, proprietário/titular + CPF/CNPJ, dados bancários, valor) e o total;
