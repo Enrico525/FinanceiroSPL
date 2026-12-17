@@ -803,6 +803,13 @@ export function App() {
                                     )}
                                   </p>
                                 </div>
+                                {g.repasses.length > 0 && (
+                                  <div className="acoes represado__acoes">
+                                    <button type="button" className="botao" onClick={() => conferirRepresado(g.chave)}>
+                                      Conferir {g.nome}
+                                    </button>
+                                  </div>
+                                )}
                                 {g.contratos.map((c) => (
                                   <div key={c.contrato} className="represado__contrato">
                                     <h3>Contrato {c.contrato}</h3>
@@ -828,13 +835,6 @@ export function App() {
                                     </ul>
                                   </div>
                                 ))}
-                                {g.repasses.length > 0 && (
-                                  <div className="acoes represado__acoes">
-                                    <button type="button" className="botao" onClick={() => conferirRepresado(g.chave)}>
-                                      Conferir {g.nome}
-                                    </button>
-                                  </div>
-                                )}
                               </div>
                             </>
                           );
