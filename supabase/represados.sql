@@ -21,6 +21,8 @@ create table if not exists public.represados_nomes (
 -- Proprietários partilhados: mesmo `grupo` = uma caixa só (e uma conferência só) na página Represados.
 -- Vários grupos separados por vírgula: o nome aparece em cada caixa.
 alter table public.represados_nomes add column if not exists grupo text;
+-- Caixa que soma o depósito caução no valor e no Total a repassar do relatório (pedido do usuário, 17/12/2026).
+alter table public.represados_nomes add column if not exists soma_caucao boolean not null default false;
 alter table public.represados_nomes enable row level security;
 revoke all on public.represados_nomes from anon, authenticated;
 

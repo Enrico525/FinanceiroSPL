@@ -14,7 +14,7 @@ export type Caso = {
    * Um por extrato (proprietário): banco do repasse ("" = não informado) e valor pago/a repassar, em centavos.
    * `caucao`: parte desse valor que é "Depósito Caução" (não entra nos totais do relatório).
    */
-  repasses: { id: string; proprietario: string; banco: string; pagamento: Pagamento; valor: number; caucao: number; /** Soma das linhas do extrato (crédito − débito): tem que ser igual a `valor`. */ liquido: number; onde: string }[];
+  repasses: { id: string; proprietario: string; banco: string; pagamento: Pagamento; valor: number; caucao: number; /** Caução já dentro de `valor` (caixa de represados que soma a caução no relatório). */ caucaoSomada?: number; /** Soma das linhas do extrato (crédito − débito): tem que ser igual a `valor`. */ liquido: number; onde: string }[];
   /** Onde achar no PDF: "Extrato: arquivo.pdf, pág. 3". */
   onde: string[];
   /** sem_extrato / sem_recibo: o outro lado não está nos arquivos enviados. */

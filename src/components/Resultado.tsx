@@ -108,6 +108,8 @@ type PropsRelatorio = {
   /** Soma dos represados sem caução e a caução deles (`somarRepresados`), calculada uma vez no Resultado. */
   somaRep: { valor: number; caucao: number };
   donos: string[];
+  /** Caixa de represados marcada no Supabase (represados_nomes.soma_caucao): caução entra no valor e no total. */
+  somarCaucao: boolean;
   /** Caixa partilhada dos represados: relatório só de um dos proprietários ("" = todos). Fica no Resultado porque o
    * quadro vermelho do topo (Barrados) também filtra por ele. */
   dono: string;
@@ -193,7 +195,7 @@ const dataOrdenavel = (d: string) => d.split("/").reverse().join("");
 
 const NOME_CONTA = { [CONTA_ITAU]: "Itaú", [CONTA_BRADESCO]: "Bradesco" } as const;
 
-function Relatorio({ caucoes, casos, represados, somaRep, donos, dono, setDono, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
+function Relatorio({ caucoes, casos, represados, somaRep, donos, somarCaucao, dono, setDono, jaPagos, excluidos, secoes, escolhas, aoEscolher, aoFechar, removidos, aoRemoverRepasse, aoRestaurar, manuais, aoMudarManuais }: PropsRelatorio) {
   const titulo = Object.fromEntries(SECOES.map((s) => [s.status, s.titulo]));
   // Relatório separado por conta de saída: com "Bradesco" ou "Itaú" escolhido, tudo (totais, lançamentos manuais,
   // contratos e impressão) mostra só os repasses daquela conta. Sem banco e sem conta escolhida: só em "Todos".
@@ -201,7 +203,12 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, dono, setDono, 
   // Caixa partilhada dos represados: com dono, relatório só de um dos proprietários (lançamentos manuais não são de ninguém, ficam fora).
   // "Só cauções": lista dos depósitos caução (fora do total) para conferir e imprimir à parte.
   const [soCaucao, setSoCaucao] = useState(false);
-  const todos = secoes.flatMap((s) => casos.filter((c) => c.status === s.status));
+  const nasSecoes = secoes.flatMap((s) => casos.filter((c) => c.status === s.status));
+  // Caixa que soma a caução: ela passa a fazer parte do valor de cada repasse (e do Total a repassar).
+  const todos = somarCaucao
+    ? nasSecoes.map((c) => ({ ...c, repasses: c.repasses.map((r) => (r.caucao ? { ...r, caucao: 0, caucaoSomada: r.caucao } : r)) }))
+    : nasSecoes;
+  const caucaoSomada = todos.flatMap((c) => c.repasses).filter((r) => r.caucaoSomada && (!dono || nomeSimples(r.proprietario) === nomeSimples(dono)));
   const lista = filtro || dono
     ? todos
         .map((c) => ({
@@ -445,6 +452,12 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, dono, setDono, 
           )}
         </div>
         {/* Sempre à vista, com 0 quando não há caução (pedido do usuário). */}
+        {caucaoSomada.length > 0 && (
+          <p className="caso__meta">
+            <strong>Caução somada no total (combinado desta caixa):</strong> {caucaoSomada.length} depósito(s) caução, que somam{" "}
+            {reais(caucaoSomada.reduce((n, r) => n + (r.caucaoSomada ?? 0), 0))}.
+          </p>
+        )}
         <p className="caso__meta">
           <strong>Fora do total:</strong> {t.caucao.extratos} depósito(s) caução, que somam {reais(t.caucao.valor)}. Depósito caução não entra no Total a repassar.
           {!filtro && !dono && represados.length > 0 && ` Caução dos represados, à parte: ${reais(somaRep.caucao)}.`}
@@ -695,6 +708,7 @@ function Relatorio({ caucoes, casos, represados, somaRep, donos, dono, setDono, 
                       <td className="pagamentos__valor">
                         <strong>{reais(r.valor - r.caucao)}</strong>
                         {r.caucao > 0 && <span className="caso__meta">+ caução {reais(r.caucao)} (fora do total)</span>}
+                        {!!r.caucaoSomada && <span className="caso__meta">inclui caução de {reais(r.caucaoSomada)}</span>}
                         <button type="button" className="botao botao--texto nao-imprimir" onClick={() => aoRemoverRepasse(r.id)}>
                           Excluir
                         </button>
@@ -822,6 +836,8 @@ type PropsResultado = {
   represados: Repasse[];
   /** Nomes da caixa partilhada dos represados: o relatório ganha "Salvar só de <nome>" para cada um. */
   donos: string[];
+  /** Caixa de represados que soma a caução no relatório (marcada no Supabase). */
+  somarCaucao?: boolean;
   /** Extratos que a pessoa excluiu: entram na comparação com o total do NIDO. */
   excluidos: Repasse[];
   /** Decisões da tela, guardadas pelo App (conferência compartilhada): divergências aceitas (id do caso), trocas de
@@ -834,7 +850,7 @@ type PropsResultado = {
   aoMudarManuais: (m: Manual[]) => void;
 };
 
-export function Resultado({ casos: originais, modo, represados, donos, excluidos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar, aceitos, aoAceitar, escolhas, aoEscolher, manuais, aoMudarManuais }: PropsResultado) {
+export function Resultado({ casos: originais, modo, represados, donos, somarCaucao = false, excluidos, jaPagos, aoLiberar, removidos, aoRemoverRepasse, aoRestaurar, aceitos, aoAceitar, escolhas, aoEscolher, manuais, aoMudarManuais }: PropsResultado) {
   const [relatorio, setRelatorio] = useState(false);
   const [dono, setDono] = useState("");
   // Dois boletos no mesmo vencimento viram dois casos (separarBoletos): o arquivo/página diferencia.
@@ -883,6 +899,7 @@ export function Resultado({ casos: originais, modo, represados, donos, excluidos
         represados={represados}
         somaRep={somaRep}
         donos={donos}
+        somarCaucao={somarCaucao}
         dono={dono}
         setDono={setDono}
         jaPagos={jaPagos}

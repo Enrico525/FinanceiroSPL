@@ -31,9 +31,12 @@ export function caixasDosRepresados(represados: Represados | null) {
   return [...porChave].map(([chave, { nomes, repasses }]) => {
     const g = { nome: nomes.sort((a, b) => a.localeCompare(b, "pt-BR")).join(" + "), repasses };
     const contratos = [...new Set(g.repasses.map((r) => r.dados.contrato))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+    const marcados = new Set((represados?.somaCaucao ?? []).map(nomeSimples));
     return {
       chave,
       nomes,
+      // Caixa marcada no Supabase (represados_nomes.soma_caucao): o relatório soma a caução no total.
+      somaCaucao: nomes.some((n) => marcados.has(nomeSimples(n))),
       ...g,
       contratos: contratos.map((c) => ({
         contrato: c,
