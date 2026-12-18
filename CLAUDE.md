@@ -148,7 +148,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   (só na memória da tela: recarregar ou outra pessoa na conferência compartilhada marca de novo) e um quadradinho no placar; relatório e totais não mudam.
 - Diferença de consumo (18/12/2026, pedido do usuário): não cabe ao financeiro conferir, então qualquer lançamento
   "Diferença"/"Dif." seguido de consumo, água, gás, luz ou energia (ex.: "Desconto ref. diferença água setembro", 14782) passa como certo (no recibo, no extrato ou nos dois). As outras "diferenças" continuam em
-  conferência manual.
+  conferência manual. Na tela de resultado, um card "Diferença de consumo (n)" logo abaixo de "Conferir manualmente"
+  (e um quadradinho no placar) lista os contratos com esses lançamentos (`consumo` no `Caso`), só para dar uma olhada:
+  sem caixinha e sem travar o relatório (18/12/2026, pedido do usuário); os contratos continuam nas seções de status.
 - Taxa de intermediação (11/2026): o normal é 100% do aluguel, mas varia conforme o acordo (fora do PDF); diferente
   de 100% continua indo para conferência manual.
 - Taxa Adm no recibo (11/2026): só é certa por acordo do contrato (ex.: 7840), então vira conferência manual.

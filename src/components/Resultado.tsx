@@ -1043,6 +1043,8 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
       else n.delete(id(c));
       return n;
     });
+  // Diferença de consumo passa como certa: card só para dar uma olhada, sem caixinha (18/12/2026, pedido do usuário).
+  const consumo = casos.filter((c) => c.consumo?.length);
   const de = (s: Caso["status"]) => casos.filter((c) => c.status === s && !ehContasPgSpecial(c.situacao));
   // Caução separada dos represados: a deles entra aqui, marcada, e não no card dos represados.
   const caucoes = [
@@ -1145,6 +1147,11 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
             <strong>{special.length}</strong> contas PG Special
           </li>
         )}
+        {consumo.length > 0 && (
+          <li className="placar__item placar__item--represado">
+            <strong>{consumo.length}</strong> diferença de consumo
+          </li>
+        )}
         {represados.length > 0 && (
           <li className="placar__item placar__item--represado nao-imprimir">
             <strong>{represados.length}</strong>
@@ -1190,7 +1197,38 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
           </details>
         </section>
       ));
-        if (!lista.length) return depois ? <Fragment key={s.status}>{depois}</Fragment> : null;
+        const consumoDepois = s.status === "manual" && consumo.length > 0 && (
+          <section className="secao--special">
+            <details open>
+              <summary>
+                <h2>Diferença de consumo ({consumo.length})</h2>
+              </summary>
+              <p className="nota">Passam como certas (não cabe ao financeiro conferir); a lista é só para dar uma olhada.</p>
+              <ul className="casos">
+                {consumo.map((c) => (
+                  <li key={id(c)} className="caso">
+                    <p className="caso__titulo">
+                      <strong>Contrato {c.contrato}</strong>
+                      {c.proprietarios.length > 0 && (
+                        <>
+                          {" · Proprietário: "}
+                          <strong>{c.proprietarios.join(", ")}</strong>
+                        </>
+                      )}
+                    </p>
+                    <p className="caso__meta">venc. {c.vencimento}</p>
+                    <ul>
+                      {c.consumo!.map((t) => (
+                        <li key={t}>{t}</li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </section>
+        );
+        if (!lista.length) return depois || consumoDepois ? <Fragment key={s.status}>{depois}{consumoDepois}</Fragment> : null;
         return (
           <Fragment key={s.status}>
           <section className={`secao--${s.status}`}>
@@ -1209,6 +1247,7 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
             </details>
           </section>
           {depois}
+          {consumoDepois}
           </Fragment>
         );
       })}

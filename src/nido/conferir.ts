@@ -30,6 +30,8 @@ export type Caso = {
   versoes?: { id: string; proprietario: string; numero: string; valor: number; onde: string }[];
   /** Conferência do depósito caução (`conferirCaucao`), quando há caução no recibo ou nos extratos. */
   caucao?: ConferenciaCaucao;
+  /** Lançamentos de diferença de consumo (passam como certos), para o card "Diferença de consumo" da tela. */
+  consumo?: string[];
 };
 export type ConferenciaCaucao = Apontamento | { tipo: "ok"; texto: string };
 
@@ -520,6 +522,13 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
       else semPar = "sem_recibo";
     } else conferirPar(recibo, unicos, ap, ok, explicados.has(contrato));
     const caucao = r0 ? conferirCaucao(recibo, unicos) : undefined;
+    // O mesmo texto no recibo e no extrato aparece uma vez só.
+    const consumo = [
+      ...new Set([
+        ...(recibo?.linhas ?? []).filter((l) => ehDiferencaConsumo(l.historico)).map((l) => `"${l.historico}" (${reais(l.debito || l.credito)})`),
+        ...unicos.flatMap((r) => r.linhas).filter((l) => ehDiferencaConsumo(l.historico)).map((l) => `"${l.historico}" (${reais(l.bruto)})`),
+      ]),
+    ];
     if (caucao?.tipo === "ok") ok.push(caucao.texto);
     else if (caucao) ap.push(caucao);
     const parteFaltando = semPar === null && r0 && !explicados.has(contrato) ? parteQueFalta(unicos) : null;
@@ -550,6 +559,7 @@ export function conferir(todosRecibos: Recibo[], todosRepasses: Repasse[], expli
       ...(parteFaltando ? { parteFaltando } : {}),
       ...(duplicadosFora.length ? { duplicados: duplicadosFora } : {}),
       ...(caucao ? { caucao } : {}),
+      ...(consumo.length ? { consumo } : {}),
     });
   }
   const ordem = { divergencia: 0, manual: 1, sem_extrato: 2, sem_recibo: 3, ok: 4 };
