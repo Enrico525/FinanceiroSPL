@@ -98,6 +98,9 @@ export const concluirConferencia = (versao: number) =>
 export const listarConcluidas = () => chamar<ConferenciaConcluida[]>("/api/admin/conferencias");
 /** Só administradores: cópias das caixas dos represados concluídas nos últimos 7 dias (sem decisões). */
 export const listarRepresadosConcluidos = () => chamar<ConferenciaConcluida[]>("/api/admin/represados-concluidos");
+/** Só administradores: a cópia volta para a página Represados (e sai da lista); devolve quantos documentos voltaram. */
+export const devolverRepresados = (id: number) =>
+  chamar<{ ok: true; devolvidos: number }>("/api/admin/represados-concluidos/devolver", { method: "POST", headers: DO_APP, body: JSON.stringify({ id }) });
 export const salvarConferencia = (pedido: PedidoConferencia) =>
   chamar<{ versao: number }>("/api/conferencia", { method: "POST", headers: DO_APP, body: JSON.stringify(pedido) });
 

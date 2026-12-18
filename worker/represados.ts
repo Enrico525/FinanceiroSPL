@@ -81,6 +81,31 @@ export async function listarRepresadosConcluidos(env: Ambiente): Promise<Confere
   return linhas.map((l) => ({ ...l, decisoes: { removidos: [], liberados: [], separados: [], aceitos: [], escolhas: {}, manuais: [] } }));
 }
 
+/**
+ * Administrador (18/12/2026, pedido do usuário): devolve aos represados a cópia de uma caixa concluída, que volta para a
+ * página Represados, e tira a cópia da lista. Documento idêntico ao que já está no banco (recibo de contrato de outra
+ * caixa, ou cópia já devolvida) não entra de novo. Devolve quantos voltaram; o gatilho loga cada um como "guardou".
+ */
+export async function devolverRepresados(env: Ambiente, id: number, usuario: string): Promise<number> {
+  const [copia] = (await (await supabase(env, `represados_concluidos?id=eq.${id}&select=base`)).json()) as Pick<ConferenciaConcluida, "base">[];
+  if (!copia) return 0;
+  // As duas leituras vêm de jsonb, com as chaves na mesma ordem: o texto igual é o documento igual.
+  const texto = (tipo: string, dados: unknown) => JSON.stringify([tipo, dados]);
+  const ja = new Set(((await (await supabase(env, "represados?select=tipo,dados")).json()) as Represado[]).map((r) => texto(r.tipo, r.dados)));
+  const linhas = [
+    ...copia.base.recibos.map((dados) => ({ tipo: "recibo", dados, guardado_por: usuario })),
+    ...copia.base.repasses.map((dados) => ({ tipo: "repasse", dados, guardado_por: usuario })),
+  ].filter((l) => {
+    const t = texto(l.tipo, l.dados);
+    if (ja.has(t)) return false;
+    ja.add(t); // repetido dentro da própria cópia também entra uma vez só
+    return true;
+  });
+  if (linhas.length) await supabase(env, "represados", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(linhas) });
+  await supabase(env, `represados_concluidos?id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+  return linhas.length;
+}
+
 /** Cópias com mais de `dias` dias (cron da meia-noite), ou todas (sem `dias`: o "Limpar" do administrador). */
 export async function apagarRepresadosConcluidos(env: Ambiente, dias?: number): Promise<void> {
   const filtro = dias === undefined ? "id=gt.0" : `concluida_em=lt.${new Date(Date.now() - dias * 864e5).toISOString()}`;

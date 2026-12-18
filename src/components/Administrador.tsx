@@ -23,6 +23,7 @@ import {
   lerConferencia,
   listarConcluidas,
   listarRepresadosConcluidos,
+  devolverRepresados,
   lerLogs,
   listarUsuarias,
   trocarSenha,
@@ -259,7 +260,19 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
       const marcado = (nomes: string[] = []) => donos.some((d) => nomes.some((n) => nomeSimples(n) === nomeSimples(d)));
       setVendo({ ...c, titulo, caixa: { donos, somarCaucao: marcado(r.somaCaucao), semAvisoBanco: marcado(r.semAvisoBanco) } });
     }, "");
-  /** Lista das concluídas (conferência do dia ou caixas dos represados), com Abrir e Baixar. */
+  // A caixa concluída volta para a página Represados (como antes de concluir) e a cópia sai desta lista.
+  const devolver = (c: ConferenciaConcluida, nomes: string) => {
+    if (!confirm(`Devolver ${nomes} para a página Represados? Os documentos voltam para o banco e saem desta lista.`)) return;
+    fazer(
+      async () => {
+        const { devolvidos } = await devolverRepresados(c.id);
+        setRepConcluidos((l) => l?.filter((x) => x.id !== c.id) ?? null);
+        return devolvidos;
+      },
+      (n) => (n ? `${nomes}: ${n} documento(s) de volta na página Represados.` : `${nomes}: os documentos já estavam na página Represados.`),
+    );
+  };
+  /** Lista das concluídas (conferência do dia ou caixas dos represados), com Abrir e Baixar (e Devolver, nos represados). */
   const listaConcluidas = (itens: ConferenciaConcluida[], arquivo: string, caixa: boolean) => (
     <ul>
       {itens.map((c) => {
@@ -267,10 +280,10 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
         const dia = data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
         const quando = data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
         const titulo = `concluída em ${dia} às ${quando} por ${c.concluida_por}`;
-        const nomes = caixa ? `${[...new Set(c.base.repasses.map((x) => x.proprietario))].join(" + ") || "só recibos"} · ` : "";
+        const nomes = [...new Set(c.base.repasses.map((x) => x.proprietario))].join(" + ") || "só recibos";
         return (
           <li key={c.id}>
-            {dia} {quando} · {c.concluida_por} · {nomes}
+            {dia} {quando} · {c.concluida_por} · {caixa && `${nomes} · `}
             {c.base.repasses.length} extrato(s), {c.base.recibos.length} recibo(s){" "}
             <button type="button" className="botao botao--texto" disabled={ocupado} onClick={() => (caixa ? abrirCaixa(c, titulo) : setVendo({ ...c, titulo }))}>
               Abrir
@@ -278,6 +291,14 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
             <button type="button" className="botao botao--texto" onClick={() => baixar(c, `${arquivo}-${c.concluida_em.slice(0, 10)}-${quando.replace(":", "h")}.json`)}>
               Baixar
             </button>
+            {caixa && (
+              <>
+                {" "}
+                <button type="button" className="botao botao--texto" disabled={ocupado} onClick={() => devolver(c, nomes)}>
+                  Devolver para Represados
+                </button>
+              </>
+            )}
           </li>
         );
       })}
@@ -664,7 +685,7 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
         <h3>Represados concluídos nos últimos 7 dias</h3>
         <p className="caso__meta">
           Cópia de cada caixa dos represados apagada do banco (Concluir e apagar, apagar de um nome ou pedido pelo Telegram), da mais nova para a
-          mais antiga. Cada uma fica 7 dias; "Abrir" confere de novo como na página Represados.
+          mais antiga. Cada uma fica 7 dias; "Abrir" confere de novo como na página Represados e "Devolver para Represados" põe a caixa de volta lá.
         </p>
         <button type="button" className="botao botao--secundario" disabled={ocupado} onClick={verRepConcluidos}>
           {repConcluidos ? "Atualizar a lista" : "Ver os represados concluídos"}

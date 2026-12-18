@@ -862,6 +862,47 @@ describe("área do administrador", () => {
       expect(new Headers(doBanco()[3].init.headers).get("X-Usuario")).toBe(EMAIL);
     });
 
+    it("devolver aos represados: qualquer administrador; documento que já está no banco não entra de novo", async () => {
+      const R1 = { contrato: "10", n: 1 };
+      const P1 = { contrato: "10", n: 2 };
+      let copias = [{ base: { recibos: [R1], repasses: [P1, P1], anteriores: [] } }];
+      const fetchAntes = globalThis.fetch;
+      globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+        if (!init.method && url.includes("represados_concluidos?id=eq.4&select=base")) {
+          chamadas.push({ url, init });
+          return Response.json(copias);
+        }
+        if (!init.method && url.endsWith("represados?select=tipo,dados")) {
+          chamadas.push({ url, init });
+          return Response.json([{ tipo: "recibo", dados: R1 }]);
+        }
+        return fetchAntes(url, init);
+      }) as typeof fetch;
+      try {
+        usuaria = { id: ID, email: EMAIL };
+        expect((await chamar("/api/admin/represados-concluidos/devolver", { id: 4 }, NOMEADA)).status).toBe(404); // não é administrador
+        usuaria = { id: ID, email: EMAIL, app_metadata: { admin: true } };
+        expect((await chamar("/api/admin/represados-concluidos/devolver", { id: "4" }, NOMEADA)).status).toBe(400);
+        expect(doBanco()).toEqual([]);
+        const r = await chamar("/api/admin/represados-concluidos/devolver", { id: 4 }, NOMEADA);
+        expect(await r.json()).toEqual({ ok: true, devolvidos: 1 });
+        expect(doBanco().map((c) => [c.init.method ?? "GET", c.url.split("/rest/v1/")[1]])).toEqual([
+          ["GET", "represados_concluidos?id=eq.4&select=base"],
+          ["GET", "represados?select=tipo,dados"],
+          ["POST", "represados"],
+          ["DELETE", "represados_concluidos?id=eq.4"],
+        ]);
+        expect(JSON.parse(doBanco()[2].init.body as string)).toEqual([{ tipo: "repasse", dados: P1, guardado_por: EMAIL }]);
+        // Já devolvida (outra pessoa foi antes): nada muda.
+        copias = [];
+        chamadas.length = 0;
+        expect(await (await chamar("/api/admin/represados-concluidos/devolver", { id: 4 }, NOMEADA)).json()).toEqual({ ok: true, devolvidos: 0 });
+        expect(doBanco().map((c) => c.init.method ?? "GET")).toEqual(["GET"]);
+      } finally {
+        globalThis.fetch = fetchAntes;
+      }
+    });
+
     it("pedir para apagar: Telegram com link assinado; só principal/master apaga pelo link, e só os ids dele", async () => {
       const TG = { ...NOMEADA, TELEGRAM_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" };
       usuaria = { id: ID, email: EMAIL, app_metadata: { paginas: ["represados"] } };
