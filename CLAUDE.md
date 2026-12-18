@@ -340,7 +340,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   no NIDO e o app compara com o "Total a repassar" (`compararComNido`). Bate: ✓. Não bate: mostra a diferença e o que
   tem exatamente esse valor entre o que ficou fora da soma (duas versões, duplicidade, já pago antes, represado da
   leva, excluído, caução, **parte de proprietário que falta em contrato partilhado**) ou entrou a mais (lançamento manual, já pago
-  liberado), item a item ou um motivo inteiro. Sem nenhum dos dois, procura pares e trios de itens de motivos
+  liberado, e desde 18/12/2026 cada extrato da soma, que o NIDO pode não ter posto no lote), item a item ou um motivo inteiro. Sem nenhum dos dois, procura pares e trios de itens de motivos
   quaisquer que somam a diferença (18/12/2026, pedido do usuário; até 5, trios só com até 150 itens) e mostra como
   "possível, pode ser coincidência"; com combinação achada, não manda o alerta do Telegram. A parte que falta é estimada pelo que sobra de cada lançamento depois
   das partes enviadas (`parteQueFalta`, folga de 1 centavo por lançamento; só quando a falta não tem motivo conhecido;
