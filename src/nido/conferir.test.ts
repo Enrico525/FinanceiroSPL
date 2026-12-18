@@ -624,6 +624,16 @@ Total de débitos e créditos Total de débitos e créditos   0,00 0,00   4.000,
     ]);
   });
 
+  it("seguro condominial só pode ser repassado à FX e à CAVA", () => {
+    const r = linhasRecibo([["Seguro condominial 2/6", 3137, 0]]);
+    const p = linhasRepasse([["Seguro condominial 2/6", 3137, true]]);
+    const cava = { ...p, proprietario: "CAVA EMPREENDIMENTOS IMOBILIÁRIOS E PARTICIPAÇÕES LTDA" };
+    expect(textos([r], [cava])).toEqual([]);
+    expect(textos([r], [p])).toEqual([
+      'divergencia: Seguro condominial ("Seguro condominial 2/6", R$ 31,37) repassado a DONO: só FX e CAVA recebem.',
+    ]);
+  });
+
   it("taxa de repasse, renovação e vistoria podem ser descontadas do proprietário", () => {
     const p = linhasRepasse([["Taxa de Repasse", 1000, false], ["Taxa de Renovação", 20000, false], ["Vistoria", 15000, false]]);
     expect(textos([RECIBO_NORMAL], [p])).toEqual([]);

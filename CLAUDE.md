@@ -138,6 +138,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   ficam juntas, cada uma com "Repasse i de n · extrato nº", e uma linha de soma em destaque (tela e impressão). Os
   totais não mudam; cada repasse continua com Excluir e troca de conta próprios. A agência é comparada só pelos 4
   primeiros números (03/12/2026: no 11973 o NIDO trouxe "2423" num extrato e "2423-6" nos outros).
+- Seguro condominial (18/12/2026, pedido do usuário): é repassado só à FX e à CAVA (`RECEBEM_SEGURO_CONDOMINIAL` em
+  `src/nido/conferir.ts`, nomes como no extrato); repassado a elas fica certo (antes ia para conferência manual), a
+  qualquer outro proprietário é divergência. Os outros seguros repassados continuam em conferência manual.
 - Contas PG Special (18/12/2026, pedido do usuário): deixou de ir sempre para conferência manual; certo fica ok,
   errado continua com o selo. Na tela de resultado sai das seções de status para um card próprio "Contas PG Special"
   (selo Certo/Com divergência em cada contrato) e um quadradinho no placar; relatório e totais não mudam.

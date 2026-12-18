@@ -63,6 +63,9 @@ const ehAluguelDoContrato = (h: string) => ehAluguel(h) && !ehDoCondominio(h);
 const ehMultaDoAluguel = (h: string) => ehMulta(h) && !ehDoCondominio(h);
 const ehIrrf = (h: string) => /^irrf/i.test(h);
 const ehSeguro = (h: string) => /^seguro/i.test(h);
+const ehSeguroCondominial = (h: string) => /^seguro cond/i.test(h);
+// Seguro condominial é repassado só a estas duas empresas (18/12/2026, pedido do usuário; nomes como no extrato, via nomeSimples).
+export const RECEBEM_SEGURO_CONDOMINIAL = ["fxempreendimentosimobiliariosltda", "cavaempreendimentosimobiliarioseparticipacoesltda"];
 const ehDiferenca = (h: string) => /diferen[cç]a/i.test(h);
 // Pagos pelo inquilino e retidos pela imobiliária: nunca vão ao proprietário.
 const ehRetidoNoRecibo = (h: string) =>
@@ -273,9 +276,16 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
     const retido = ehRetidoNoRecibo(h) || (modo === "special" && !repassaEmSpecial(h));
     const naoRepassaMulta = ehMulta(h) && !!intermediacao;
     if (retido || naoRepassaMulta) {
-      if (tirar(valor, vaiComoCredito, h)) {
+      const achado = tirar(valor, vaiComoCredito, h);
+      if (achado) {
+        const recebem = repasses.filter((r) => r.linhas.some((x) => x.historico === achado.historico && x.credito > x.debito));
+        if (ehSeguroCondominial(h) || ehSeguroCondominial(achado.historico)) {
+          const fora = recebem.filter((r) => !RECEBEM_SEGURO_CONDOMINIAL.includes(nomeSimples(r.proprietario)));
+          if (fora.length) div(`Seguro condominial ("${h}", ${reais(valor)}) repassado a ${fora.map((r) => r.proprietario).join(", ")}: só FX e CAVA recebem.`);
+          else ok.push(`Seguro condominial ("${h}", ${reais(valor)}) repassado ao proprietário (regra da FX e da CAVA).`);
+        }
         // Seguro normalmente fica retido, mas há casos em que é repassado: decisão manual.
-        if (ehSeguro(h))
+        else if (ehSeguro(h))
           ap.push({ tipo: "manual", texto: `Seguro repassado ("${h}", ${reais(valor)}): verificar se é um caso de repasse.` });
         else
           div(
