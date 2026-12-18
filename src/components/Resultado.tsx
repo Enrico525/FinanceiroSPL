@@ -413,6 +413,8 @@ function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somar
                       <td>
                         <strong className="pagamentos__destaque">{c.contrato}</strong>
                         <span className="caso__meta">{c.competencia && `comp. ${c.competencia}`}</span>
+                        {/* Caixa marcada, só na impressão: rua, número e unidade (o que vem antes do bairro). */}
+                        {somarCaucao && <span className="caso__meta so-impressao">{(enderecoDe.get(r.id) ?? "").split(",")[0].trim()}</span>}
                         {junto && <span className="caso__meta">Repasse {i + 1} de {grupo.length} · extrato nº {r.id.split("|")[0]}</span>}
                         {c.status !== "ok" && !c.aceito && <span className={`selo selo--${c.status === "divergencia" ? "divergencia" : "manual"}`}>{titulo[c.status]}</span>}
                       </td>
