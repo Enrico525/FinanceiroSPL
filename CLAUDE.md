@@ -142,7 +142,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   `src/nido/conferir.ts`, nomes como no extrato); repassado a elas fica certo (antes ia para conferência manual), a
   qualquer outro proprietário é divergência. Os outros seguros repassados continuam em conferência manual.
 - Contas PG Special (18/12/2026, pedido do usuário): deixou de ir sempre para conferência manual; certo fica ok,
-  errado continua com o selo. Na tela de resultado sai das seções de status para um card próprio "Contas PG Special"
+  errado continua com o selo. Na tela de resultado sai das seções de status para um card próprio "Contas PG Special", logo abaixo de "Conferir manualmente"
   (selo Certo/Com divergência em cada contrato, e lembrete para dar uma olhada mesmo nos certos);
   cada contrato do card tem a caixa "Dei uma olhada" e o "Ver relatório de repasses" só libera com todas marcadas
   (só na memória da tela: recarregar ou outra pessoa na conferência compartilhada marca de novo) e um quadradinho no placar; relatório e totais não mudam.
