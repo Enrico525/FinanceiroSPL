@@ -659,6 +659,9 @@ Total de débitos e créditos Total de débitos e créditos   0,00 0,00   4.000,
     expect(textos([r], [p])).toEqual([]);
     expect(textos([r], [REPASSE_NORMAL])).toEqual([]);
     expect(textos([RECIBO_NORMAL], [p])).toEqual([]);
+    // Lista para o card "Diferença de consumo": o mesmo lançamento no recibo e no extrato sai uma vez.
+    expect(conferir([r], [p])[0].consumo?.map((t) => t.replace(/\u00a0/g, " "))).toEqual(['"Diferença consumos outubro" (R$ 60,77)']);
+    expect(conferir([RECIBO_NORMAL], [REPASSE_NORMAL])[0].consumo).toBeUndefined();
   });
 
   it("débito ao proprietário sem origem no recibo é só aviso", () => {
