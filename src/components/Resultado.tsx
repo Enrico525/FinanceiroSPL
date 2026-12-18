@@ -1071,6 +1071,24 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
           </button>
         </p>
       )}
+      {/* O marcado vai para "Sem divergência" (fechada): o desfazer fica aqui à vista também. */}
+      {casos.some((c) => c.aceito) && (
+        <div className="alerta nao-imprimir">
+          <p>Conferidos manualmente (foram para “Sem divergência”):</p>
+          <ul>
+            {casos
+              .filter((c) => c.aceito)
+              .map((c) => (
+                <li key={id(c)}>
+                  Contrato {c.contrato} · venc. {c.vencimento}{" "}
+                  <button type="button" className="botao botao--texto" onClick={() => aceitar(c, false)}>
+                    Desfazer
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
       <ul className="placar" role="status">
         {secoes.map((s) => (
           <li key={s.status} className={`placar__item placar__item--${s.status}`}>
