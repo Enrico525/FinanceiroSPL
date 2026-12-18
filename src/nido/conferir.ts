@@ -67,6 +67,8 @@ const ehSeguroCondominial = (h: string) => /^seguro cond/i.test(h);
 // Seguro condominial é repassado só a estas duas empresas (18/12/2026, pedido do usuário; nomes como no extrato, via nomeSimples).
 export const RECEBEM_SEGURO_CONDOMINIAL = ["fxempreendimentosimobiliariosltda", "cavaempreendimentosimobiliarioseparticipacoesltda"];
 const ehDiferenca = (h: string) => /diferen[cç]a/i.test(h);
+// Diferença de consumo não cabe ao financeiro conferir: passa como certa (pedido do usuário, 18/12/2026).
+const ehDiferencaConsumo = (h: string) => /diferen[cç]a.*consumo/i.test(h);
 // Pagos pelo inquilino e retidos pela imobiliária: nunca vão ao proprietário.
 const ehRetidoNoRecibo = (h: string) =>
   ehSeguro(h) ||
@@ -160,7 +162,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
   const porLinha = agruparLinhas(repasses);
   const linhas = [...porLinha.values()].map((partes) => partes[0]);
   for (const l of linhas)
-    if (ehDiferenca(l.historico))
+    if (ehDiferenca(l.historico) && !ehDiferencaConsumo(l.historico))
       ap.push({ tipo: "manual", texto: `"${l.historico}" (${reais(l.bruto)}) no extrato: conferir manualmente.` });
   let parcial = false;
   for (const partes of porLinha.values()) {
@@ -269,7 +271,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
     if (caucaoAParte(h)) continue;
     if (ehDiferenca(h)) {
       // Se também estiver no extrato, o apontamento manual já sai pelas linhas do extrato.
-      if (!tirar(valor, vaiComoCredito, h))
+      if (!tirar(valor, vaiComoCredito, h) && !ehDiferencaConsumo(h))
         ap.push({ tipo: "manual", texto: `"${h}" (${reais(valor)}) no recibo: conferir manualmente.` });
       continue;
     }

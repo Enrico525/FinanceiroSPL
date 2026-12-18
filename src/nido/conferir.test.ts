@@ -640,10 +640,18 @@ Total de débitos e créditos Total de débitos e créditos   0,00 0,00   4.000,
   });
 
   it("lançamento com 'diferença' vai para conferência manual", () => {
+    const r = linhasRecibo([["Diferença de aluguel", 6077, 0]]);
+    const p = linhasRepasse([["Diferença de aluguel", 6077, true]]);
+    expect(textos([r], [p])).toEqual(['manual: "Diferença de aluguel" (R$ 60,77) no extrato: conferir manualmente.']);
+    expect(textos([r], [REPASSE_NORMAL])).toEqual(['manual: "Diferença de aluguel" (R$ 60,77) no recibo: conferir manualmente.']);
+  });
+
+  it("diferença de consumo passa como certa, com ou sem repasse", () => {
     const r = linhasRecibo([["Diferença consumos outubro", 6077, 0]]);
     const p = linhasRepasse([["Diferença consumos outubro", 6077, true]]);
-    expect(textos([r], [p])).toEqual(['manual: "Diferença consumos outubro" (R$ 60,77) no extrato: conferir manualmente.']);
-    expect(textos([r], [REPASSE_NORMAL])).toEqual(['manual: "Diferença consumos outubro" (R$ 60,77) no recibo: conferir manualmente.']);
+    expect(textos([r], [p])).toEqual([]);
+    expect(textos([r], [REPASSE_NORMAL])).toEqual([]);
+    expect(textos([RECIBO_NORMAL], [p])).toEqual([]);
   });
 
   it("débito ao proprietário sem origem no recibo é só aviso", () => {
