@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { flushSync } from "react-dom";
-import { CONTA_BRADESCO, CONTA_ITAU, SEM_BANCO_ESCOLHIDO, caucaoDe, chaveRepasse, compararComNido, ehContasPgSpecial, type Candidato, idRepasse, local, nomeSimples, contaDeSaida, contaDoRepasse, reais, somarRepresados, totais, totalDoDia, type Caso, type ConferenciaCaucao, type Conta, type JaPago, type Manual } from "../nido/conferir";
+import { CONTA_BRADESCO, CONTA_ITAU, SEM_BANCO_ESCOLHIDO, caucaoDe, chaveRepasse, compararComNido, copiasRepetidas, ehContasPgSpecial, type Candidato, idRepasse, local, nomeSimples, contaDeSaida, contaDoRepasse, reais, somarRepresados, totais, totalDoDia, type Caso, type ConferenciaCaucao, type Conta, type JaPago, type Manual } from "../nido/conferir";
 import { valorDigitado, type Repasse } from "../nido/ler";
 import type { Modo } from "../App";
 import { normalizarNome } from "../../shared/credenciais";
@@ -359,6 +359,12 @@ function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somar
     ...todos.flatMap((c) => (c.duplicados ?? []).map((d) => ({ motivo: "Repasse em duplicidade", contrato: c.contrato, descricao: extrato(d), valor: d.valor }))),
     ...jaPagos.filter((j) => !j.liberado).map((j) => ({ motivo: "Já pago em lote anterior", contrato: j.contrato, descricao: extrato(j), valor: j.valor })),
     ...excluidos.map((r) => ({ motivo: "Excluído pela pessoa", contrato: r.contrato, descricao: extrato(r), valor: r.pago })),
+    ...copiasRepetidas(extratos, new Set(todos.flatMap((c) => c.repasses.map((r) => r.id)))).map((r) => ({
+      motivo: "Extrato repetido nos PDFs (cópia idêntica, contada uma vez)",
+      contrato: r.contrato,
+      descricao: `${extrato(r)} · ${local(r)}`,
+      valor: r.pago,
+    })),
     ...todos.flatMap((c) =>
       c.parteFaltando && c.parteFaltando.valor > 0
         ? [{ motivo: "Falta o extrato de proprietário (partilhado)", contrato: c.contrato, descricao: "parte de quem não veio nos PDFs, estimada pelos extratos enviados", ...c.parteFaltando }]

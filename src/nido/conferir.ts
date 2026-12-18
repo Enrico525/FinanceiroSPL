@@ -419,6 +419,13 @@ export function totais(casos: Caso[], escolhas: Record<string, Conta> = {}, manu
 export const idRepasse = (r: Repasse) => `${r.numero}|${r.proprietario}`;
 
 /**
+ * Cópia idêntica de um extrato que está na soma (o mesmo PDF baixado duas vezes, 12614 em 18/12/2026): conta uma vez
+ * só, mas quem soma à mão conta as duas. Para a comparação com o NIDO. `naSoma`: ids dos extratos na soma.
+ */
+export const copiasRepetidas = (extratos: Repasse[], naSoma: Set<string>) =>
+  extratos.filter((r, i, a) => naSoma.has(idRepasse(r)) && a.findIndex((x) => idRepasse(x) === idRepasse(r)) !== i);
+
+/**
  * Extrato que já veio num lote anterior já pago (mesmo número e proprietário, valor igual ou não): o NIDO pode
  * mostrar de novo um repasse já pago quando o lote fica aberto (14793, 17/11/2026). Fica fora da soma até a pessoa liberar.
  */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caixaDoExtrato, caucaoDe, somarRepresados, totalDoDia, extratosSemDestino, compararComNido, parteQueFalta, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
+import { caixaDoExtrato, caucaoDe, somarRepresados, totalDoDia, extratosSemDestino, compararComNido, copiasRepetidas, parteQueFalta, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
 import { lerRepasses, type LinhaRepasse, type Recibo, type Repasse } from "./ler";
 
 const V = "05/11/2026";
@@ -768,6 +768,12 @@ describe("total do NIDO × soma do app", () => {
     { motivo: "Depósito caução", contrato: "2", descricao: "", valor: 4000 },
   ];
   const manual = [{ motivo: "Lançamento manual", contrato: "", descricao: "", valor: 500 }];
+
+  it("cópia idêntica de extrato na soma vira candidata (conta uma vez, a soma à mão conta duas)", () => {
+    const a = repasse([["Aluguel", 93374, false]], { numero: "364164" });
+    const b = repasse([["Aluguel", 50000, false]], { numero: "2" });
+    expect(copiasRepetidas([a, b, { ...a, arquivo: "outro.pdf" }, b], new Set([idRepasse(a)]))).toEqual([{ ...a, arquivo: "outro.pdf" }]);
+  });
 
   it("bate certinho: diferença zero e nada a explicar", () => {
     expect(compararComNido(100000, 100000, fora, manual)).toEqual({ diferenca: 0, candidatos: [], explica: { itens: [], grupos: [], combinacoes: [] } });
