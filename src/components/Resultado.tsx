@@ -1163,6 +1163,14 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
             <p className="nota">
               <strong>Lembrete: mesmo os certos, dê uma olhada rápida em cada um e marque “Dei uma olhada”; sem isso o relatório não abre.</strong> Aluguel, multa/juros, abono e IRRF vão ao proprietário; condomínio, IPTU e o resto ficam retidos.
             </p>
+            <label>
+              <input
+                type="checkbox"
+                checked={faltaOlhar === 0}
+                onChange={(e) => setOlhados(new Set(e.target.checked ? special.map(id) : []))}
+              />{" "}
+              Marcar todos como “Dei uma olhada”
+            </label>
             <ul className="casos">
               {special.map((c) => (
                 <CartaoCaso key={id(c)} comStatus olhado={olhados.has(id(c))} aoOlhar={(sim) => olhar(c, sim)} c={c} aoAceitar={(sim) => aceitar(c, sim)} aoRemoverRepasse={aoRemoverRepasse} />

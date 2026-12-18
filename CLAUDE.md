@@ -144,7 +144,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Contas PG Special (18/12/2026, pedido do usuário): deixou de ir sempre para conferência manual; certo fica ok,
   errado continua com o selo. Na tela de resultado sai das seções de status para um card próprio "Contas PG Special", logo abaixo de "Conferir manualmente"
   (selo Certo/Com divergência em cada contrato, e lembrete para dar uma olhada mesmo nos certos);
-  cada contrato do card tem a caixa "Dei uma olhada" e o "Ver relatório de repasses" só libera com todas marcadas
+  cada contrato do card tem a caixa "Dei uma olhada" (e uma "Marcar todos" no topo do card, pedido do usuário em 18/12/2026) e o "Ver relatório de repasses" só libera com todas marcadas
   (só na memória da tela: recarregar ou outra pessoa na conferência compartilhada marca de novo) e um quadradinho no placar; relatório e totais não mudam.
 - Diferença de consumo (18/12/2026, pedido do usuário): não cabe ao financeiro conferir, então qualquer lançamento
   "Diferença"/"Dif." seguido de consumo, água, gás, luz ou energia (ex.: "Desconto ref. diferença água setembro", 14782) passa como certo (no recibo, no extrato ou nos dois). As outras "diferenças" continuam em
