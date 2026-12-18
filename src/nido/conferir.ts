@@ -68,7 +68,7 @@ const ehSeguroCondominial = (h: string) => /^seguro cond/i.test(h);
 export const RECEBEM_SEGURO_CONDOMINIAL = ["fxempreendimentosimobiliariosltda", "cavaempreendimentosimobiliarioseparticipacoesltda"];
 const ehDiferenca = (h: string) => /diferen[cç]a/i.test(h);
 // Diferença de consumo não cabe ao financeiro conferir: passa como certa (pedido do usuário, 18/12/2026).
-const ehDiferencaConsumo = (h: string) => /diferen[cç]a.*consumo/i.test(h);
+const ehDiferencaConsumo = (h: string) => /\bdif(eren[cç]a|\.|\b).*consumo/i.test(h);
 // Pagos pelo inquilino e retidos pela imobiliária: nunca vão ao proprietário.
 const ehRetidoNoRecibo = (h: string) =>
   ehSeguro(h) ||
@@ -269,9 +269,13 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
       continue;
     }
     if (caucaoAParte(h)) continue;
+    if (ehDiferencaConsumo(h)) {
+      tirar(valor, vaiComoCredito, h);
+      continue;
+    }
     if (ehDiferenca(h)) {
       // Se também estiver no extrato, o apontamento manual já sai pelas linhas do extrato.
-      if (!tirar(valor, vaiComoCredito, h) && !ehDiferencaConsumo(h))
+      if (!tirar(valor, vaiComoCredito, h))
         ap.push({ tipo: "manual", texto: `"${h}" (${reais(valor)}) no recibo: conferir manualmente.` });
       continue;
     }
@@ -308,7 +312,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
   }
 
   for (const l of livres)
-    if (ehDiferenca(l.historico) || caucaoAParte(l.historico)) continue;
+    if (ehDiferenca(l.historico) || ehDiferencaConsumo(l.historico) || caucaoAParte(l.historico)) continue;
     else if (l.credito > l.debito) div(`Crédito ao proprietário sem correspondente no recibo: "${l.historico}" ${reais(l.bruto)}.`);
     else if (l.debito > l.credito && !ehDebitoPrevisto(l.historico))
       ap.push({ tipo: "aviso", texto: `Débito ao proprietário sem origem no recibo: "${l.historico}" ${reais(l.bruto)}.` });

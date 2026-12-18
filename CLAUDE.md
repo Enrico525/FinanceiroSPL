@@ -147,7 +147,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   cada contrato do card tem a caixa "Dei uma olhada" e o "Ver relatório de repasses" só libera com todas marcadas
   (só na memória da tela: recarregar ou outra pessoa na conferência compartilhada marca de novo) e um quadradinho no placar; relatório e totais não mudam.
 - Diferença de consumo (18/12/2026, pedido do usuário): não cabe ao financeiro conferir, então qualquer lançamento
-  "Diferença … consumo" passa como certo (no recibo, no extrato ou nos dois). As outras "diferenças" continuam em
+  "Diferença … consumo" ou "Dif. consumo" passa como certo (no recibo, no extrato ou nos dois). As outras "diferenças" continuam em
   conferência manual.
 - Taxa de intermediação (11/2026): o normal é 100% do aluguel, mas varia conforme o acordo (fora do PDF); diferente
   de 100% continua indo para conferência manual.
