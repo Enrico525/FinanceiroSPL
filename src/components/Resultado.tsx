@@ -6,7 +6,7 @@ import type { Modo } from "../App";
 import { normalizarNome } from "../../shared/credenciais";
 import { alertar } from "../alerta";
 import { PlanilhaRepasse } from "./PlanilhaRepasse";
-import { numeroDe, ruaDe } from "../planilhaRepasse";
+import { ruaDe } from "../planilhaRepasse";
 
 // O NIDO às vezes traz a Descrição só com "***" (cadastro sem observação): sem letra nem número, não conta.
 // O cadastro do NIDO às vezes numera o titular ("1 - José", 15188): o número sai.
@@ -363,10 +363,8 @@ function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somar
   );
   // Caixa marcada: rua e número do extrato (sem unidade), para agrupar as tabelas na tela.
   const enderecoDe = new Map(extratos.map((x) => [idRepasse(x), x.endereco]));
-  const ruaDo = (p: (typeof pagamentos)[number]) => {
-    const end = enderecoDe.get(p.r.id) ?? "";
-    return [ruaDe(end), numeroDe(end) && `Nº ${numeroDe(end)}`].filter(Boolean).join(", ");
-  };
+  // O NIDO escreve "R Exemplo Nº 1 - Und. 2, Bairro…": o que vem antes do " - " já tem a rua e o número.
+  const ruaDo = (p: (typeof pagamentos)[number]) => ruaDe(enderecoDe.get(p.r.id) ?? "");
   const porRua = somarCaucao ? [...pagamentos].sort((a, b) => ruaDo(a).localeCompare(ruaDo(b), "pt-BR", { numeric: true })) : pagamentos;
   const tabelas = (pags: typeof pagamentos, porRua: boolean) =>
     ([CONTA_ITAU, CONTA_BRADESCO, ""] as const).map((conta) => {
