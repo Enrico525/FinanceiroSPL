@@ -178,20 +178,20 @@ function CompararNido({ app, extratos, faltam, sobram }: { app: number; extratos
   return (
     <div className="comparar nao-imprimir">
       <label className="campo">
-        Total do lote no NIDO (para comparar com a soma do app)
+        Total do lote no NIDO (para comparar com o total do dia: repasses, represados e caução)
         <input inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)} onBlur={avisar} onKeyDown={(e) => e.key === "Enter" && avisar()} placeholder="Ex.: 152.340,77" />
       </label>
       {texto.trim() && nido === null && <p className="erro">Digite só o valor, ex.: 152.340,77.</p>}
       {nido !== null && r?.diferenca === 0 && (
         <p className="comparar__ok" role="status">
-          ✓ Bate certinho: o NIDO e o app somam {reais(nido)}.
+          ✓ Bate certinho: o NIDO e o total do dia somam {reais(nido)}.
         </p>
       )}
       {nido !== null && r && r.diferenca !== 0 && (
         <div className="alerta" role="status">
           <p>
-            <strong>Não bate:</strong> o app soma <strong>{reais(Math.abs(r.diferenca))}</strong> a {r.diferenca > 0 ? "menos" : "mais"} que o
-            NIDO (NIDO {reais(nido)} · app {reais(app)}).
+            <strong>Não bate:</strong> o total do dia no app tem <strong>{reais(Math.abs(r.diferenca))}</strong> a {r.diferenca > 0 ? "menos" : "mais"} que o
+            NIDO (NIDO {reais(nido)} · total do dia {reais(app)}).
           </p>
           {r.explica.itens.length + r.explica.grupos.length > 0 ? (
             <>
@@ -358,14 +358,12 @@ function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somar
     ...todos.flatMap((c) => (c.versoes ?? []).map((v) => ({ motivo: "Extrato em duas versões", contrato: c.contrato, descricao: extrato(v), valor: v.valor }))),
     ...todos.flatMap((c) => (c.duplicados ?? []).map((d) => ({ motivo: "Repasse em duplicidade", contrato: c.contrato, descricao: extrato(d), valor: d.valor }))),
     ...jaPagos.filter((j) => !j.liberado).map((j) => ({ motivo: "Já pago em lote anterior", contrato: j.contrato, descricao: extrato(j), valor: j.valor })),
-    ...represados.map((r) => ({ motivo: "Represado desta leva", contrato: r.contrato, descricao: extrato(r), valor: r.pago })),
     ...excluidos.map((r) => ({ motivo: "Excluído pela pessoa", contrato: r.contrato, descricao: extrato(r), valor: r.pago })),
     ...todos.flatMap((c) =>
       c.parteFaltando && c.parteFaltando.valor > 0
         ? [{ motivo: "Falta o extrato de proprietário (partilhado)", contrato: c.contrato, descricao: "parte de quem não veio nos PDFs, estimada pelos extratos enviados", ...c.parteFaltando }]
         : [],
     ),
-    ...todos.flatMap((c) => c.repasses.filter((r) => r.caucao).map((r) => ({ motivo: "Depósito caução", contrato: c.contrato, descricao: r.proprietario, valor: r.caucao }))),
   ];
   const aMais: Candidato[] = [
     ...manuais.map((m) => ({ motivo: "Lançamento manual", contrato: "", descricao: NOME_CONTA[m.conta], valor: m.valor })),
@@ -374,6 +372,11 @@ function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somar
     ...lista.flatMap((c) =>
       c.repasses.filter((r) => r.valor - r.caucao).map((r) => ({ motivo: "Extrato na soma (talvez fora do lote do NIDO)", contrato: c.contrato, descricao: r.proprietario, valor: r.valor - r.caucao })),
     ),
+    // A comparação é com o total do dia: represados e caução estão nele, mas o lote do NIDO pode não ter.
+    ...represados
+      .filter((r) => r.pago - caucaoDe(r))
+      .map((r) => ({ motivo: "Represado desta leva (no total do dia)", contrato: r.contrato, descricao: extrato(r), valor: r.pago - caucaoDe(r) })),
+    ...caucoes.map((c) => ({ motivo: "Depósito caução (no total do dia)", contrato: c.contrato, descricao: `${c.proprietario}${c.represado ? " · represado" : ""}`, valor: c.valor })),
   ];
   const pagamentos = lista
     .flatMap((c) => c.repasses.map((r) => ({ c, r, conta: contaDoRepasse(c.contrato, r, escolhas) })))
@@ -702,7 +705,7 @@ function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somar
               {manuaisDaqui.length > 0 && ` mais ${manuaisDaqui.length} lançamento(s) manual(is), que somam ${reais(t.manual)}`}.
             </p>
             {!filtro && !dono ? (
-              <CompararNido app={t.geral} extratos={t.repasses} faltam={foraDaSoma} sobram={aMais} />
+              <CompararNido app={totalDoDia(t.geral, t.caucao.valor, somaRep)} extratos={t.repasses} faltam={foraDaSoma} sobram={aMais} />
             ) : (
               <p className="caso__meta nao-imprimir">Para comparar com o total do lote no NIDO, volte para “Todos”.</p>
             )}

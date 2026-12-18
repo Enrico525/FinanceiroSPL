@@ -337,10 +337,12 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   apaga) e limpa a aba. Cada mensagem vai com um selo HMAC (`SESSION_SECRET` + e-mail): o Worker só apaga as da própria
   pessoa. Encerrado pela pessoa, o bot avisa "encerrou o chamado". O `/fechar` só age com a aba dela aberta.
 - Total do NIDO × soma do app (02/12/2026): no relatório (só em "Todos", só na tela), a pessoa digita o total do lote
-  no NIDO e o app compara com o "Total a repassar" (`compararComNido`). Bate: ✓. Não bate: mostra a diferença e o que
-  tem exatamente esse valor entre o que ficou fora da soma (duas versões, duplicidade, já pago antes, represado da
-  leva, excluído, caução, **parte de proprietário que falta em contrato partilhado**) ou entrou a mais (lançamento manual, já pago
-  liberado, e desde 18/12/2026 cada extrato da soma, que o NIDO pode não ter posto no lote), item a item ou um motivo inteiro. Sem nenhum dos dois, procura pares e trios de itens de motivos
+  no NIDO e o app compara com o "Total do dia" (repasses + represados da leva + toda a caução; era o "Total a
+  repassar" até 18/12/2026, pedido do usuário) (`compararComNido`). Bate: ✓. Não bate: mostra a diferença e o que
+  tem exatamente esse valor entre o que ficou fora da soma (duas versões, duplicidade, já pago antes,
+  excluído, **parte de proprietário que falta em contrato partilhado**) ou entrou a mais (lançamento manual, já pago
+  liberado, e desde 18/12/2026 cada extrato da soma, cada represado da leva e cada caução, que o NIDO pode não ter posto
+  no lote), item a item ou um motivo inteiro. Sem nenhum dos dois, procura pares e trios de itens de motivos
   quaisquer que somam a diferença (18/12/2026, pedido do usuário; até 5, trios só com até 150 itens) e mostra como
   "possível, pode ser coincidência"; com combinação achada, não manda o alerta do Telegram. A parte que falta é estimada pelo que sobra de cada lançamento depois
   das partes enviadas (`parteQueFalta`, folga de 1 centavo por lançamento; só quando a falta não tem motivo conhecido;
