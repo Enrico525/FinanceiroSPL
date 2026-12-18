@@ -1155,7 +1155,9 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
             <summary>
               <h2>Contas PG Special ({special.length})</h2>
             </summary>
-            <p className="nota">Aluguel, multa/juros, abono e IRRF vão ao proprietário; condomínio, IPTU e o resto ficam retidos.</p>
+            <p className="nota">
+              <strong>Lembrete: mesmo os certos, dê uma olhada rápida em cada um.</strong> Aluguel, multa/juros, abono e IRRF vão ao proprietário; condomínio, IPTU e o resto ficam retidos.
+            </p>
             <ul className="casos">
               {special.map((c) => (
                 <CartaoCaso key={id(c)} comStatus c={c} aoAceitar={(sim) => aceitar(c, sim)} aoRemoverRepasse={aoRemoverRepasse} />
