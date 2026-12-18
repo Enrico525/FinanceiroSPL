@@ -92,14 +92,16 @@ export function taxaAdmEsperada(linhas: LinhaRepasse[], taxa: number): number {
 
 type Modo = "normal" | "special" | "pre-cadastro";
 
+export const ehContasPgSpecial = (situacao: string) => nomeSimples(situacao).includes("contaspgspecial");
+
 function regraSituacao(situacao: string): { modo: Modo | null; manual: string | null } {
   const s = nomeSimples(situacao);
   if (s.includes("juridico")) return { modo: null, manual: "Situação Jurídico: analisar manualmente." };
   if (s === "normal" || s.includes("iptupginquilino") || s.includes("garantido")) return { modo: "normal", manual: null };
   if (s.includes("condpginquilino"))
     return { modo: "normal", manual: "Situação Cond. PG Inquilino: conferir manualmente (valores checados abaixo)." };
-  if (s.includes("contaspgspecial"))
-    return { modo: "special", manual: "Situação Contas PG Special: conferir manualmente (valores checados abaixo)." };
+  // Sem conferência manual desde 18/12/2026 (pedido do usuário): certo fica ok; a tela mostra num card à parte.
+  if (ehContasPgSpecial(situacao)) return { modo: "special", manual: null };
   if (s.includes("precadastro")) return { modo: "pre-cadastro", manual: null };
   return { modo: null, manual: `Situação "${situacao}" não prevista: analisar manualmente.` };
 }

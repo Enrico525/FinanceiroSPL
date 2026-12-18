@@ -48,7 +48,7 @@ Cada regra tem teste em `src/nido/conferir.test.ts`. Qualquer mudança aqui prec
 | IPTU PG Inquilino | Conferência automática completa (só retém a taxa ADM) |
 | Aluguel Garantido | Conferência automática; extrato **sem** recibo é normal |
 | Cond. PG Inquilino | Conferência automática **e** separa para conferência manual |
-| Contas PG Special | Repassa aluguel, multa e IRRF descontando a taxa ADM; **retém** condomínio, encargos, taxa de expediente, seguros e IPTU. Também separa para conferência manual |
+| Contas PG Special | Repassa aluguel, multa e IRRF descontando a taxa ADM; **retém** condomínio, encargos, taxa de expediente, seguros e IPTU. Certo fica "Sem divergência" (desde 18/12/2026); na tela, aparece num card próprio "Contas PG Special" |
 | PRE-CADASTRO | Se houver recibo com mesmo proprietário, endereço e contrato: confere que tudo foi repassado **sem** taxa ADM. Sem isso: conferência manual |
 | Jurídico | Separa para conferência manual (confere só as partes dos proprietários e o líquido) |
 | Qualquer outra | Conferência manual (confere só as partes dos proprietários e o líquido) |

@@ -138,6 +138,9 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   ficam juntas, cada uma com "Repasse i de n · extrato nº", e uma linha de soma em destaque (tela e impressão). Os
   totais não mudam; cada repasse continua com Excluir e troca de conta próprios. A agência é comparada só pelos 4
   primeiros números (03/12/2026: no 11973 o NIDO trouxe "2423" num extrato e "2423-6" nos outros).
+- Contas PG Special (18/12/2026, pedido do usuário): deixou de ir sempre para conferência manual; certo fica ok,
+  errado continua com o selo. Na tela de resultado sai das seções de status para um card próprio "Contas PG Special"
+  (selo Certo/Com divergência em cada contrato) e um quadradinho no placar; relatório e totais não mudam.
 - Taxa de intermediação (11/2026): o normal é 100% do aluguel, mas varia conforme o acordo (fora do PDF); diferente
   de 100% continua indo para conferência manual.
 - Taxa Adm no recibo (11/2026): só é certa por acordo do contrato (ex.: 7840), então vira conferência manual.
