@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { CONTA_BRADESCO, CONTA_ITAU, SEM_BANCO_ESCOLHIDO, caucaoDe, chaveRepasse, compararComNido, type Candidato, idRepasse, local, nomeSimples, contaDeSaida, contaDoRepasse, reais, somarRepresados, totais, totalDoDia, type Caso, type ConferenciaCaucao, type Conta, type JaPago, type Manual } from "../nido/conferir";
+import { CONTA_BRADESCO, CONTA_ITAU, SEM_BANCO_ESCOLHIDO, caucaoDe, chaveRepasse, compararComNido, ehContasPgSpecial, type Candidato, idRepasse, local, nomeSimples, contaDeSaida, contaDoRepasse, reais, somarRepresados, totais, totalDoDia, type Caso, type ConferenciaCaucao, type Conta, type JaPago, type Manual } from "../nido/conferir";
 import { valorDigitado, type Repasse } from "../nido/ler";
 import type { Modo } from "../App";
 import { normalizarNome } from "../../shared/credenciais";
@@ -33,10 +33,12 @@ function CartaoCaso({
   c,
   aoAceitar,
   aoRemoverRepasse,
+  comStatus = false,
 }: {
   c: Visto;
   aoAceitar: (aceito: boolean) => void;
   aoRemoverRepasse: (id: string) => void;
+  comStatus?: boolean;
 }) {
   const meta = [
     `venc. ${c.vencimento}`,
@@ -57,6 +59,14 @@ function CartaoCaso({
           <>
             {" "}
             <span className="selo selo--aceito">{ACEITO}</span>
+          </>
+        )}
+        {comStatus && !c.aceito && (
+          <>
+            {" "}
+            <span className={`selo selo--${c.status === "ok" || c.status === "divergencia" ? c.status : "manual"}`}>
+              {c.status === "ok" ? "Certo" : SECOES.find((s) => s.status === c.status)?.titulo}
+            </span>
           </>
         )}
       </p>
@@ -1001,7 +1011,9 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
   const aceitar = (c: Caso, sim: boolean) => aoAceitar(id(c), sim);
   // Um extrato por vez: os demais recibos ficam sem extrato por definição, então essa seção não interessa.
   const secoes = modo === "um" ? SECOES.filter((s) => s.status !== "sem_extrato") : SECOES;
-  const de = (s: Caso["status"]) => casos.filter((c) => c.status === s);
+  // Contas PG Special num card à parte (18/12/2026, pedido do usuário); no relatório e nos totais entram como os outros.
+  const special = casos.filter((c) => ehContasPgSpecial(c.situacao));
+  const de = (s: Caso["status"]) => casos.filter((c) => c.status === s && !ehContasPgSpecial(c.situacao));
   // Caução separada dos represados: a deles entra aqui, marcada, e não no card dos represados.
   const caucoes = [
     ...casos.flatMap((c) => c.repasses.filter((r) => r.caucao).map((r) => ({ id: r.id, contrato: c.contrato, competencia: c.competencia, proprietario: r.proprietario, banco: r.banco, pagamento: r.pagamento, valor: r.caucao, represado: false, conferencia: c.caucao }))),
@@ -1093,6 +1105,11 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
             <strong>{de(s.status).length}</strong> {s.titulo.toLowerCase()}
           </li>
         ))}
+        {special.length > 0 && (
+          <li className="placar__item placar__item--represado">
+            <strong>{special.length}</strong> contas PG Special
+          </li>
+        )}
         {represados.length > 0 && (
           <li className="placar__item placar__item--represado nao-imprimir">
             <strong>{represados.length}</strong>
@@ -1131,6 +1148,22 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
           </section>
         );
       })}
+
+      {special.length > 0 && (
+        <section className="secao--special">
+          <details open={special.some((c) => c.status !== "ok")}>
+            <summary>
+              <h2>Contas PG Special ({special.length})</h2>
+            </summary>
+            <p className="nota">Aluguel, multa/juros, abono e IRRF vão ao proprietário; condomínio, IPTU e o resto ficam retidos.</p>
+            <ul className="casos">
+              {special.map((c) => (
+                <CartaoCaso key={id(c)} comStatus c={c} aoAceitar={(sim) => aceitar(c, sim)} aoRemoverRepasse={aoRemoverRepasse} />
+              ))}
+            </ul>
+          </details>
+        </section>
+      )}
 
       {represados.length > 0 && (
         <section className="secao--manual nao-imprimir" aria-label="Represados fora desta conferência">

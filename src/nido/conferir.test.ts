@@ -359,18 +359,17 @@ describe("conferência recibo × repasse", () => {
     const r = recibo([["Aluguel", 200000, 0], ["IPTU", 30000, 0]]);
     const p = repasse([["Aluguel", 200000, true], ["Taxa ADM./Aluguel", 10000, false]], { situacao: "Contas PG Special" });
     p.linhas.push({ vencimento: V, historico: "IPTU", bruto: 30000, participacao: "100,00", debito: 30000, credito: 30000 });
-    expect(textos([r], [p])).toEqual(["manual: Situação Contas PG Special: conferir manualmente (valores checados abaixo)."]);
+    expect(textos([r], [p])).toEqual([]);
+    expect(status([r], [p])).toEqual(["ok"]);
   });
 
-  it("Contas PG Special: retém condomínio e IPTU, repassa aluguel e multa, e vai para conferência manual", () => {
+  it("Contas PG Special: retém condomínio e IPTU, repassa aluguel e multa, e certo fica ok (18/12/2026)", () => {
     const r = recibo([["Aluguel", 200000, 0], ["Condomínio", 50000, 0], ["IPTU", 30000, 0], ["Multa", 4000, 0]]);
     const ok = repasse(
       [["Aluguel", 200000, true], ["Multa Ref.", 4000, true], ["Taxa ADM./Aluguel", 10200, false]],
       { situacao: "Contas PG Special" },
     );
-    expect(textos([r], [ok])).toEqual([
-      "manual: Situação Contas PG Special: conferir manualmente (valores checados abaixo).",
-    ]);
+    expect(status([r], [ok])).toEqual(["ok"]);
     const repassouCond = repasse(
       [["Aluguel", 200000, true], ["Multa Ref.", 4000, true], ["Condomínio", 50000, true], ["Taxa ADM./Aluguel", 10200, false]],
       { situacao: "Contas PG Special" },
@@ -554,7 +553,7 @@ describe("conferência recibo × repasse", () => {
     expect(conferir([RECIBO_NORMAL], [REPASSE_NORMAL])[0].caucao).toBeUndefined();
     // Contas PG Special retém a caução como o resto (regra de antes, sem conferência à parte).
     const special = conferir([recibo([["Aluguel", 200000, 0], ["Depósito Caução", 600000, 0]])], [repasse([["Aluguel", 200000, true], ["Taxa ADM./Aluguel", 10000, false]], { situacao: "Contas PG Special" })]);
-    expect([special[0].status, special[0].caucao]).toEqual(["manual", undefined]);
+    expect([special[0].status, special[0].caucao]).toEqual(["ok", undefined]);
   });
 
   it("depósito caução não pode ter débito: nem na linha da caução, nem no extrato só de caução", () => {

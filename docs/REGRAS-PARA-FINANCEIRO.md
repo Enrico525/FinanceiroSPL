@@ -43,7 +43,7 @@ A situação vem do extrato e decide qual conferência o app faz. Situação for
 | IPTU PG Inquilino | Conferência automática completa |
 | Aluguel Garantido | Conferência automática. Extrato sem recibo é normal |
 | Cond. PG Inquilino | Conferência automática **e** conferência manual |
-| Contas PG Special | Repassa só aluguel, multa, juros, abono e IRRF, descontando a taxa ADM. **Retém** todo o resto (condomínio, encargos, taxa de expediente, seguros, IPTU). Também vai para conferência manual |
+| Contas PG Special | Repassa só aluguel, multa, juros, abono e IRRF, descontando a taxa ADM. **Retém** todo o resto (condomínio, encargos, taxa de expediente, seguros, IPTU). Certo fica "Sem divergência" (desde 18/12/2026); na tela, aparece num card próprio "Contas PG Special" |
 | PRE-CADASTRO | Com recibo do mesmo proprietário, endereço e contrato: confere que tudo foi repassado **sem** taxa ADM e sem taxa de intermediação. Sem esse recibo: conferência manual |
 | Jurídico | Só conferência manual, sem conferência automática |
 | Qualquer outra | Só conferência manual |
