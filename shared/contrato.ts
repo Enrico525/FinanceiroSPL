@@ -86,6 +86,8 @@ export const PedidoGuardar = z
 export type PedidoGuardar = z.infer<typeof PedidoGuardar>;
 export const PedidoApagar = z.strictObject({ ids: z.array(z.int().positive()).min(1).max(4000) });
 export type PedidoApagar = z.infer<typeof PedidoApagar>;
+// Administrador: devolve aos represados a cópia de uma caixa concluída (`represados_concluidos.id`).
+export const PedidoDevolver = z.strictObject({ id: z.int().positive() });
 // Pedido de apagar (vai como link assinado ao Telegram): os ids viajam na URL, então o limite é menor.
 export const PedidoPedirApagar = z.strictObject({ ids: z.array(z.int().positive()).min(1).max(300) });
 export const PedidoApagarPeloLink = z.strictObject({ token: z.string().min(1).max(8000) });

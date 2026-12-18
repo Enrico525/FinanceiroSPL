@@ -279,6 +279,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   últimos 7 dias" lista, abre (confere de novo como na página Represados: falta de metade partilhada esperada,
   "Só <nome>" e as marcas de hoje dos nomes, soma da caução e sem aviso de banco) e baixa cada uma (mesmo JSON das
   conferências concluídas). O cron da meia-noite apaga as com mais de 7 dias; o "Limpar → Todos os represados" apaga todas.
+  "Devolver para Represados" (18/12/2026, pedido do usuário; qualquer administrador, com confirmação): a cópia volta para
+  a tabela `represados` (aparece de novo na página Represados, `guardado_por` = quem devolveu) e sai da lista
+  (`devolverRepresados`, `/api/admin/represados-concluidos/devolver`); documento idêntico ao que já está no banco não
+  entra de novo.
   Pedir para apagar (07/12/2026, pedido do usuário): na caixa em conferência, "Pedir para apagar" manda ao
   responsável uma mensagem com quem pediu, os nºs de contrato e quantos documentos (sem nome nem valor) e um botão
   com o link `/#apagar=<token>` (JWT HS256 com os ids, audience "apagar", 7 dias; no fragmento, não vai a log). Abrir o
