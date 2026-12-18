@@ -143,7 +143,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   qualquer outro proprietário é divergência. Os outros seguros repassados continuam em conferência manual.
 - Contas PG Special (18/12/2026, pedido do usuário): deixou de ir sempre para conferência manual; certo fica ok,
   errado continua com o selo. Na tela de resultado sai das seções de status para um card próprio "Contas PG Special"
-  (selo Certo/Com divergência em cada contrato) e um quadradinho no placar; relatório e totais não mudam.
+  (selo Certo/Com divergência em cada contrato, e lembrete para dar uma olhada mesmo nos certos) e um quadradinho no placar; relatório e totais não mudam.
 - Taxa de intermediação (11/2026): o normal é 100% do aluguel, mas varia conforme o acordo (fora do PDF); diferente
   de 100% continua indo para conferência manual.
 - Taxa Adm no recibo (11/2026): só é certa por acordo do contrato (ex.: 7840), então vira conferência manual.
