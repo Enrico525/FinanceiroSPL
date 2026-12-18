@@ -637,6 +637,8 @@ Total de débitos e créditos Total de débitos e créditos   0,00 0,00   4.000,
   it("taxa de repasse, renovação e vistoria podem ser descontadas do proprietário", () => {
     const p = linhasRepasse([["Taxa de Repasse", 1000, false], ["Taxa de Renovação", 20000, false], ["Vistoria", 15000, false]]);
     expect(textos([RECIBO_NORMAL], [p])).toEqual([]);
+    const r3 = linhasRecibo([["Desconto ref. diferença água setembro 1/1", 6077, 0]]);
+    expect(textos([r3], [REPASSE_NORMAL])).toEqual([]);
     const r2 = linhasRecibo([["Dif. consumo agua", 6077, 0]]);
     const p2 = linhasRepasse([["Dif. consumo agua", 6077, true]]);
     expect(textos([r2], [p2])).toEqual([]);
