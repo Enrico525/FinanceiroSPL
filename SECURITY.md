@@ -51,7 +51,7 @@
 ## Riscos conhecidos
 
 - Alertas no Telegram: o token do bot só como Secret; mensagem em texto puro (sem `parse_mode`), números de contrato/extrato só com letras, dígitos e `./-` (não servem para passar texto), limite por usuária (10/min). Quem tiver o token manda mensagem como o bot, mas não lê o app.
-- Represados no Supabase: CPF/CNPJ e dados bancários ficam guardados até a conclusão. Mitigação: só o Worker acessa (Secret `SUPABASE_KEY`, nunca no navegador), RLS sem políticas para `anon`/`authenticated`, dados validados (zod) antes de gravar, apagados ao concluir. Quem tiver a chave secreta lê tudo: guardar só como Secret.
+- Represados no Supabase: CPF/CNPJ e dados bancários ficam guardados até a conclusão. Mitigação: só o Worker acessa (Secret `SUPABASE_KEY`, nunca no navegador), RLS sem políticas para `anon`/`authenticated`, dados validados (zod) antes de gravar, apagados ao concluir. A cópia das caixas concluídas (`represados_concluidos`) fica no máximo 7 dias (cron), com os mesmos cuidados, e só administradores a leem. Quem tiver a chave secreta lê tudo: guardar só como Secret.
 - Conferência do dia no Supabase (`conferencia`): mesmos cuidados dos represados (só o Worker, RLS sem políticas, zod antes de gravar). Fica no máximo até a meia-noite (cron). O log (`conferencia_log`) só recebe números (o Worker recusa letras); `service_role` só tem `insert` nele.
 
 - O relatório (tela e impressão) mostra CPF/CNPJ e dados bancários dos proprietários. O app guarda só a conferência do dia (até concluir ou a meia-noite), mas o

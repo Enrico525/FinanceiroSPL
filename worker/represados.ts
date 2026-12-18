@@ -1,5 +1,5 @@
 // Repasses represados no Supabase (tabela em supabase/represados.sql), via REST (PostgREST), sem biblioteca.
-import type { PedidoApagar, PedidoGuardar, Represado } from "../shared/contrato";
+import type { ConferenciaConcluida, PedidoApagar, PedidoGuardar, Represado } from "../shared/contrato";
 import { ErroAlerta } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { criarPedidoApagar, lerPedidoApagar } from "./sessao";
@@ -51,18 +51,47 @@ export async function guardarRepresados(env: Ambiente, pedido: PedidoGuardar, us
   await supabase(env, "represados", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(linhas) });
 }
 
-/** `usuario` vai no header X-Usuario: o gatilho do banco grava no log quem apagou (`represados_log.feito_por`). */
-export async function apagarRepresados(env: Ambiente, { ids }: PedidoApagar, usuario: string): Promise<void> {
-  await supabase(env, `represados?id=in.(${ids.join(",")})`, {
+/**
+ * Apaga documentos de uma caixa (concluir, apagar de um nome, link ou "/apagar" do Telegram) e devolve quantos saíram.
+ * Antes, guarda uma cópia em `represados_concluidos` (o administrador vê e confere de novo por 7 dias; pedido do usuário,
+ * 18/12/2026), com os recibos dos mesmos contratos que ficam no banco (de outra caixa), para a conferência abrir igual.
+ * Sem cópia, nada é apagado. `usuario` vai no header X-Usuario: o gatilho grava quem apagou (`represados_log.feito_por`).
+ */
+export async function apagarRepresados(env: Ambiente, { ids }: PedidoApagar, usuario: string): Promise<number> {
+  const todos = (await (await supabase(env, "represados?select=id,tipo,dados")).json()) as Represado[];
+  const saem = todos.filter((r) => ids.includes(r.id));
+  if (!saem.length) return 0;
+  const contratos = new Set(saem.map((r) => r.dados.contrato));
+  const base = {
+    recibos: todos.flatMap((r) => (r.tipo === "recibo" && contratos.has(r.dados.contrato) ? [r.dados] : [])),
+    repasses: saem.flatMap((r) => (r.tipo === "repasse" ? [r.dados] : [])),
+    anteriores: [],
+  };
+  await supabase(env, "represados_concluidos", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ base, concluida_por: usuario }) });
+  const apagados = await supabase(env, `represados?id=in.(${ids.join(",")})&select=id`, {
     method: "DELETE",
-    headers: { Prefer: "return=minimal", "X-Usuario": usuario },
+    headers: { Prefer: "return=representation", "X-Usuario": usuario },
   });
+  return ((await apagados.json()) as unknown[]).length;
 }
 
-/** Administrador: apaga todos os represados guardados (os nomes em `represados_nomes` ficam). */
+/** Área do administrador: as cópias das caixas concluídas (mais nova primeiro), no formato das conferências concluídas. */
+export async function listarRepresadosConcluidos(env: Ambiente): Promise<ConferenciaConcluida[]> {
+  const linhas = (await (await supabase(env, "represados_concluidos?select=id,concluida_por,concluida_em,base&order=id.desc")).json()) as Omit<ConferenciaConcluida, "decisoes">[];
+  return linhas.map((l) => ({ ...l, decisoes: { removidos: [], liberados: [], separados: [], aceitos: [], escolhas: {}, manuais: [] } }));
+}
+
+/** Cópias com mais de `dias` dias (cron da meia-noite), ou todas (sem `dias`: o "Limpar" do administrador). */
+export async function apagarRepresadosConcluidos(env: Ambiente, dias?: number): Promise<void> {
+  const filtro = dias === undefined ? "id=gt.0" : `concluida_em=lt.${new Date(Date.now() - dias * 864e5).toISOString()}`;
+  await supabase(env, `represados_concluidos?${filtro}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+}
+
+/** Administrador: apaga todos os represados guardados e as cópias das concluídas (os nomes em `represados_nomes` ficam). */
 export async function apagarTodosRepresados(env: Ambiente, usuario: string): Promise<void> {
   // PostgREST não aceita DELETE sem filtro; todo id é positivo.
   await supabase(env, "represados?id=gt.0", { method: "DELETE", headers: { Prefer: "return=minimal", "X-Usuario": usuario } });
+  await apagarRepresadosConcluidos(env);
 }
 
 /**
@@ -121,19 +150,14 @@ export async function apagarPedidosRespondidos(env: Ambiente): Promise<void> {
     // Só o link assinado vale: sem ele (ou alterado), a resposta é ignorada.
     const pedido = typeof url === "string" ? await lerPedidoApagar(url.split("#apagar=")[1], env) : null;
     if (!pedido) continue;
-    const apagados = (await (
-      await supabase(env, `represados?id=in.(${pedido.ids.join(",")})&select=id`, {
-        method: "DELETE",
-        headers: { Prefer: "return=representation", "X-Usuario": "Telegram (responsável)" },
-      })
-    ).json()) as unknown[];
-    if (!apagados.length) continue;
+    const apagados = await apagarRepresados(env, pedido, "Telegram (responsável)");
+    if (!apagados) continue;
     await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         chat_id: env.TELEGRAM_CHAT_ID,
-        text: `✅ Apagados ${apagados.length} documento(s) dos represados (contratos ${pedido.contratos.join(", ") || "-"}).`,
+        text: `✅ Apagados ${apagados} documento(s) dos represados (contratos ${pedido.contratos.join(", ") || "-"}).`,
         reply_parameters: { message_id: m.reply_to_message?.message_id, allow_sending_without_reply: true },
       }),
     }).catch(() => undefined);

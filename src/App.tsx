@@ -480,12 +480,12 @@ export function App() {
   }, [represados]);
 
   const concluirRepresados = async () => {
-    if (!confirm(`Concluir a conferência de ${grupoEmTela?.nome} e apagar do banco os ${usados.length} documentos dela? Não dá para desfazer.`)) return;
+    if (!confirm(`Concluir a conferência de ${grupoEmTela?.nome} e apagar do banco os ${usados.length} documentos dela? Uma cópia fica 7 dias na página Administrador.`)) return;
     try {
       await apagarRepresados(usados);
       limparTudo();
       setAberto(null);
-      setAvisoRepresados("Conferência concluída: os dados foram apagados do banco.");
+      setAvisoRepresados("Conferência concluída: os dados foram apagados do banco (uma cópia fica 7 dias na página Administrador).");
       await recarregarRepresados();
     } catch (e) {
       alert((e as Error).message);

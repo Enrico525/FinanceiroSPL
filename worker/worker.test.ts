@@ -298,15 +298,33 @@ describe("represados (Supabase)", () => {
     expect(doBanco()).toHaveLength(0);
   });
 
-  it("apaga só os ids pedidos e lista", async () => {
+  it("apaga só os ids pedidos, guardando antes a cópia da caixa (com o recibo do mesmo contrato que fica), e lista", async () => {
     falsoSupabase();
     // Quem não é administrador não apaga direto (pede pelo "Pedir para apagar").
     expect((await pedir("/api/represados/apagar", { ids: [3, 7] })).status).toBe(403);
     expect(doBanco()).toHaveLength(0);
+    const linha = (id: number, tipo: string, contrato: string) => ({ id, tipo, dados: { contrato, n: id } });
+    rest.corpo = JSON.stringify([linha(3, "repasse", "10"), linha(7, "recibo", "10"), linha(9, "recibo", "10"), linha(11, "recibo", "20"), linha(12, "repasse", "20")]);
     expect((await pedir("/api/represados/apagar", { ids: [3, 7] }, { ADMIN_EMAIL: EMAIL })).status).toBe(200);
-    expect(doBanco()[0].url).toBe("https://banco.exemplo.supabase.co/rest/v1/represados?id=in.(3,7)");
-    expect(doBanco()[0].init.method).toBe("DELETE");
-    expect((doBanco()[0].init.headers as Record<string, string>)["X-Usuario"]).toBe(EMAIL);
+    expect(doBanco().map((c) => [c.init.method ?? "GET", c.url.split("/rest/v1/")[1]])).toEqual([
+      ["GET", "represados?select=id,tipo,dados"],
+      ["POST", "represados_concluidos"],
+      ["DELETE", "represados?id=in.(3,7)&select=id"],
+    ]);
+    expect(JSON.parse(doBanco()[1].init.body as string)).toEqual({
+      base: { recibos: [linha(7, "recibo", "10").dados, linha(9, "recibo", "10").dados], repasses: [linha(3, "repasse", "10").dados], anteriores: [] },
+      concluida_por: EMAIL,
+    });
+    expect((doBanco()[2].init.headers as Record<string, string>)["X-Usuario"]).toBe(EMAIL);
+    // Cópia falhou: nada é apagado.
+    chamadas.length = 0;
+    const fetchAntes = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit = {}) =>
+      url.includes("represados_concluidos") ? new Response("x", { status: 500 }) : fetchAntes(url, init)) as typeof fetch;
+    expect((await pedir("/api/represados/apagar", { ids: [3, 7] }, { ADMIN_EMAIL: EMAIL })).status).toBe(502);
+    globalThis.fetch = fetchAntes;
+    expect(doBanco().some((c) => c.init.method === "DELETE")).toBe(false);
+    rest.corpo = "[]";
     expect(await (await pedir("/api/represados")).json()).toEqual({ itens: [], nomes: [], grupos: {}, somaCaucao: [], semAvisoBanco: [] });
     expect(doBanco().map((c) => c.url).slice(1)).toEqual([
       "https://banco.exemplo.supabase.co/rest/v1/represados?select=id,tipo,dados&order=id",
@@ -509,7 +527,10 @@ describe("conferência compartilhada (Supabase)", () => {
     banco(200, '[{"id":1}]');
     await cron();
     expect(corpoDe(2)).toEqual([{ acao: "limpeza_automatica", contrato: "", extrato: "", feito_por: "limpeza automática" }]);
-    expect(doBanco().some((c) => c.url.includes("represados"))).toBe(false);
+    // Cópias dos represados concluídos com mais de 7 dias também saem; os represados guardados, nunca.
+    const copias = decodeURIComponent(doBanco()[3].url.split("/rest/v1/")[1]);
+    expect(Math.abs(Date.now() - 7 * 864e5 - Date.parse(copias.match(/^represados_concluidos\?concluida_em=lt\.(.+)$/)![1]))).toBeLessThan(60_000);
+    expect(doBanco().some((c) => c.url.includes("/represados?"))).toBe(false);
   });
 });
 
@@ -835,7 +856,7 @@ describe("área do administrador", () => {
       rest = { status: 200, corpo: '[{"id":1}]' };
       expect((await chamar("/api/admin/limpar", { conferencia: true, represados: true }, NOMEADA)).status).toBe(200);
       const urls = doBanco().map((c) => c.url.split("/rest/v1/")[1]);
-      expect(urls).toEqual(["conferencia?id=eq.1&select=id", "conferencias_concluidas?id=gt.0&select=id", "conferencia_log", "represados?id=gt.0"]);
+      expect(urls).toEqual(["conferencia?id=eq.1&select=id", "conferencias_concluidas?id=gt.0&select=id", "conferencia_log", "represados?id=gt.0", "represados_concluidos?id=gt.0"]);
       expect(JSON.parse(doBanco()[2].init.body as string)).toEqual([{ acao: "limpou_admin", contrato: "", extrato: "", feito_por: EMAIL }]);
       expect(doBanco()[3].init.method).toBe("DELETE");
       expect(new Headers(doBanco()[3].init.headers).get("X-Usuario")).toBe(EMAIL);
@@ -863,8 +884,11 @@ describe("área do administrador", () => {
       const forjado = [h, btoa(JSON.stringify({ ...outro, ids: [1, 2, 3] })).replace(/=+$/, ""), a].join(".");
       expect((await chamar("/api/admin/apagar-pedido", { token: forjado }, TG)).status).toBe(400);
       expect(doBanco()).toEqual([]);
+      const linhas = JSON.stringify([{ id: 5, tipo: "repasse", dados: { contrato: "123" } }, { id: 7, tipo: "recibo", dados: { contrato: "123" } }]);
+      rest = { status: 200, corpo: linhas };
       expect((await chamar("/api/admin/apagar-pedido", { token }, TG)).status).toBe(200);
-      expect(doBanco().map((c) => [c.init.method, c.url.split("/rest/v1/")[1]])).toEqual([["DELETE", "represados?id=in.(5,7)"]]);
+      const apagou = [["GET", "represados?select=id,tipo,dados"], ["POST", "represados_concluidos"], ["DELETE", "represados?id=in.(5,7)&select=id"]];
+      expect(doBanco().map((c) => [c.init.method ?? "GET", c.url.split("/rest/v1/")[1]])).toEqual(apagou);
 
       // "/apagar" respondido no Telegram em cima do pedido: o cron de cada 30 minutos apaga os ids do link.
       const env = await ambiente(TG);
@@ -878,15 +902,17 @@ describe("área do administrador", () => {
       try {
         const cron = () => worker.scheduled({ cron: "*/30 * * * *" } as ScheduledController, env);
         chamadas.length = 0;
-        rest = { status: 200, corpo: '[{"id":5},{"id":7}]' };
+        rest = { status: 200, corpo: linhas };
         await cron();
-        expect(doBanco().map((c) => [c.init.method, c.url.split("/rest/v1/")[1]])).toEqual([["DELETE", "represados?id=in.(5,7)&select=id"]]);
+        expect(doBanco().map((c) => [c.init.method ?? "GET", c.url.split("/rest/v1/")[1]])).toEqual(apagou);
+        expect(new Headers(doBanco()[2].init.headers).get("X-Usuario")).toBe("Telegram (responsável)");
         expect(JSON.parse(chamadas.find((c) => c.url.includes("sendMessage"))!.init.body as string).text).toContain("Apagados 2");
         // Já apagado: a mesma resposta (ainda pendente) não avisa de novo.
         chamadas.length = 0;
         rest = { status: 200, corpo: "[]" };
         await cron();
         expect(chamadas.some((c) => c.url.includes("sendMessage"))).toBe(false);
+        expect(doBanco().map((c) => c.init.method ?? "GET")).toEqual(["GET"]); // sem cópia repetida
         // Outro chat, outro texto ou link alterado: nada vai ao banco.
         for (pendentes of [atualizacoes("/apagar", "99"), atualizacoes("ok"), atualizacoes("/apagar", "42", link + "x")]) {
           chamadas.length = 0;

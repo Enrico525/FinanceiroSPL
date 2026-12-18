@@ -7,7 +7,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 ## Regras inegociáveis
 
 - **Sem banco de dados e sem persistência** de PDFs, textos, resultados ou histórico. Nada de D1, R2, KV, IndexedDB, localStorage, sessionStorage.
-  **Exceções, no Supabase:** os represados (ver Decisões), só os dados lidos e só até concluir; e as contas de login
+  **Exceções, no Supabase:** os represados (ver Decisões), só os dados lidos e só até concluir (depois, uma cópia de
+  cada caixa concluída em `represados_concluidos` por 7 dias, só para o administrador; pedido do usuário em 18/12/2026); e as contas de login
   (Supabase Auth: e-mail e hash da senha); e o log dos represados (`represados_log`, sem nome nem valor, 30 dias);
   e a conferência do dia de "Repasses juntados" (`conferencia`, só dados lidos e decisões, até concluir ou a
   meia-noite; as concluídas ficam em `conferencias_concluidas` por 7 dias, só para o administrador; eram até a meia-noite, aumentado a pedido do usuário em 14/12/2026) com o log dela (`conferencia_log`, só números, 30 dias); e os grupos de acesso (`grupos_acesso`: só nome
@@ -270,6 +271,13 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   (`supabase/represados.sql`; sem `truncate`/`references`/`trigger`, que o Supabase dá por padrão, e a função
   `rls_auto_enable` criada pelo Supabase sem `execute` para `public`/`anon`/`authenticated`). Alerta "RLS sem
   políticas" é intencional; proteção contra senha vazada não existe no plano grátis. O cron diário da conferência do dia também mantém o Supabase grátis ativo.
+  Cópia das concluídas (18/12/2026, pedido do usuário): antes de apagar documentos de uma caixa (Concluir e apagar,
+  apagar de um nome no Administrador, link ou `/apagar` do Telegram), o Worker guarda uma cópia em
+  `represados_concluidos` (`apagarRepresados`: os dados lidos que saem mais os recibos dos mesmos contratos que ficam no
+  banco, de outra caixa; quem e quando); sem cópia, nada é apagado. Na página Administrador, "Represados concluídos nos
+  últimos 7 dias" lista, abre (confere de novo como na página Represados: falta de metade partilhada esperada,
+  "Só <nome>" e as marcas de hoje dos nomes, soma da caução e sem aviso de banco) e baixa cada uma (mesmo JSON das
+  conferências concluídas). O cron da meia-noite apaga as com mais de 7 dias; o "Limpar → Todos os represados" apaga todas.
   Pedir para apagar (07/12/2026, pedido do usuário): na caixa em conferência, "Pedir para apagar" manda ao
   responsável uma mensagem com quem pediu, os nºs de contrato e quantos documentos (sem nome nem valor) e um botão
   com o link `/#apagar=<token>` (JWT HS256 com os ids, audience "apagar", 7 dias; no fragmento, não vai a log). Abrir o

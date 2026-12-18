@@ -22,14 +22,17 @@ import {
   enviarLink,
   lerConferencia,
   listarConcluidas,
+  listarRepresadosConcluidos,
   lerLogs,
   listarUsuarias,
   trocarSenha,
   type LinhaLog,
   type Usuaria,
 } from "../api";
+import type { ConferenciaConcluida } from "../../shared/contrato";
+import { nomeSimples } from "../nido/conferir";
 import { caixasDosRepresados } from "../represados";
-import { ArquivoConferencia, VerConferencia } from "./VerConferencia";
+import { ArquivoConferencia, VerConferencia, type CaixaVista } from "./VerConferencia";
 import { Carregando } from "./Carregando";
 
 const data = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
@@ -243,8 +246,43 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
   // Concluídas ("Concluir conferência" em Repasses juntados): ficam 7 dias.
   const [concluidas, setConcluidas] = useState<Awaited<ReturnType<typeof listarConcluidas>> | null>(null);
   const verConcluidas = () => fazer(async () => setConcluidas(await listarConcluidas()), "");
+  // Represados: cópia de cada caixa concluída (apagada do banco), também 7 dias.
+  const [repConcluidos, setRepConcluidos] = useState<ConferenciaConcluida[] | null>(null);
+  const verRepConcluidos = () => fazer(async () => setRepConcluidos(await listarRepresadosConcluidos()), "");
   // Ver uma conferência (concluída hoje ou de um arquivo baixado antes) como ela estava na tela.
-  const [vendo, setVendo] = useState<(ArquivoConferencia & { titulo: string }) | null>(null);
+  const [vendo, setVendo] = useState<(ArquivoConferencia & { titulo: string; caixa?: CaixaVista }) | null>(null);
+  // Caixa dos represados: proprietários dos extratos e as marcas de hoje dos nomes (soma caução, sem aviso de banco).
+  const abrirCaixa = (c: ConferenciaConcluida, titulo: string) =>
+    fazer(async () => {
+      const r = await listarRepresados();
+      const donos = [...new Set(c.base.repasses.map((x) => x.proprietario))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+      const marcado = (nomes: string[] = []) => donos.some((d) => nomes.some((n) => nomeSimples(n) === nomeSimples(d)));
+      setVendo({ ...c, titulo, caixa: { donos, somarCaucao: marcado(r.somaCaucao), semAvisoBanco: marcado(r.semAvisoBanco) } });
+    }, "");
+  /** Lista das concluídas (conferência do dia ou caixas dos represados), com Abrir e Baixar. */
+  const listaConcluidas = (itens: ConferenciaConcluida[], arquivo: string, caixa: boolean) => (
+    <ul>
+      {itens.map((c) => {
+        const data = new Date(c.concluida_em);
+        const dia = data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+        const quando = data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        const titulo = `concluída em ${dia} às ${quando} por ${c.concluida_por}`;
+        const nomes = caixa ? `${[...new Set(c.base.repasses.map((x) => x.proprietario))].join(" + ") || "só recibos"} · ` : "";
+        return (
+          <li key={c.id}>
+            {dia} {quando} · {c.concluida_por} · {nomes}
+            {c.base.repasses.length} extrato(s), {c.base.recibos.length} recibo(s){" "}
+            <button type="button" className="botao botao--texto" disabled={ocupado} onClick={() => (caixa ? abrirCaixa(c, titulo) : setVendo({ ...c, titulo }))}>
+              Abrir
+            </button>{" "}
+            <button type="button" className="botao botao--texto" onClick={() => baixar(c, `${arquivo}-${c.concluida_em.slice(0, 10)}-${quando.replace(":", "h")}.json`)}>
+              Baixar
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
   const abrirArquivo = async (arquivo: File | undefined) => {
     if (!arquivo) return;
     setErro("");
@@ -267,8 +305,11 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
           </button>
         </div>
         <h1>Conferência: {vendo.titulo}</h1>
-        <p className="subtitulo nao-imprimir">Como estava na tela de Repasses juntados. Dá para mexer para conferir, mas nada aqui é salvo.</p>
-        <VerConferencia base={vendo.base} decisoes={vendo.decisoes} />
+        <p className="subtitulo nao-imprimir">
+          {vendo.caixa ? "Cópia da caixa dos represados, guardada ao apagar do banco." : "Como estava na tela de Repasses juntados."} Dá para mexer para
+          conferir, mas nada aqui é salvo.
+        </p>
+        <VerConferencia base={vendo.base} decisoes={vendo.decisoes} caixa={vendo.caixa} />
       </>
     );
 
@@ -618,28 +659,21 @@ export function Administrador({ eu, principal, master }: { eu: string; principal
           (concluidas.length === 0 ? (
             <p className="caso__meta">Nenhuma conferência concluída nos últimos 7 dias.</p>
           ) : (
-            <ul>
-              {concluidas.map((c) => {
-                const data = new Date(c.concluida_em);
-                const dia = data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-                const quando = data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-                return (
-                  <li key={c.id}>
-                    {dia} {quando} · {c.concluida_por} · {c.base.repasses.length} extrato(s), {c.base.recibos.length} recibo(s){" "}
-                    <button type="button" className="botao botao--texto" onClick={() => setVendo({ ...c, titulo: `concluída em ${dia} às ${quando} por ${c.concluida_por}` })}>
-                      Abrir
-                    </button>{" "}
-                    <button
-                      type="button"
-                      className="botao botao--texto"
-                      onClick={() => baixar(c, `conferencia-concluida-${c.concluida_em.slice(0, 10)}-${quando.replace(":", "h")}.json`)}
-                    >
-                      Baixar
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            listaConcluidas(concluidas, "conferencia-concluida", false)
+          ))}
+        <h3>Represados concluídos nos últimos 7 dias</h3>
+        <p className="caso__meta">
+          Cópia de cada caixa dos represados apagada do banco (Concluir e apagar, apagar de um nome ou pedido pelo Telegram), da mais nova para a
+          mais antiga. Cada uma fica 7 dias; "Abrir" confere de novo como na página Represados.
+        </p>
+        <button type="button" className="botao botao--secundario" disabled={ocupado} onClick={verRepConcluidos}>
+          {repConcluidos ? "Atualizar a lista" : "Ver os represados concluídos"}
+        </button>
+        {repConcluidos &&
+          (repConcluidos.length === 0 ? (
+            <p className="caso__meta">Nenhuma caixa dos represados concluída nos últimos 7 dias.</p>
+          ) : (
+            listaConcluidas(repConcluidos, "represados-concluidos", true)
           ))}
         <h3>Abrir um arquivo baixado</h3>
         <p className="caso__meta">Mostra uma conferência baixada antes (de hoje ou de outro dia) como ela estava na tela. O arquivo é lido só neste computador.</p>
