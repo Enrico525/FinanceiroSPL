@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { flushSync } from "react-dom";
 import { CONTA_BRADESCO, CONTA_ITAU, SEM_BANCO_ESCOLHIDO, caucaoDe, chaveRepasse, compararComNido, ehContasPgSpecial, type Candidato, idRepasse, local, nomeSimples, contaDeSaida, contaDoRepasse, reais, somarRepresados, totais, totalDoDia, type Caso, type ConferenciaCaucao, type Conta, type JaPago, type Manual } from "../nido/conferir";
 import { valorDigitado, type Repasse } from "../nido/ler";
@@ -1153,27 +1153,8 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
 
       {secoes.map((s) => {
         const lista = de(s.status);
-        if (!lista.length) return null;
-        return (
-          <section key={s.status} className={`secao--${s.status}`}>
-            <details open={s.aberta}>
-              <summary>
-                <h2>
-                  {s.titulo} ({lista.length})
-                </h2>
-              </summary>
-              {s.nota && <p className="nota">{s.nota}</p>}
-              <ul className="casos">
-                {lista.map((c) => (
-                  <CartaoCaso key={id(c)} c={c} aoAceitar={(sim) => aceitar(c, sim)} aoRemoverRepasse={aoRemoverRepasse} />
-                ))}
-              </ul>
-            </details>
-          </section>
-        );
-      })}
-
-      {special.length > 0 && (
+        // Contas PG Special logo abaixo de "Conferir manualmente" (18/12/2026, pedido do usuário).
+        const depois = s.status === "manual" && (special.length > 0 && (
         <section className="secao--special">
           <details open={faltaOlhar > 0 || special.some((c) => c.status !== "ok")}>
             <summary>
@@ -1189,7 +1170,29 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
             </ul>
           </details>
         </section>
-      )}
+      ));
+        if (!lista.length) return depois ? <Fragment key={s.status}>{depois}</Fragment> : null;
+        return (
+          <Fragment key={s.status}>
+          <section className={`secao--${s.status}`}>
+            <details open={s.aberta}>
+              <summary>
+                <h2>
+                  {s.titulo} ({lista.length})
+                </h2>
+              </summary>
+              {s.nota && <p className="nota">{s.nota}</p>}
+              <ul className="casos">
+                {lista.map((c) => (
+                  <CartaoCaso key={id(c)} c={c} aoAceitar={(sim) => aceitar(c, sim)} aoRemoverRepasse={aoRemoverRepasse} />
+                ))}
+              </ul>
+            </details>
+          </section>
+          {depois}
+          </Fragment>
+        );
+      })}
 
       {represados.length > 0 && (
         <section className="secao--manual nao-imprimir" aria-label="Represados fora desta conferência">
