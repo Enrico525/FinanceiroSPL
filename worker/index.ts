@@ -4,10 +4,10 @@ import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos
 import { buscarRespostas, encerrarChamado, enviarAlerta, ErroAlerta, ErroSelo } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
-import { apagarConferencia, concluirConferencia, ErroConflito, lerConferencia, listarConcluidas, registrarConflito, salvarConferencia } from "./conferencia";
+import { apagarConferencia, concluirConferencia, DIAS_CONCLUIDAS, ErroConflito, lerConferencia, listarConcluidas, registrarConflito, salvarConferencia } from "./conferencia";
 import { apagarConta, criarContas, listarContas, mudarConta } from "./contas";
 import { confirmarCodigo, entrar } from "./login";
-import { apagarPedidosRespondidos, apagarRepresados, apagarTodosRepresados, pedirApagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
+import { apagarPedidosRespondidos, apagarRepresados, apagarRepresadosConcluidos, apagarTodosRepresados, listarRepresadosConcluidos, pedirApagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
 import { erro, json, requisicaoDoApp } from "./resposta";
 import { apagarSessao, lerPedidoApagar } from "./sessao";
 
@@ -88,6 +88,7 @@ export default {
           if (url.pathname === "/api/admin/usuarias") return json(await listarUsuarias(env));
           if (url.pathname === "/api/admin/logs") return json(await lerLogs(env));
           if (url.pathname === "/api/admin/conferencias") return json(await listarConcluidas(env));
+          if (url.pathname === "/api/admin/represados-concluidos") return json(await listarRepresadosConcluidos(env));
           if (url.pathname === "/api/admin/grupos") return json(await listarGrupos(env));
           return json({ erro: "requisicao_invalida" }, 404);
         }
@@ -352,8 +353,9 @@ export default {
       return apagarPedidosRespondidos(env).catch(() => console.error(JSON.stringify({ evento: "erro_cron", codigo: "falha_apagar_telegram" })));
     // Meia-noite de Brasília: a conferência do dia não passa para o dia seguinte (os represados ficam).
     // Também conta como atividade e impede o Supabase grátis de pausar.
-    await apagarConferencia(env).catch(() =>
-      console.error(JSON.stringify({ evento: "erro_cron", codigo: "falha_banco" })),
-    );
+    const falhou = () => console.error(JSON.stringify({ evento: "erro_cron", codigo: "falha_banco" }));
+    await apagarConferencia(env).catch(falhou);
+    // As cópias das caixas dos represados concluídas também ficam só DIAS_CONCLUIDAS dias.
+    await apagarRepresadosConcluidos(env, DIAS_CONCLUIDAS).catch(falhou);
   },
 };

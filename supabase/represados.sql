@@ -96,3 +96,18 @@ drop trigger if exists represados_limpou on public.represados;
 create trigger represados_limpou after delete on public.represados
   referencing old table as apagados
   for each statement execute function public.represados_limpou();
+
+-- Cópia de cada caixa concluída (18/12/2026, pedido do usuário): antes de apagar os documentos de uma caixa
+-- ("Concluir e apagar do banco", apagar de um nome, link ou "/apagar" do Telegram), o Worker guarda aqui os dados lidos
+-- (nunca o PDF), para o administrador conferir de novo na página Administrador. Ficam 7 dias (cron da meia-noite);
+-- o "Limpar → Todos os represados guardados" do administrador apaga todas.
+create table if not exists public.represados_concluidos (
+  id bigint generated always as identity primary key,
+  base jsonb not null,
+  concluida_por text not null,
+  concluida_em timestamptz not null default now()
+);
+alter table public.represados_concluidos enable row level security;
+revoke all on public.represados_concluidos from anon, authenticated, service_role;
+grant select, insert, delete on public.represados_concluidos to service_role;
+grant usage on sequence public.represados_concluidos_id_seq to service_role;

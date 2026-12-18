@@ -96,6 +96,8 @@ export const concluirConferencia = (versao: number) =>
   chamar<{ ok: true }>("/api/conferencia/concluir", { method: "POST", headers: DO_APP, body: JSON.stringify({ versao }) });
 /** Só administradores: as conferências concluídas hoje, com os dados para baixar. */
 export const listarConcluidas = () => chamar<ConferenciaConcluida[]>("/api/admin/conferencias");
+/** Só administradores: cópias das caixas dos represados concluídas nos últimos 7 dias (sem decisões). */
+export const listarRepresadosConcluidos = () => chamar<ConferenciaConcluida[]>("/api/admin/represados-concluidos");
 export const salvarConferencia = (pedido: PedidoConferencia) =>
   chamar<{ versao: number }>("/api/conferencia", { method: "POST", headers: DO_APP, body: JSON.stringify(pedido) });
 
