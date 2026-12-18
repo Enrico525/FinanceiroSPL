@@ -68,7 +68,7 @@ const ehSeguroCondominial = (h: string) => /^seguro cond/i.test(h);
 export const RECEBEM_SEGURO_CONDOMINIAL = ["fxempreendimentosimobiliariosltda", "cavaempreendimentosimobiliarioseparticipacoesltda"];
 const ehDiferenca = (h: string) => /diferen[cç]a/i.test(h);
 // Diferença de consumo não cabe ao financeiro conferir: passa como certa (pedido do usuário, 18/12/2026).
-const ehDiferencaConsumo = (h: string) => /\bdif(eren[cç]a|\.|\b).*consumo/i.test(h);
+const ehDiferencaConsumo = (h: string) => /\bdif(eren[cç]a|\.|\b).*(consumo|[aá]gua|g[aá]s\b|luz\b|energia)/i.test(h);
 // Pagos pelo inquilino e retidos pela imobiliária: nunca vão ao proprietário.
 const ehRetidoNoRecibo = (h: string) =>
   ehSeguro(h) ||
