@@ -767,7 +767,7 @@ describe("total do NIDO × soma do app", () => {
   const manual = [{ motivo: "Lançamento manual", contrato: "", descricao: "", valor: 500 }];
 
   it("bate certinho: diferença zero e nada a explicar", () => {
-    expect(compararComNido(100000, 100000, fora, manual)).toEqual({ diferenca: 0, candidatos: [], explica: { itens: [], grupos: [] } });
+    expect(compararComNido(100000, 100000, fora, manual)).toEqual({ diferenca: 0, candidatos: [], explica: { itens: [], grupos: [], combinacoes: [] } });
   });
 
   it("app soma menos: acha o item e o grupo com o valor exato da diferença", () => {
@@ -785,8 +785,15 @@ describe("total do NIDO × soma do app", () => {
 
   it("diferença sem explicação: devolve os candidatos para procurar à mão", () => {
     const r = compararComNido(100100, 100000, fora, manual);
-    expect(r.explica).toEqual({ itens: [], grupos: [] });
+    expect(r.explica).toEqual({ itens: [], grupos: [], combinacoes: [] });
     expect(r.candidatos).toHaveLength(3);
+  });
+
+  it("nenhum item nem motivo explica: acha pares e trios de motivos diferentes", () => {
+    expect(compararComNido(110000, 100000, fora, manual).explica.combinacoes.map((g) => g.map((c) => c.contrato))).toEqual([["15233", "1"]]);
+    expect(compararComNido(114000, 100000, fora, manual).explica.combinacoes.map((g) => g.length)).toEqual([3]);
+    // Item ou grupo exato já explica: não procura combinações.
+    expect(compararComNido(107000, 100000, fora, manual).explica.combinacoes).toEqual([]);
   });
 });
 

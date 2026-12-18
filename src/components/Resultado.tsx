@@ -165,7 +165,7 @@ function CompararNido({ app, extratos, faltam, sobram }: { app: number; extratos
   const r = nido === null ? null : compararComNido(nido, app, faltam, sobram);
   // Ao sair do campo (não a cada tecla): diferença sem nada que explique pode ser bug. Sem valores no alerta.
   const avisar = () => {
-    if (r && r.diferenca !== 0 && !r.explica.itens.length && !r.explica.grupos.length)
+    if (r && r.diferenca !== 0 && !r.explica.itens.length && !r.explica.grupos.length && !r.explica.combinacoes.length)
       alertar([{ categoria: "soma_nido", contrato: "", extrato: "", detalhe: `app soma ${r.diferenca > 0 ? "menos" : "mais"} que o NIDO; ${extratos} extrato(s) na soma; ${r.candidatos.length} item(ns) fora da soma, nenhum explica` }]);
   };
   const item = (c: Candidato, i: number) => (
@@ -202,6 +202,17 @@ function CompararNido({ app, extratos, faltam, sobram }: { app: number; extratos
                   <li key={m}>
                     Todos os itens de “{m}” juntos ({r.candidatos.filter((c) => c.motivo === m).length}) ·{" "}
                     <strong>{reais(Math.abs(r.diferenca))}</strong>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : r.explica.combinacoes.length > 0 ? (
+            <>
+              <p>Nenhum item sozinho tem esse valor, mas estas combinações somam exatamente a diferença (possível, pode ser coincidência):</p>
+              <ul>
+                {r.explica.combinacoes.map((g, i) => (
+                  <li key={i}>
+                    <ul>{g.map(item)}</ul>
                   </li>
                 ))}
               </ul>
