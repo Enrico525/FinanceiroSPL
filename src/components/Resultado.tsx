@@ -370,6 +370,10 @@ function Relatorio({ extratos, caucoes, casos, represados, somaRep, donos, somar
   const aMais: Candidato[] = [
     ...manuais.map((m) => ({ motivo: "Lançamento manual", contrato: "", descricao: NOME_CONTA[m.conta], valor: m.valor })),
     ...jaPagos.filter((j) => j.liberado).map((j) => ({ motivo: "Já pago antes, colocado na soma à mão", contrato: j.contrato, descricao: extrato(j), valor: j.valor })),
+    // Extrato dos PDFs que o NIDO pode não ter posto no lote. O mesmo valor que entra no Total a repassar (sem caução).
+    ...lista.flatMap((c) =>
+      c.repasses.filter((r) => r.valor - r.caucao).map((r) => ({ motivo: "Extrato na soma (talvez fora do lote do NIDO)", contrato: c.contrato, descricao: r.proprietario, valor: r.valor - r.caucao })),
+    ),
   ];
   const pagamentos = lista
     .flatMap((c) => c.repasses.map((r) => ({ c, r, conta: contaDoRepasse(c.contrato, r, escolhas) })))
