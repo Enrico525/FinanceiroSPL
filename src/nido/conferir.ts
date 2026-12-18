@@ -615,7 +615,8 @@ export type Candidato = { motivo: string; contrato: string; descricao: string; v
 /**
  * Total do lote no NIDO × soma do app. `diferenca` > 0: o app soma menos que o NIDO (procura em `faltam`, o que ficou
  * fora da soma); < 0: soma mais (procura em `sobram`, o que entrou sem estar no lote do NIDO). `explica`: item com o
- * valor exato da diferença, ou o grupo inteiro de um motivo que soma exatamente isso.
+ * valor exato da diferença, ou o grupo inteiro de um motivo que soma exatamente isso; sem nenhum dos dois,
+ * `combinacoes`: 2 ou 3 itens (de motivos quaisquer) que somam a diferença — possível, não certo (pode ser coincidência).
  */
 export function compararComNido(nido: number, app: number, faltam: Candidato[], sobram: Candidato[]) {
   const diferenca = nido - app;
@@ -627,7 +628,21 @@ export function compararComNido(nido: number, app: number, faltam: Candidato[], 
     const g = candidatos.filter((c) => c.motivo === m);
     return g.length > 1 && perto(g);
   });
-  return { diferenca, candidatos, explica: { itens, grupos } };
+  return { diferenca, candidatos, explica: { itens, grupos, combinacoes: itens.length || grupos.length ? [] : combinar(candidatos, perto) } };
+}
+
+/** Até `MAX_COMBINACOES` pares e trios de itens (de qualquer motivo) que somam a diferença; pares primeiro. */
+const MAX_COMBINACOES = 5;
+function combinar(c: Candidato[], perto: (g: Candidato[]) => boolean) {
+  const achou: Candidato[][] = [];
+  const n = c.length;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (achou.length < MAX_COMBINACOES && perto([c[i], c[j]])) achou.push([c[i], c[j]]);
+  // shortcut: trios só até 150 itens (~550 mil somas por tecla); com mais, só pares.
+  if (n <= 150)
+    for (let i = 0; i < n; i++)
+      for (let j = i + 1; j < n; j++)
+        for (let k = j + 1; k < n && achou.length < MAX_COMBINACOES; k++) if (perto([c[i], c[j], c[k]])) achou.push([c[i], c[j], c[k]]);
+  return achou;
 }
 
 /**
