@@ -34,11 +34,15 @@ function CartaoCaso({
   aoAceitar,
   aoRemoverRepasse,
   comStatus = false,
+  olhado,
+  aoOlhar,
 }: {
   c: Visto;
   aoAceitar: (aceito: boolean) => void;
   aoRemoverRepasse: (id: string) => void;
   comStatus?: boolean;
+  olhado?: boolean;
+  aoOlhar?: (sim: boolean) => void;
 }) {
   const meta = [
     `venc. ${c.vencimento}`,
@@ -91,6 +95,11 @@ function CartaoCaso({
         <button type="button" className="botao botao--texto" onClick={() => aoAceitar(!c.aceito)}>
           {c.aceito ? "Desfazer (voltar para a lista anterior)" : "Conferi manualmente: marcar como certo"}
         </button>
+      )}
+      {aoOlhar && (
+        <label className="caso__olhado">
+          <input type="checkbox" checked={!!olhado} onChange={(e) => aoOlhar(e.target.checked)} /> Dei uma olhada
+        </label>
       )}
       {c.repasses.map((r) => (
         <button key={r.id} type="button" className="botao botao--texto caso__remover" onClick={() => aoRemoverRepasse(r.id)}>
@@ -1013,6 +1022,16 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
   const secoes = modo === "um" ? SECOES.filter((s) => s.status !== "sem_extrato") : SECOES;
   // Contas PG Special num card à parte (18/12/2026, pedido do usuário); no relatório e nos totais entram como os outros.
   const special = casos.filter((c) => ehContasPgSpecial(c.situacao));
+  // Cada um precisa ser marcado como olhado para abrir o relatório (18/12/2026, pedido do usuário); só nesta tela.
+  const [olhados, setOlhados] = useState<Set<string>>(new Set());
+  const faltaOlhar = special.filter((c) => !olhados.has(id(c))).length;
+  const olhar = (c: Caso, sim: boolean) =>
+    setOlhados((o) => {
+      const n = new Set(o);
+      if (sim) n.add(id(c));
+      else n.delete(id(c));
+      return n;
+    });
   const de = (s: Caso["status"]) => casos.filter((c) => c.status === s && !ehContasPgSpecial(c.situacao));
   // Caução separada dos represados: a deles entra aqui, marcada, e não no card dos represados.
   const caucoes = [
@@ -1070,9 +1089,14 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
   return (
     <div className="resultado">
       {barrados}
-      <button type="button" className="botao botao--relatorio" onClick={() => setRelatorio(true)}>
+      <button type="button" className="botao botao--relatorio" disabled={faltaOlhar > 0} onClick={() => setRelatorio(true)}>
         Ver relatório de repasses
       </button>
+      {faltaOlhar > 0 && (
+        <p className="alerta nao-imprimir">
+          Falta marcar “Dei uma olhada” em {faltaOlhar} contrato(s) do card “Contas PG Special” para ver o relatório.
+        </p>
+      )}
       {removidos > 0 && (
         <p className="alerta">
           {removidos} extrato(s) removido(s) desta análise.{" "}
@@ -1151,16 +1175,16 @@ export function Resultado({ extratos = [], casos: originais, modo, represados, d
 
       {special.length > 0 && (
         <section className="secao--special">
-          <details open={special.some((c) => c.status !== "ok")}>
+          <details open={faltaOlhar > 0 || special.some((c) => c.status !== "ok")}>
             <summary>
               <h2>Contas PG Special ({special.length})</h2>
             </summary>
             <p className="nota">
-              <strong>Lembrete: mesmo os certos, dê uma olhada rápida em cada um.</strong> Aluguel, multa/juros, abono e IRRF vão ao proprietário; condomínio, IPTU e o resto ficam retidos.
+              <strong>Lembrete: mesmo os certos, dê uma olhada rápida em cada um e marque “Dei uma olhada”; sem isso o relatório não abre.</strong> Aluguel, multa/juros, abono e IRRF vão ao proprietário; condomínio, IPTU e o resto ficam retidos.
             </p>
             <ul className="casos">
               {special.map((c) => (
-                <CartaoCaso key={id(c)} comStatus c={c} aoAceitar={(sim) => aceitar(c, sim)} aoRemoverRepasse={aoRemoverRepasse} />
+                <CartaoCaso key={id(c)} comStatus olhado={olhados.has(id(c))} aoOlhar={(sim) => olhar(c, sim)} c={c} aoAceitar={(sim) => aceitar(c, sim)} aoRemoverRepasse={aoRemoverRepasse} />
               ))}
             </ul>
           </details>
