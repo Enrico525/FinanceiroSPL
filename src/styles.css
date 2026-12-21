@@ -566,6 +566,10 @@ strong.represado__valor { font-size: 1.05rem; }
 .calendario__conta:focus-visible { outline: 3px solid var(--vinho); outline-offset: 1px; }
 .calendario__conta--paga { background: var(--ok-fundo); border-color: var(--ok-borda); border-left-color: var(--ok); }
 .calendario__conta--paga span { text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+/* Paga bem à vista: faixa verde grossa e selo "✓ Paga" (vale também com cor escolhida; a mesma regra vem depois da colorida). */
+.calendario__conta--paga, .calendario__conta--paga.calendario__conta--colorida { border-left-width: 6px; border-left-color: var(--ok); border-color: var(--ok); }
+.calendario__conta--paga::before { content: "✓ Paga"; align-self: flex-start; font-size: 0.68rem; font-weight: 700; color: #fff; background: var(--ok); border-radius: 999px; padding: 0 0.4rem; margin-bottom: 0.15rem; }
+.calendario__conta--paga span, .calendario__conta--paga strong { opacity: 0.7; }
 .calendario__conta--vencida { background: var(--diverge-fundo); border-color: var(--diverge-borda); border-left-color: var(--diverge); }
 .calendario__total { margin-top: auto; font-size: 0.75rem; font-weight: 600; text-align: right; color: var(--suave-texto); font-variant-numeric: tabular-nums; }
 .calendario__marcar { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
