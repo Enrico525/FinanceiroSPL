@@ -70,7 +70,7 @@ Em qualquer situação, contrato partilhado com extrato faltando de algum propri
 - **Multa e juros**: repassados ao proprietário (exceto com taxa de intermediação).
 - **Ficam retidos** (não podem aparecer como crédito ao proprietário): taxa (de) expediente (ex.: "Taxa Expediente"), honorário judicial (fica sempre com a Special), serviço (de) despachante (ex.: "Serviço Despachante Enel/Sabesp"),
   taxa de assinatura digital, taxa de boleto, matrícula atualizada, boleto de caucionamento e seguros.
-  Seguro repassado vai para conferência manual (há casos em que é repassado). Exceção: "Seguro condominial" é repassado só à FX e à CAVA (certo para elas; para qualquer outro proprietário, divergência; 18/12/2026).
+  Seguro repassado é divergência (21/12/2026, pedido do usuário). Exceção: "Seguro condominial" é repassado só à FX e à CAVA (certo para elas; para qualquer outro proprietário, divergência; 18/12/2026).
 - Linha do extrato com **crédito e débito iguais** (ex.: IPTU em Contas PG Special) passa pelo extrato e fica retida:
   conta como retida e vale uma vez só na soma das partes.
 - **Descontos previstos ao proprietário**: taxa de repasse, taxa de renovação e vistoria.

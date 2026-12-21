@@ -617,10 +617,10 @@ Total de débitos e créditos Total de débitos e créditos   0,00 0,00   4.000,
     ]);
   });
 
-  it("seguro repassado vai para conferência manual", () => {
+  it("seguro repassado é divergência", () => {
     const r = linhasRecibo([["Seguro Fiança 1/12", 9000, 0]]);
     expect(textos([r], [linhasRepasse([["Seguro Fiança 1/12", 9000, true]])])).toEqual([
-      'manual: Seguro repassado ("Seguro Fiança 1/12", R$ 90,00): verificar se é um caso de repasse.',
+      'divergencia: "Seguro Fiança 1/12" (R$ 90,00) foi repassado, mas deveria ficar retido.',
     ]);
   });
 

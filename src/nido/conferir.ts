@@ -292,9 +292,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
           if (fora.length) div(`Seguro condominial ("${h}", ${reais(valor)}) repassado a ${fora.map((r) => r.proprietario).join(", ")}: só FX e CAVA recebem.`);
           else ok.push(`Seguro condominial ("${h}", ${reais(valor)}) repassado ao proprietário (regra da FX e da CAVA).`);
         }
-        // Seguro normalmente fica retido, mas há casos em que é repassado: decisão manual.
-        else if (ehSeguro(h))
-          ap.push({ tipo: "manual", texto: `Seguro repassado ("${h}", ${reais(valor)}): verificar se é um caso de repasse.` });
+        // Seguro repassado cai aqui como divergência direta (21/12/2026, pedido do usuário).
         else
           div(
             naoRepassaMulta
