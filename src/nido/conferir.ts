@@ -62,7 +62,9 @@ const ehMulta = (h: string) => /^(multa|juros)/i.test(h);
 // "Aluguel Salão de festas", "Multa check-in academia"; também "Aluguel Gerador", "Aluguel academia").
 const ehDoCondominio = (h: string) => /gerador|sal[aã]o|academia|churrasq|piscina|quadra|brinquedoteca|espa[cç]o|condom/i.test(h);
 const ehAluguelDoContrato = (h: string) => ehAluguel(h) && !ehDoCondominio(h);
-const ehMultaDoAluguel = (h: string) => ehMulta(h) && !ehDoCondominio(h);
+// Multa de seguro/incêndio fica retida (21/12/2026, pedido do usuário): fora da base da taxa ADM também.
+const ehMultaSeguro = (h: string) => /^multa.*(seguro|inc[eê]ndio|fian[cç]a)/i.test(h);
+const ehMultaDoAluguel = (h: string) => ehMulta(h) && !ehDoCondominio(h) && !ehMultaSeguro(h);
 const ehIrrf = (h: string) => /^irrf/i.test(h);
 const ehSeguro = (h: string) => /^seguro/i.test(h);
 const ehSeguroCondominial = (h: string) => /^seguro cond/i.test(h);
@@ -74,6 +76,7 @@ const ehDiferencaConsumo = (h: string) => /\bdif(eren[cç]a|\.|\b).*(consumo|[a�
 // Pagos pelo inquilino e retidos pela imobiliária: nunca vão ao proprietário.
 const ehRetidoNoRecibo = (h: string) =>
   ehSeguro(h) ||
+  ehMultaSeguro(h) ||
   /^(taxa (de )?expediente|honor[aá]rios? judicia(l|is)|servi[cç]o (de )?despachante|despachante|taxa (de )?assinatura digital|taxa (de )?boleto|boleto de cau?[cç]ionamento|matr[ií]cula atualizada)/i.test(
     h,
   );
@@ -292,9 +295,7 @@ function conferirPar(recibo: Recibo | null, repasses: Repasse[], ap: Apontamento
           if (fora.length) div(`Seguro condominial ("${h}", ${reais(valor)}) repassado a ${fora.map((r) => r.proprietario).join(", ")}: só FX e CAVA recebem.`);
           else ok.push(`Seguro condominial ("${h}", ${reais(valor)}) repassado ao proprietário (regra da FX e da CAVA).`);
         }
-        // Seguro normalmente fica retido, mas há casos em que é repassado: decisão manual.
-        else if (ehSeguro(h))
-          ap.push({ tipo: "manual", texto: `Seguro repassado ("${h}", ${reais(valor)}): verificar se é um caso de repasse.` });
+        // Seguro repassado cai aqui como divergência direta (21/12/2026, pedido do usuário).
         else
           div(
             naoRepassaMulta

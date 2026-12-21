@@ -617,10 +617,25 @@ Total de débitos e créditos Total de débitos e créditos   0,00 0,00   4.000,
     ]);
   });
 
-  it("seguro repassado vai para conferência manual", () => {
+  it("seguro repassado é divergência", () => {
     const r = linhasRecibo([["Seguro Fiança 1/12", 9000, 0]]);
     expect(textos([r], [linhasRepasse([["Seguro Fiança 1/12", 9000, true]])])).toEqual([
-      'manual: Seguro repassado ("Seguro Fiança 1/12", R$ 90,00): verificar se é um caso de repasse.',
+      'divergencia: "Seguro Fiança 1/12" (R$ 90,00) foi repassado, mas deveria ficar retido.',
+    ]);
+  });
+
+  it("multa de seguro/incêndio fica retida", () => {
+    const r = linhasRecibo([["Multa Seguro Incêndio", 4000, 0]]);
+    expect(textos([r], [REPASSE_NORMAL])).toEqual([]);
+    expect(textos([r], [linhasRepasse([["Multa Seguro Incêndio", 4000, true]])])).toEqual([
+      'divergencia: "Multa Seguro Incêndio" (R$ 40,00) foi repassado, mas deveria ficar retido.',
+    ]);
+  });
+
+  it("multa de fiança fica retida", () => {
+    const r = linhasRecibo([["Multa Fiança", 4000, 0]]);
+    expect(textos([r], [linhasRepasse([["Multa Fiança", 4000, true]])])).toEqual([
+      'divergencia: "Multa Fiança" (R$ 40,00) foi repassado, mas deveria ficar retido.',
     ]);
   });
 
