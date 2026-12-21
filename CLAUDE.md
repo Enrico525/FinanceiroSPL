@@ -140,7 +140,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   primeiros números (03/12/2026: no 11973 o NIDO trouxe "2423" num extrato e "2423-6" nos outros).
 - Seguro condominial (18/12/2026, pedido do usuário): é repassado só à FX e à CAVA (`RECEBEM_SEGURO_CONDOMINIAL` em
   `src/nido/conferir.ts`, nomes como no extrato); repassado a elas fica certo (antes ia para conferência manual), a
-  qualquer outro proprietário é divergência. Os outros seguros repassados são divergência (21/12/2026, pedido do usuário; antes: conferência manual). "Multa seguro/incêndio" (`ehMultaSeguro`) também fica retida e fora da base da taxa ADM.
+  qualquer outro proprietário é divergência. Os outros seguros repassados são divergência (21/12/2026, pedido do usuário; antes: conferência manual). "Multa seguro/incêndio/fiança" (`ehMultaSeguro`) também fica retida e fora da base da taxa ADM.
 - Contas PG Special (18/12/2026, pedido do usuário): deixou de ir sempre para conferência manual; certo fica ok,
   errado continua com o selo. Na tela de resultado sai das seções de status para um card próprio "Contas PG Special", logo abaixo de "Conferir manualmente"
   (selo Certo/Com divergência em cada contrato, e lembrete para dar uma olhada mesmo nos certos);

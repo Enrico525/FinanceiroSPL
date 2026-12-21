@@ -63,7 +63,7 @@ const ehMulta = (h: string) => /^(multa|juros)/i.test(h);
 const ehDoCondominio = (h: string) => /gerador|sal[aã]o|academia|churrasq|piscina|quadra|brinquedoteca|espa[cç]o|condom/i.test(h);
 const ehAluguelDoContrato = (h: string) => ehAluguel(h) && !ehDoCondominio(h);
 // Multa de seguro/incêndio fica retida (21/12/2026, pedido do usuário): fora da base da taxa ADM também.
-const ehMultaSeguro = (h: string) => /^multa.*(seguro|inc[eê]ndio)/i.test(h);
+const ehMultaSeguro = (h: string) => /^multa.*(seguro|inc[eê]ndio|fian[cç]a)/i.test(h);
 const ehMultaDoAluguel = (h: string) => ehMulta(h) && !ehDoCondominio(h) && !ehMultaSeguro(h);
 const ehIrrf = (h: string) => /^irrf/i.test(h);
 const ehSeguro = (h: string) => /^seguro/i.test(h);

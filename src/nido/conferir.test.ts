@@ -632,6 +632,13 @@ Total de débitos e créditos Total de débitos e créditos   0,00 0,00   4.000,
     ]);
   });
 
+  it("multa de fiança fica retida", () => {
+    const r = linhasRecibo([["Multa Fiança", 4000, 0]]);
+    expect(textos([r], [linhasRepasse([["Multa Fiança", 4000, true]])])).toEqual([
+      'divergencia: "Multa Fiança" (R$ 40,00) foi repassado, mas deveria ficar retido.',
+    ]);
+  });
+
   it("seguro condominial só pode ser repassado à FX e à CAVA", () => {
     const r = linhasRecibo([["Seguro condominial 2/6", 3137, 0]]);
     const p = linhasRepasse([["Seguro condominial 2/6", 3137, true]]);
