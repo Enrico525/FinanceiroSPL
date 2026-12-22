@@ -12,7 +12,8 @@ Cada regra tem teste em `src/nido/conferir.test.ts`. Qualquer mudança aqui prec
   entra na soma** (as duas aparecem em vermelho no topo do relatório): a pessoa usa "Adicionar ou trocar extratos"
   com a versão certa.
 - **Adicionar ou trocar recibos e extratos** (com o resultado na tela; dois campos lado a lado): os recibos e
-  extratos enviados substituem tudo o que havia do mesmo contrato e vencimento; os outros contratos e os outros
+  extratos enviados substituem o que havia do mesmo contrato e vencimento (em contrato dividido, a parte dos outros
+  proprietários continua; o "conferido manualmente" do contrato é desfeito); os outros contratos e os outros
   vencimentos do mesmo contrato continuam. Serve para o que ficou esquecido e para a versão corrigida. Com dois
   boletos no mesmo vencimento, mande os dois recibos. Recibo só de represado é separado como na conferência.
 - **Juntar PDF:** página que junta vários Extratos de Repasse num PDF só e baixa o arquivo. O PDF juntado é lido

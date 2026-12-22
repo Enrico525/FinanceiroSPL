@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caixaDoExtrato, caucaoDe, somarRepresados, totalDoDia, extratosSemDestino, compararComNido, copiasRepetidas, parteQueFalta, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais } from "./conferir";
+import { caixaDoExtrato, caucaoDe, somarRepresados, totalDoDia, extratosSemDestino, compararComNido, copiasRepetidas, parteQueFalta, conferir, conferirSem, idRepasse, jaPagosAntes, separarRepresados, taxaAdmEsperada, totais, trocarRepasses } from "./conferir";
 import { lerRepasses, type LinhaRepasse, type Recibo, type Repasse } from "./ler";
 
 const V = "05/11/2026";
@@ -859,5 +859,21 @@ describe("somarRepresados e totalDoDia", () => {
     // Total a repassar 1.000,00 + caução da conferência 200,00 + represados 1.500,00 + caução deles 3.000,00
     expect(totalDoDia(100000, 20000, rep)).toBe(570000);
     expect(somarRepresados([])).toEqual({ valor: 0, caucao: 0 });
+  });
+});
+
+describe("trocarRepasses", () => {
+  const meia = (numero: string, proprietario: string) => repasse([["Aluguel", 100000, true, 0.5]], { numero, proprietario });
+  const numeros = (rs: Repasse[]) => rs.map((r) => r.numero);
+
+  it("mantém a parte do outro proprietário e troca a versão do mesmo", () => {
+    expect(numeros(trocarRepasses([meia("1", "ANA")], [meia("2", "BIA")]))).toEqual(["1", "2"]);
+    expect(numeros(trocarRepasses([meia("1", "ANA"), meia("2", "BIA")], [meia("3", "Ana")]))).toEqual(["2", "3"]);
+  });
+
+  it("sem divisão, o novo substitui mesmo com outro nome; outro vencimento fica", () => {
+    const inteiro = (numero: string, proprietario: string, extra = {}) => repasse([["Aluguel", 100000, true]], { numero, proprietario, ...extra });
+    const antigos = [inteiro("1", "ANA"), inteiro("2", "ANA", { vencimento: "01/01/2000" })];
+    expect(numeros(trocarRepasses(antigos, [inteiro("3", "BIA")]))).toEqual(["2", "3"]);
   });
 });
