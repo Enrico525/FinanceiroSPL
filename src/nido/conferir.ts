@@ -676,3 +676,20 @@ export function extratosSemDestino(entrada: Repasse[], casos: Caso[]) {
   const de = (r: Repasse) => ({ contrato: r.contrato, numero: r.numero });
   return { perdidos: ids.filter((r) => contagem(idRepasse(r)) === 0).map(de), repetidos: ids.filter((r) => contagem(idRepasse(r)) > 1).map(de) };
 }
+
+/**
+ * "Analisar de novo": o extrato enviado substitui o do mesmo contrato e vencimento, menos a parte de outro
+ * proprietário de um contrato dividido (8179: enviar uma metade apagava a outra). Sem divisão, substitui mesmo com
+ * outro nome, para a correção de proprietário não somar duas vezes.
+ */
+export function trocarRepasses(antigos: Repasse[], novos: Repasse[]) {
+  const dividido = (r: Repasse) => r.linhas.some((l) => l.participacao !== "100,00");
+  const sai = (a: Repasse) =>
+    novos.some(
+      (n) =>
+        n.contrato === a.contrato &&
+        n.vencimento === a.vencimento &&
+        (nomeSimples(n.proprietario) === nomeSimples(a.proprietario) || !dividido(a) || !dividido(n)),
+    );
+  return [...antigos.filter((a) => !sai(a)), ...novos];
+}

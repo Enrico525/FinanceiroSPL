@@ -193,6 +193,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Adicionar ou trocar extratos (01/12/2026): "Analisar de novo" descarta tudo o que havia do mesmo contrato **e
   vencimento** dos extratos novos (antes: só o mesmo número + proprietário); outros vencimentos do contrato ficam
   (14014 tinha três meses na mesma leva).
+  Contrato dividido (22/12/2026, 8179: enviar uma metade apagava a outra): a parte de outro proprietário continua
+  (`trocarRepasses`), e o "conferido manualmente" do contrato que mudou é desfeito.
 - Condomínio fora da base da taxa ADM (01/12/2026, financeiro): nenhum item de condomínio entra, mesmo com nome de
   aluguel ou multa (15138: "Aluguel Salão de festas", "Multa check-in academia"; `ehDoCondominio`).
 - Extrato faltando em qualquer situação (01/12/2026): Sinistro, Jurídico e situações não previstas também conferem

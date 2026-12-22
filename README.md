@@ -41,7 +41,7 @@ dados lidos da conferência do dia (e dos represados) ficam guardados no Supabas
 - “Conferi manualmente: marcar como certo” tira o contrato da lista de pendências; dá para desfazer.
 - Depois de conferir, dá para **adicionar ou trocar recibos e extratos** (dois campos lado a lado, ao lado do
   "Analisar de novo"): o que for enviado substitui o que havia do mesmo contrato e vencimento (recibo esquecido ou
-  versão corrigida). Também dá para **remover um extrato** da análise, sem recomeçar.
+  versão corrigida; em contrato dividido, a parte dos outros proprietários continua). Também dá para **remover um extrato** da análise, sem recomeçar.
 - **Dupla checagem:** o PDF de extratos é recusado se a contagem de extratos no texto não bater com a leitura, e
   extrato com valor diferente da soma das suas linhas aparece em vermelho no topo.
 - **Lotes anteriores já pagos** (opcional): extrato que já veio num lote pago sai da soma e aparece em vermelho no

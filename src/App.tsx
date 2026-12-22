@@ -8,7 +8,7 @@ import { alertar, esquecerAlertas } from "./alerta";
 import { lerPdf, ErroLeitura } from "./pdf/extrair";
 import { juntarPdfs } from "./pdf/juntar";
 import { extratosNaoLidos, lerRecibos, lerRepasses, type Recibo, type Repasse } from "./nido/ler";
-import { type Conta, type Manual, conferirSem, extratosSemDestino, idRepasse, jaPagosAntes, reais, separarRepresados } from "./nido/conferir";
+import { type Conta, type Manual, conferirSem, extratosSemDestino, idRepasse, jaPagosAntes, reais, separarRepresados, trocarRepasses } from "./nido/conferir";
 import { AvisoAtualizacao } from "./components/AvisoAtualizacao";
 import { SeletorPdf, type ArquivoLido } from "./components/SeletorPdf";
 import { Resultado } from "./components/Resultado";
@@ -419,8 +419,8 @@ export function App() {
     setArquivos(modo === "um" ? { ...arquivos, repasses: [] } : VAZIO);
   };
 
-  // Recibos e extratos adicionados com o resultado na tela: tudo o que havia do mesmo contrato e vencimento sai e
-  // entram só os novos (versão corrigida, 01/12/2026; recibos esquecidos, 02/12/2026); os outros contratos e os
+  // Recibos e extratos adicionados com o resultado na tela: o que havia do mesmo contrato e vencimento sai (menos a
+  // parte de outro proprietário, `trocarRepasses`) e entram os novos (versão corrigida, 01/12/2026; recibos esquecidos, 02/12/2026); os outros contratos e os
   // outros vencimentos do contrato continuam. No modo "um", os recibos carregados são os da conferência.
   const recibosExtras = modo === "um" ? [] : arquivos.recibos;
   const analisarDeNovo = async () => {
@@ -430,17 +430,19 @@ export function App() {
     const novos = ficam.repasses;
     const ids = new Set(novos.map(idRepasse));
     const chave = (r: { contrato: string; vencimento: string }) => `${r.contrato}|${r.vencimento}`;
-    const trocados = new Set(novos.map(chave));
     const recibosTrocados = new Set(ficam.recibos.map(chave));
     setBase(
       (b) =>
         b && {
           ...b,
           recibos: [...b.recibos.filter((r) => !recibosTrocados.has(chave(r))), ...ficam.recibos],
-          repasses: [...b.repasses.filter((r) => !trocados.has(chave(r))), ...novos],
+          repasses: trocarRepasses(b.repasses, novos),
         },
     );
     setRemovidos((s) => new Set([...s].filter((id) => !ids.has(id))));
+    // O "conferido manualmente" valia para os documentos de antes: o contrato que mudou volta a ser apontado.
+    const mudaram = new Set([...novos, ...ficam.recibos].map(chave));
+    setAceitos((s) => new Set([...s].filter((id) => !mudaram.has(id.split("|", 2).join("|")))));
     setArquivos((s) => ({ ...s, repasses: [], recibos: modo === "um" ? s.recibos : [] }));
     const contratos = [...new Set([...ficam.recibos, ...enviados].map((r) => r.contrato))];
     anotar("analisou_de_novo", contratos.join(", "), enviados.map((r) => r.numero).join(", "));
@@ -925,9 +927,9 @@ export function App() {
                         />
                       </div>
                       <p className="caso__meta">
-                        Os outros contratos continuam. Os recibos e extratos enviados aqui substituem tudo o que havia
+                        Os outros contratos continuam. Os recibos e extratos enviados aqui substituem o que havia
                         do mesmo contrato e vencimento (use para o que ficou esquecido ou para a versão corrigida; em
-                        contrato partilhado, mande os extratos de todos os proprietários; com dois boletos no mesmo
+                        contrato partilhado, a parte dos outros proprietários continua; com dois boletos no mesmo
                         vencimento, mande os dois recibos).
                       </p>
                       <button type="button" className="botao" disabled={!extrasProntos || separando} onClick={analisarDeNovo}>
