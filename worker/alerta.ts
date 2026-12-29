@@ -97,10 +97,11 @@ export async function enviarAlerta(env: Ambiente, pedido: PedidoAlerta, usuario:
 /** "/fechar" (ou "fechar") respondido em cima de uma mensagem do chamado encerra a conversa. */
 const ehFechar = (texto: string) => /^\/?fechar(@\w+)?$/i.test(texto.trim());
 
-type MensagemTelegram = { message_id?: unknown; date?: unknown; text?: unknown; chat?: { id?: unknown }; reply_to_message?: { message_id?: unknown; text?: unknown } };
+type ArquivoTelegram = { file_id: string; mime_type?: string };
+export type MensagemTelegram = { message_id: number; date?: unknown; text?: unknown; caption?: unknown; photo?: ArquivoTelegram[]; voice?: ArquivoTelegram; audio?: ArquivoTelegram; document?: ArquivoTelegram; chat?: { id?: unknown }; reply_to_message?: { message_id?: unknown; text?: unknown } };
 
-/** Mensagens de texto pendentes no bot, só do chat do responsável (getUpdates sem confirmar: outros leitores também as veem). */
-export async function mensagensPendentes(env: Ambiente): Promise<(MensagemTelegram & { message_id: number; text: string })[]> {
+/** Mensagens pendentes no bot, só do chat do responsável (getUpdates sem confirmar: outros leitores também as veem). */
+export async function mensagensPendentes(env: Ambiente): Promise<MensagemTelegram[]> {
   if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) throw new ErroAlerta();
   // Com prazo: o /api/eu passa por aqui, e Telegram travado não pode segurar a entrada no app.
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getUpdates?allowed_updates=%5B%22message%22%5D`, { signal: AbortSignal.timeout(4000) }).catch(() => {
@@ -108,9 +109,65 @@ export async function mensagensPendentes(env: Ambiente): Promise<(MensagemTelegr
   });
   if (!r.ok) throw new ErroAlerta();
   const { result } = (await r.json()) as { result?: { message?: MensagemTelegram }[] };
-  return (result ?? []).flatMap(({ message: m }) =>
-    m && String(m.chat?.id) === env.TELEGRAM_CHAT_ID && typeof m.text === "string" && typeof m.message_id === "number" ? [{ ...m, message_id: m.message_id, text: m.text }] : [],
-  );
+  return (result ?? []).flatMap(({ message: m }) => (m && String(m.chat?.id) === env.TELEGRAM_CHAT_ID && typeof m.message_id === "number" ? [m] : []));
+}
+
+/** A foto (na maior resolução) ou o áudio de uma mensagem do Telegram, ou null. */
+export function arquivoDa(m: MensagemTelegram): { id: string; tipo: "imagem" | "audio" } | null {
+  const imagem = m.photo?.at(-1) ?? (/^image\/(png|jpeg|webp)$/.test(m.document?.mime_type ?? "") ? m.document : undefined);
+  if (imagem) return { id: imagem.file_id, tipo: "imagem" };
+  const audio = m.voice ?? m.audio ?? (m.document?.mime_type?.startsWith("audio/") ? m.document : undefined);
+  return audio ? { id: audio.file_id, tipo: "audio" } : null;
+}
+
+/** Tipo pelo começo do arquivo (nunca pelo nome ou pelo que o navegador diz); null = não é imagem nem áudio aceito. */
+export function tipoDoArquivo(b: Uint8Array): { mime: string; ext: string; tipo: "imagem" | "audio" } | null {
+  const ascii = (de: number, ate: number) => String.fromCharCode(...b.subarray(de, ate));
+  if (ascii(0, 4) === "\x89PNG") return { mime: "image/png", ext: "png", tipo: "imagem" };
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { mime: "image/jpeg", ext: "jpg", tipo: "imagem" };
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return { mime: "image/webp", ext: "webp", tipo: "imagem" };
+  if (ascii(0, 4) === "OggS") return { mime: "audio/ogg", ext: "ogg", tipo: "audio" };
+  if (ascii(0, 4) === "\x1aE\xdf\xa3") return { mime: "audio/webm", ext: "webm", tipo: "audio" };
+  // HEIC e AVIF também são "ftyp", mas são imagens que nem todo navegador abre.
+  if (ascii(4, 8) === "ftyp" && !/^(he|mif|msf|avi)/.test(ascii(8, 12))) return { mime: "audio/mp4", ext: "m4a", tipo: "audio" };
+  if (ascii(0, 3) === "ID3" || (b[0] === 0xff && (b[1] & 0xe6) === 0xe2)) return { mime: "audio/mpeg", ext: "mp3", tipo: "audio" };
+  return null;
+}
+
+/** Manda uma imagem ou um áudio ao Telegram, onde o arquivo fica; devolve os ids da mensagem e do arquivo. */
+export async function mandarArquivo(env: Ambiente, bytes: Uint8Array<ArrayBuffer>, a: NonNullable<ReturnType<typeof tipoDoArquivo>>, de: string, para?: string): Promise<{ mensagem: number; arquivo: string }> {
+  if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) throw new ErroAlerta();
+  const legenda = para ? `📎 ${de} respondeu a ${para} · ${quando()}` : `${CHAT} ${de} · ${quando()}\n\n${RESPONDA}`;
+  const mandar = async (metodo: string, campo: string) => {
+    const form = new FormData();
+    form.append("chat_id", env.TELEGRAM_CHAT_ID!);
+    form.append("caption", legenda);
+    if (campo === "document") form.append("disable_content_type_detection", "true"); // senão o Telegram pode transformar em vídeo
+    form.append(campo, new Blob([bytes], { type: a.mime }), `${a.tipo}.${a.ext}`);
+    const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/${metodo}`, { method: "POST", body: form }).catch(() => {
+      throw new ErroAlerta();
+    });
+    return r.ok ? ((await r.json()) as { result: MensagemTelegram }).result : null;
+  };
+  // Formato ou proporção que o Telegram não aceita como foto ou mensagem de voz (ex.: webm do Chrome) vai como documento.
+  const m = (a.ext === "webm" ? null : await (a.tipo === "imagem" ? mandar("sendPhoto", "photo") : mandar("sendVoice", "voice"))) ?? (await mandar("sendDocument", "document"));
+  const arquivo = m && (m.photo?.at(-1) ?? m.voice ?? m.audio ?? m.document)?.file_id;
+  if (!m || !arquivo) throw new ErroAlerta();
+  return { mensagem: m.message_id, arquivo };
+}
+
+/** Busca no Telegram um arquivo já enviado (até 20 MB); null se não está mais lá. */
+export async function baixarArquivo(env: Ambiente, id: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (!env.TELEGRAM_TOKEN) throw new ErroAlerta();
+  const buscar = (caminho: string) =>
+    fetch(`https://api.telegram.org/${caminho}`).catch(() => {
+      throw new ErroAlerta();
+    });
+  const r = await buscar(`bot${env.TELEGRAM_TOKEN}/getFile?file_id=${encodeURIComponent(id)}`);
+  const caminho = r.ok ? ((await r.json()) as { result?: { file_path?: string } }).result?.file_path : null;
+  if (!caminho) return null;
+  const arquivo = await buscar(`file/bot${env.TELEGRAM_TOKEN}/${caminho}`);
+  return arquivo.ok ? new Uint8Array(await arquivo.arrayBuffer()) : null;
 }
 
 /**
@@ -121,7 +178,7 @@ export async function mensagensPendentes(env: Ambiente): Promise<(MensagemTelegr
 export async function buscarRespostas(env: Ambiente, ids: number[], usuario: string): Promise<{ respostas: RespostaChat[]; fechado: Selado | null }> {
   // Respondendo a uma mensagem desta aba que é mesmo desta pessoa.
   const daConversa = (await mensagensPendentes(env)).flatMap((m) =>
-    ids.includes(m.reply_to_message?.message_id as number) && ehDe(m.reply_to_message?.text, usuario)
+    typeof m.text === "string" && ids.includes(m.reply_to_message?.message_id as number) && ehDe(m.reply_to_message?.text, usuario)
       ? [{ id: m.message_id, texto: m.text.slice(0, 4000), quando: Number(m.date) * 1000 }]
       : [],
   );

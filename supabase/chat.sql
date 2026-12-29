@@ -6,10 +6,14 @@ create table if not exists public.chat (
   pessoa uuid not null references auth.users (id) on delete cascade,
   autor text not null, -- e-mail de quem escreveu
   de_admin boolean not null,
-  texto text not null check (length(texto) between 1 and 4096), -- 4096: limite de uma resposta no Telegram
+  texto text not null check (length(texto) <= 4096), -- 4096: limite de uma resposta no Telegram
   lida boolean not null default false, -- pelo outro lado (um administrador abriu = lida para todos eles)
   criada_em timestamptz not null default now(),
   telegram_id bigint unique -- a mensagem no Telegram do responsável: liga a resposta à conversa e não a grava duas vezes
+  -- Imagem ou áudio: o arquivo fica só no Telegram; aqui, a referência (file_id) para buscá-lo.
+  arquivo_id text,
+  arquivo_tipo text check (arquivo_tipo in ('imagem', 'audio')),
+  check (texto <> '' or arquivo_id is not null)
 );
 create index if not exists chat_pessoa on public.chat (pessoa, id);
 -- RLS ligado e sem políticas: só o Worker (chave secreta) acessa.

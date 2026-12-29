@@ -1,15 +1,15 @@
-import { Conta, type CopiaContrato, PedidoConversa, PedidoMensagem, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoConcluir, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoApagar, PedidoDevolver, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { Conta, MAX_BYTES_ARQUIVO_CHAT, type CopiaContrato, PedidoConversa, PedidoMensagem, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoConcluir, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoApagar, PedidoDevolver, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
 import { apagarGrupo, criarGrupo, ErroNomeRepetido, listarGrupos, mudarGrupo, paginasDosGrupos } from "./grupos";
 import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, definirMaster, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
-import { buscarRespostas, encerrarChamado, enviarAlerta, ErroAlerta, ErroSelo } from "./alerta";
+import { tipoDoArquivo, buscarRespostas, encerrarChamado, enviarAlerta, ErroAlerta, ErroSelo } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
 import { apagarConferencia, concluirConferencia, DIAS_CONCLUIDAS, ErroConflito, lerConferencia, listarConcluidas, registrarConflito, salvarConferencia } from "./conferencia";
-import { abrirConversa, apagarMensagensAntigas, contarNaoLidas, enviarMensagem, listarConversas, receberDoTelegram } from "./chat";
+import { abrirConversa, apagarMensagensAntigas, contarNaoLidas, enviarArquivo, enviarMensagem, lerArquivo, listarConversas, receberDoTelegram } from "./chat";
 import { apagarConta, criarContas, listarContas, mudarConta } from "./contas";
 import { confirmarCodigo, entrar } from "./login";
 import { apagarPedidosRespondidos, apagarRepresados, apagarRepresadosConcluidos, apagarTodosRepresados, devolverRepresados, listarRepresadosConcluidos, pedirApagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
-import { erro, json, requisicaoDoApp } from "./resposta";
+import { erro, json, requisicaoDoApp, respostaArquivo } from "./resposta";
 import { apagarSessao, lerPedidoApagar } from "./sessao";
 
 // Maior pedido: a conferência do dia (~400 extratos e recibos lidos, mais os lotes anteriores).
@@ -317,6 +317,30 @@ export default {
       // Chat com a administração: uma conversa por conta. Quem não é administrador só alcança a própria (id da sessão).
       if (url.pathname.startsWith("/api/chat")) {
         if (url.pathname === "/api/chat" && request.method === "GET") return admin ? json(await listarConversas(env, quem.id)) : erro("sem_permissao");
+        if (url.pathname === "/api/chat/arquivo") {
+          const enviando = request.method === "POST";
+          if (!enviando && request.method !== "GET") return erro("requisicao_invalida");
+          if (!quem.id || (enviando && !requisicaoDoApp(request, url, "application/octet-stream"))) return erro("requisicao_invalida");
+          if (!(await (enviando ? env.LIMITADOR : env.LIMITADOR_CONFERENCIA).limit({ key: `chat-arquivo:${usuario}` })).success) return erro("limite_requisicoes");
+          if (!enviando) {
+            const id = url.searchParams.get("id") ?? "";
+            const arquivo = /^[1-9][0-9]{0,14}$/.test(id) ? await lerArquivo(env, Number(id), admin ? null : quem.id) : null;
+            if (!arquivo) return json({ erro: "requisicao_invalida" }, 404);
+            return respostaArquivo(request, arquivo.bytes, arquivo.mime);
+          }
+          const pedido = PedidoConversa.safeParse({ pessoa: url.searchParams.get("pessoa") ?? undefined });
+          if (!pedido.success || (!admin && pedido.data.pessoa)) return erro("requisicao_invalida");
+          if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BYTES_ARQUIVO_CHAT) return erro("arquivo_recusado");
+          const bytes = new Uint8Array(await request.arrayBuffer());
+          const a = bytes.length <= MAX_BYTES_ARQUIVO_CHAT ? tipoDoArquivo(bytes) : null;
+          if (!a) return erro("arquivo_recusado");
+          const pessoa = pedido.data.pessoa ?? quem.id;
+          const respondendo = pessoa !== quem.id;
+          const alvo = respondendo ? await buscarUsuaria(env, pessoa) : null;
+          if (respondendo && !alvo) return erro("requisicao_invalida");
+          await enviarArquivo(env, { pessoa, autor: usuario, de_admin: respondendo }, bytes, a, alvo?.email);
+          return json({ ok: true });
+        }
         if (request.method !== "POST" || !requisicaoDoApp(request, url)) return erro("requisicao_invalida");
         if (!(await env.LIMITADOR_CONFERENCIA.limit({ key: `chat:${usuario}` })).success) return erro("limite_requisicoes");
         const lido = await lerCorpo(request);

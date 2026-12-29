@@ -14,7 +14,8 @@ const MENSAGENS: Record<CodigoErro, string> = {
   nome_repetido: "Já existe um grupo com esse nome.",
   sem_permissao: "Seu acesso não libera esta página. Fale com o administrador.",
   conferencia_mudou: "A outra pessoa mudou a conferência ao mesmo tempo. A tela foi atualizada: repita o último clique.",
-  falha_alerta: "Não foi possível enviar o aviso. Tente novamente em alguns minutos.",
+  falha_alerta: "Não foi possível falar com o Telegram. Tente novamente em alguns minutos.",
+  arquivo_recusado: "Arquivo não aceito. Envie imagem PNG, JPG ou WebP, ou áudio, de até 10 MB.",
   interno: "Ocorreu um erro inesperado. Tente novamente.",
 };
 
@@ -147,6 +148,9 @@ export const listarConversas = () => chamar<ConversaChat[]>("/api/chat");
 export const abrirConversa = (pessoa?: string) => chamar<MensagemChat[]>("/api/chat/abrir", { method: "POST", headers: DO_APP, body: JSON.stringify({ pessoa }) });
 export const enviarMensagem = (texto: string, pessoa?: string, copia?: CopiaContrato | null) =>
   chamar<{ ok: true }>("/api/chat", { method: "POST", headers: DO_APP, body: JSON.stringify({ texto, pessoa, ...(copia && { copia }) }) });
+/** Imagem ou áudio: vai ao Telegram do responsável, onde o arquivo fica. */
+export const enviarArquivo = (arquivo: Blob, pessoa?: string) =>
+  chamar<{ ok: true }>(`/api/chat/arquivo${pessoa ? `?pessoa=${pessoa}` : ""}`, { method: "POST", headers: { ...DO_APP, "Content-Type": "application/octet-stream" }, body: arquivo });
 
 // Calendário de contas (só com a página liberada).
 export const listarContas = () => chamar<Conta[]>("/api/contas");

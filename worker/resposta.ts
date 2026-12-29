@@ -15,6 +15,7 @@ const STATUS: Record<CodigoErro, number> = {
   codigo_invalido: 401,
   falha_email: 502,
   falha_alerta: 502,
+  arquivo_recusado: 415,
   interno: 500,
 };
 
@@ -34,8 +35,25 @@ export function json(corpo: unknown, status = 200, extras: Record<string, string
 
 export const erro = (codigo: CodigoErro) => json({ erro: codigo }, STATUS[codigo]);
 
-/** CSRF: só aceita JSON enviado pelo próprio app (mesma origem + header customizado). */
-export const requisicaoDoApp = (request: Request, url: URL) =>
+/** CSRF: só aceita JSON (ou o `tipo` pedido) enviado pelo próprio app (mesma origem + header customizado). */
+export const requisicaoDoApp = (request: Request, url: URL, tipo = "application/json") =>
   request.headers.get("Origin") === url.origin &&
   request.headers.get("X-Requested-With") === "plataforma-financeira" &&
-  !!request.headers.get("Content-Type")?.startsWith("application/json");
+  !!request.headers.get("Content-Type")?.startsWith(tipo);
+
+/** Imagem ou áudio do chat, sem cache; atende "Range" (o Safari só toca áudio em partes). */
+export function respostaArquivo(request: Request, bytes: Uint8Array<ArrayBuffer>, mime: string): Response {
+  const headers: Record<string, string> = {
+    "Content-Type": mime,
+    "Cache-Control": "no-store",
+    "Accept-Ranges": "bytes",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+  };
+  const faixa = request.headers.get("Range")?.match(/^bytes=(\d+)-(\d*)$/);
+  const de = Number(faixa?.[1]);
+  if (!faixa || de >= bytes.length) return new Response(bytes, { headers });
+  const ate = Math.min(faixa[2] ? Number(faixa[2]) : Infinity, bytes.length - 1);
+  return new Response(bytes.slice(de, ate + 1), { status: 206, headers: { ...headers, "Content-Range": `bytes ${de}-${ate}/${bytes.length}` } });
+}
