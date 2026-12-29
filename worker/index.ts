@@ -1,10 +1,11 @@
-import { Conta, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoConcluir, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoApagar, PedidoDevolver, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { Conta, PedidoConversa, PedidoMensagem, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoConcluir, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoApagar, PedidoDevolver, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
 import { apagarGrupo, criarGrupo, ErroNomeRepetido, listarGrupos, mudarGrupo, paginasDosGrupos } from "./grupos";
 import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, definirMaster, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
 import { buscarRespostas, encerrarChamado, enviarAlerta, ErroAlerta, ErroSelo } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
 import { apagarConferencia, concluirConferencia, DIAS_CONCLUIDAS, ErroConflito, lerConferencia, listarConcluidas, registrarConflito, salvarConferencia } from "./conferencia";
+import { abrirConversa, apagarMensagensAntigas, contarNaoLidas, enviarMensagem, listarConversas } from "./chat";
 import { apagarConta, criarContas, listarContas, mudarConta } from "./contas";
 import { confirmarCodigo, entrar } from "./login";
 import { apagarPedidosRespondidos, apagarRepresados, apagarRepresadosConcluidos, apagarTodosRepresados, devolverRepresados, listarRepresadosConcluidos, pedirApagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
@@ -66,7 +67,9 @@ export default {
       }
 
       if (url.pathname === "/api/eu" && request.method === "GET") {
-        return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin, principal, master: quem.master && !principal, trocarSenha: quem.trocarSenha, paginas: await paginas() });
+        // Falha na contagem do chat não pode tirar ninguém do app.
+        const [liberadasAgora, chatNovas] = await Promise.all([paginas(), contarNaoLidas(env, quem.id, admin).catch(() => 0)]);
+        return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin, principal, master: quem.master && !principal, trocarSenha: quem.trocarSenha, paginas: liberadasAgora, chatNovas });
       }
 
       // A própria pessoa troca a senha (obrigatório depois de uma senha definida pelo administrador).
@@ -307,6 +310,29 @@ export default {
         return json({ ok: true });
       }
 
+      // Chat com a administração: uma conversa por conta comum. Quem não é administrador só alcança a própria (id da sessão).
+      if (url.pathname.startsWith("/api/chat")) {
+        if (url.pathname === "/api/chat" && request.method === "GET") return admin ? json(await listarConversas(env)) : erro("sem_permissao");
+        if (request.method !== "POST" || !requisicaoDoApp(request, url)) return erro("requisicao_invalida");
+        if (!(await env.LIMITADOR_CONFERENCIA.limit({ key: `chat:${usuario}` })).success) return erro("limite_requisicoes");
+        const lido = await lerCorpo(request);
+        if ("codigo" in lido) return erro(lido.codigo);
+        const enviar = url.pathname === "/api/chat";
+        if (!enviar && url.pathname !== "/api/chat/abrir") return json({ erro: "requisicao_invalida" }, 404);
+        const pedido = (enviar ? PedidoMensagem : PedidoConversa).safeParse(lido.corpo);
+        if (!pedido.success || (!admin && pedido.data.pessoa)) return erro("requisicao_invalida");
+        const pessoa = admin ? pedido.data.pessoa : quem.id;
+        if (!pessoa) return erro("requisicao_invalida");
+        if (!enviar) return json(await abrirConversa(env, pessoa, admin));
+        if (admin) {
+          // Só para contas comuns: administrador não tem conversa própria e não veria a mensagem.
+          const alvo = await buscarUsuaria(env, pessoa);
+          if (!alvo || alvo.admin || ehPrincipal(env, alvo.email)) return erro("requisicao_invalida");
+        }
+        await enviarMensagem(env, { pessoa, autor: usuario, de_admin: admin, texto: (pedido.data as { texto: string }).texto });
+        return json({ ok: true });
+      }
+
       if (url.pathname === "/api/alerta" && request.method === "POST") {
         if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
         if (!(await env.LIMITADOR.limit({ key: `alerta:${usuario}` })).success) return erro("limite_requisicoes");
@@ -363,5 +389,6 @@ export default {
     await apagarConferencia(env).catch(falhou);
     // As cópias das caixas dos represados concluídas também ficam só DIAS_CONCLUIDAS dias.
     await apagarRepresadosConcluidos(env, DIAS_CONCLUIDAS).catch(falhou);
+    await apagarMensagensAntigas(env, 7).catch(falhou);
   },
 };

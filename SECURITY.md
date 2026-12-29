@@ -22,6 +22,7 @@
 | Adm master | `app_metadata.master`, só o principal dá e tira; poderes do principal sobre contas comuns e de administrador comum, nunca sobre o principal ou outro master | `worker/index.ts`, `worker/admin.ts` |
 | Grupos de acesso | Páginas liberadas por grupo (`grupos_acesso` + `app_metadata.grupos`); o Worker recusa com `sem_permissao` as rotas de página não liberada; administradores veem tudo | `worker/grupos.ts`, `worker/index.ts` |
 | Calendário de contas | Rotas `/api/contas*` só com a página "calendario" liberada; zod estrito (datas reais, valores inteiros ≥ 0, ids uuid) antes de gravar; tabela `contas` com RLS sem políticas. Planilha lida no navegador, sem biblioteca, e só como texto | `worker/contas.ts`, `worker/index.ts`, `src/planilha.ts` |
+| Chat com a administração | Conta comum só alcança a própria conversa (id da sessão; `pessoa` no corpo é recusada); autor e lado vêm da sessão; administrador só escreve para conta comum existente; zod estrito, até 1000 caracteres, mostrado só como texto; tabela `chat` com RLS sem políticas, 7 dias | `worker/chat.ts`, `worker/index.ts` |
 | Conferência de áreas | A base (`public/dados/terrenos.json`, dados públicos da Prefeitura) passa pelo Worker (`run_worker_first`) e só sai com login e a página "areas" liberada; sem cache compartilhado. PDF, Word e texto lidos no navegador, sem biblioteca de fora (CSP `script-src 'self'`); resultado só como texto | `worker/index.ts`, `src/components/Areas.tsx`, `src/areas/busca.ts` |
 | Troca de senha no primeiro acesso | `app_metadata.trocar_senha` na criação e na troca pelo administrador; pop-up obrigatório; `/api/minha-senha` só mexe na própria conta | `worker/admin.ts`, `worker/index.ts`, `src/components/TrocarSenha.tsx` |
 | Deslogar | Só o principal; grava `app_metadata.sair_antes` e o Worker recusa sessão criada antes disso na próxima requisição | `worker/admin.ts`, `worker/auth.ts` |
@@ -32,7 +33,7 @@
 
 ## Checklist de implantação
 
-- [ ] Represados e conferência do dia: rodar `supabase/represados.sql`, `supabase/conferencia.sql`, `supabase/grupos.sql` e `supabase/contas.sql` no projeto Supabase e gravar `SUPABASE_URL` e `SUPABASE_KEY` com `npx wrangler secret put`.
+- [ ] Represados e conferência do dia: rodar `supabase/represados.sql`, `supabase/conferencia.sql`, `supabase/grupos.sql`, `supabase/contas.sql` e `supabase/chat.sql` no projeto Supabase e gravar `SUPABASE_URL` e `SUPABASE_KEY` com `npx wrangler secret put`.
 
 - [ ] Alertas: criar o bot no @BotFather e gravar `TELEGRAM_TOKEN` e `TELEGRAM_CHAT_ID` com `npx wrangler secret put` (sem eles, os alertas falham em silêncio e o "Avisar um problema" mostra erro).
 

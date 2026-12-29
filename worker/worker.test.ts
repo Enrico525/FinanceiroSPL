@@ -389,6 +389,82 @@ describe("calendário de contas (Supabase)", () => {
   });
 });
 
+describe("chat com a administração (Supabase)", () => {
+  const OUTRA = "2d2d2d2d-1111-4222-8333-944445555666";
+  const pedir = async (caminho: string, corpo?: unknown, extra: Partial<Ambiente> = {}) => {
+    const env = await ambiente(extra);
+    const headers: Record<string, string> = { Cookie: `${COOKIE_SESSAO}=${await criarSessao(ID, env)}`, Origin: URL_APP, "X-Requested-With": "plataforma-financeira", "Content-Type": "application/json" };
+    chamadas.length = 0;
+    return worker.fetch(new Request(`${URL_APP}${caminho}`, corpo === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(corpo) }), env);
+  };
+  const ADMIN = { ADMIN_EMAIL: EMAIL };
+
+  it("conta comum só alcança a própria conversa, sem escolher pessoa nem forjar o autor", async () => {
+    expect((await pedir("/api/chat")).status).toBe(403);
+    expect((await pedir("/api/chat/abrir", { pessoa: OUTRA })).status).toBe(400);
+    expect((await pedir("/api/chat", { pessoa: OUTRA, texto: "oi" })).status).toBe(400);
+    expect((await pedir("/api/chat", { texto: "oi", de_admin: true })).status).toBe(400);
+    expect((await pedir("/api/chat", { texto: "  " })).status).toBe(400);
+    expect((await pedir("/api/chat", { texto: "x".repeat(1001) })).status).toBe(400);
+    expect(doBanco()).toHaveLength(0);
+
+    expect((await pedir("/api/chat", { texto: " oi " })).status).toBe(200);
+    expect(JSON.parse(doBanco()[0].init.body as string)).toEqual({ pessoa: ID, autor: EMAIL, de_admin: false, texto: "oi" });
+  });
+
+  it("abrir devolve em ordem e marca como lidas só as do outro lado, até a última devolvida", async () => {
+    const m = (id: number, de_admin: boolean, lida: boolean) => ({ id, autor: "a@b.c", de_admin, texto: "t", lida, criada_em: "2026-12-29T12:00:00Z" });
+    rest.corpo = JSON.stringify([m(9, true, false), m(8, false, false)]);
+    const lidas = (await (await pedir("/api/chat/abrir", {})).json()) as { id: number }[];
+    expect(lidas.map((x) => x.id)).toEqual([8, 9]);
+    expect(doBanco()[0].url).toContain(`pessoa=eq.${ID}`);
+    expect(doBanco()[1]).toMatchObject({ url: expect.stringContaining(`chat?pessoa=eq.${ID}&de_admin=is.true&lida=is.false&id=lte.9`), init: { method: "PATCH" } });
+    // Só as próprias por ler: nada a marcar.
+    rest.corpo = JSON.stringify([m(8, false, false)]);
+    await pedir("/api/chat/abrir", {});
+    expect(doBanco()).toHaveLength(1);
+  });
+
+  it("administrador responde a contas comuns, não a administradores nem a conta que não existe", async () => {
+    outras[OUTRA] = { id: OUTRA, email: "ana@exemplo.com", app_metadata: {} };
+    expect((await pedir("/api/chat", { pessoa: OUTRA, texto: "oi" }, ADMIN)).status).toBe(200);
+    expect(JSON.parse(doBanco()[0].init.body as string)).toMatchObject({ pessoa: OUTRA, autor: EMAIL, de_admin: true });
+    expect((await pedir("/api/chat", { texto: "oi" }, ADMIN)).status).toBe(400);
+    expect((await pedir("/api/chat", { pessoa: ID, texto: "oi" }, ADMIN)).status).toBe(400);
+    outras[OUTRA].app_metadata = { admin: true };
+    expect((await pedir("/api/chat", { pessoa: OUTRA, texto: "oi" }, ADMIN)).status).toBe(400);
+    delete outras[OUTRA];
+    expect((await pedir("/api/chat", { pessoa: OUTRA, texto: "oi" }, ADMIN)).status).toBe(400);
+    expect(doBanco()).toHaveLength(0);
+  });
+
+  it("lista as conversas com as não lidas de cada pessoa", async () => {
+    rest.corpo = JSON.stringify([
+      { pessoa: OUTRA, de_admin: false, lida: false },
+      { pessoa: ID, de_admin: true, lida: false },
+      { pessoa: OUTRA, de_admin: false, lida: true },
+    ]);
+    expect(await (await pedir("/api/chat", undefined, ADMIN)).json()).toEqual([{ pessoa: OUTRA, novas: 1 }, { pessoa: ID, novas: 0 }]);
+  });
+
+  it("/api/eu traz as não lidas, e continua respondendo se o chat falhar", async () => {
+    rest.corpo = '[{"id":1},{"id":2}]';
+    expect(await (await pedir("/api/eu")).json()).toMatchObject({ chatNovas: 2 });
+    expect(doBanco()[0].url).toContain(`de_admin=is.true&pessoa=eq.${ID}`);
+    rest = { status: 500, corpo: "{}" };
+    const r = await pedir("/api/eu");
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ chatNovas: 0 });
+  });
+
+  it("cron da meia-noite apaga só as mensagens com mais de 7 dias", async () => {
+    await worker.scheduled({ cron: "0 3 * * *" } as ScheduledController, await ambiente());
+    const c = doBanco().find((x) => x.url.includes("/chat?"))!;
+    expect(c.init.method).toBe("DELETE");
+    expect(Math.abs(Date.now() - 7 * 864e5 - Date.parse(c.url.split("criada_em=lt.")[1]))).toBeLessThan(60_000);
+  });
+});
+
 describe("base da conferência de áreas (/dados)", () => {
   const pedir = async (cookie = true) => {
     const env = await ambiente({ ASSETS: { fetch: async () => new Response("{}", { headers: { "Cache-Control": "public, max-age=0" } }) } as unknown as Fetcher });

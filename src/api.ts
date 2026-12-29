@@ -1,4 +1,4 @@
-import type { Conta, ContaNova, Pagina, CodigoErro, Conferencia, ConferenciaConcluida, PedidoAlerta, RespostaChat, Selado, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
+import type { ConversaChat, MensagemChat, Conta, ContaNova, Pagina, CodigoErro, Conferencia, ConferenciaConcluida, PedidoAlerta, RespostaChat, Selado, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
 
 const MENSAGENS: Record<CodigoErro, string> = {
   nao_autenticado: "Sua sessão terminou. Recarregue a página para entrar novamente.",
@@ -46,7 +46,7 @@ async function chamar<T>(caminho: string, init?: RequestInit): Promise<T> {
   throw new ErroApi(MENSAGENS[corpo?.erro ?? "interno"] ?? MENSAGENS.interno, corpo?.erro);
 }
 
-export const buscarUsuario = () => chamar<{ usuario: string; desenvolvimento: boolean; admin?: boolean; principal?: boolean; master?: boolean; trocarSenha?: boolean; paginas: Pagina[] }>("/api/eu");
+export const buscarUsuario = () => chamar<{ usuario: string; desenvolvimento: boolean; admin?: boolean; principal?: boolean; master?: boolean; trocarSenha?: boolean; paginas: Pagina[]; chatNovas: number }>("/api/eu");
 /** A própria pessoa troca a senha (obrigatório no primeiro acesso). */
 export const trocarMinhaSenha = (senha: string) =>
   chamar<{ ok: true }>("/api/minha-senha", { method: "POST", headers: DO_APP, body: JSON.stringify({ senha }) });
@@ -141,6 +141,12 @@ export const definirAdmin = (id: string, admin: boolean) =>
 export const definirMaster = (id: string, master: boolean) =>
   chamar<{ ok: true }>("/api/admin/usuarias/master", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, admin: master }) });
 export const lerLogs = () => chamar<{ conferencia: LinhaLog[]; represados: LinhaLog[] }>("/api/admin/logs");
+
+// Chat com a administração. `pessoa` só vai quando é um administrador falando com uma conta comum.
+export const listarConversas = () => chamar<ConversaChat[]>("/api/chat");
+export const abrirConversa = (pessoa?: string) => chamar<MensagemChat[]>("/api/chat/abrir", { method: "POST", headers: DO_APP, body: JSON.stringify({ pessoa }) });
+export const enviarMensagem = (texto: string, pessoa?: string) =>
+  chamar<{ ok: true }>("/api/chat", { method: "POST", headers: DO_APP, body: JSON.stringify({ texto, pessoa }) });
 
 // Calendário de contas (só com a página liberada).
 export const listarContas = () => chamar<Conta[]>("/api/contas");
