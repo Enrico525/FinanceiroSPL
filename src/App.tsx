@@ -13,7 +13,6 @@ import { AvisoAtualizacao } from "./components/AvisoAtualizacao";
 import { SeletorPdf, type ArquivoLido } from "./components/SeletorPdf";
 import { Resultado } from "./components/Resultado";
 import { Login } from "./components/Login";
-import { AvisarProblema } from "./components/AvisarProblema";
 import { Chat } from "./components/Chat";
 import { copiaDoContrato } from "./copia";
 import { AvisosDeErro } from "./components/AvisosDeErro";
@@ -630,8 +629,16 @@ export function App() {
           {desenvolvimento && <span className="selo">Desenvolvimento</span>}
           {usuario && <span>{usuario}</span>}
           <Configuracoes aoAbrirAdmin={admin ? () => trocarPagina("admin") : undefined} />
-          {usuario && <Chat eu={usuario} admin={admin} novas={chatNovas} aoLer={() => buscarUsuario().then((u) => setChatNovas(u.chatNovas), () => undefined)} />}
-          {usuario && <AvisarProblema copiar={(c) => (base ? copiaDoContrato(c, base, separados, removidos) : null)} />}
+          {usuario && (
+            <Chat
+              eu={usuario}
+              admin={admin}
+              novas={chatNovas}
+              pagina={PAGINAS.find((p) => p.id === pagina)?.nome ?? "Administrador"}
+              copiar={(c) => (base ? copiaDoContrato(c, base, separados, removidos) : null)}
+              aoLer={() => buscarUsuario().then((u) => setChatNovas(u.chatNovas), () => undefined)}
+            />
+          )}
           <button type="button" className="botao botao--texto" onClick={encerrar}>
             Sair
           </button>
