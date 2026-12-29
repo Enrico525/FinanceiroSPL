@@ -1,11 +1,11 @@
-import { Conta, PedidoConversa, PedidoMensagem, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoConcluir, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoApagar, PedidoDevolver, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { Conta, type CopiaContrato, PedidoConversa, PedidoMensagem, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoConcluir, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoApagar, PedidoDevolver, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
 import { apagarGrupo, criarGrupo, ErroNomeRepetido, listarGrupos, mudarGrupo, paginasDosGrupos } from "./grupos";
 import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, definirMaster, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
 import { buscarRespostas, encerrarChamado, enviarAlerta, ErroAlerta, ErroSelo } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
 import { apagarConferencia, concluirConferencia, DIAS_CONCLUIDAS, ErroConflito, lerConferencia, listarConcluidas, registrarConflito, salvarConferencia } from "./conferencia";
-import { abrirConversa, apagarMensagensAntigas, contarNaoLidas, enviarMensagem, listarConversas } from "./chat";
+import { abrirConversa, apagarMensagensAntigas, contarNaoLidas, enviarMensagem, listarConversas, receberDoTelegram } from "./chat";
 import { apagarConta, criarContas, listarContas, mudarConta } from "./contas";
 import { confirmarCodigo, entrar } from "./login";
 import { apagarPedidosRespondidos, apagarRepresados, apagarRepresadosConcluidos, apagarTodosRepresados, devolverRepresados, listarRepresadosConcluidos, pedirApagarRepresados, ErroBanco, guardarRepresados, listarRepresados } from "./represados";
@@ -68,7 +68,11 @@ export default {
 
       if (url.pathname === "/api/eu" && request.method === "GET") {
         // Falha na contagem do chat não pode tirar ninguém do app.
-        const [liberadasAgora, chatNovas] = await Promise.all([paginas(), contarNaoLidas(env, quem.id, admin).catch(() => 0)]);
+        const contar = async () => {
+          if (quem.id) await receberDoTelegram(env, quem.id).catch(() => undefined);
+          return contarNaoLidas(env, quem.id, admin);
+        };
+        const [liberadasAgora, chatNovas] = await Promise.all([paginas(), contar().catch(() => 0)]);
         return json({ usuario, desenvolvimento: env.AMBIENTE === "desenvolvimento", admin, principal, master: quem.master && !principal, trocarSenha: quem.trocarSenha, paginas: liberadasAgora, chatNovas });
       }
 
@@ -310,9 +314,9 @@ export default {
         return json({ ok: true });
       }
 
-      // Chat com a administração: uma conversa por conta comum. Quem não é administrador só alcança a própria (id da sessão).
+      // Chat com a administração: uma conversa por conta. Quem não é administrador só alcança a própria (id da sessão).
       if (url.pathname.startsWith("/api/chat")) {
-        if (url.pathname === "/api/chat" && request.method === "GET") return admin ? json(await listarConversas(env)) : erro("sem_permissao");
+        if (url.pathname === "/api/chat" && request.method === "GET") return admin ? json(await listarConversas(env, quem.id)) : erro("sem_permissao");
         if (request.method !== "POST" || !requisicaoDoApp(request, url)) return erro("requisicao_invalida");
         if (!(await env.LIMITADOR_CONFERENCIA.limit({ key: `chat:${usuario}` })).success) return erro("limite_requisicoes");
         const lido = await lerCorpo(request);
@@ -321,15 +325,17 @@ export default {
         if (!enviar && url.pathname !== "/api/chat/abrir") return json({ erro: "requisicao_invalida" }, 404);
         const pedido = (enviar ? PedidoMensagem : PedidoConversa).safeParse(lido.corpo);
         if (!pedido.success || (!admin && pedido.data.pessoa)) return erro("requisicao_invalida");
-        const pessoa = admin ? pedido.data.pessoa : quem.id;
+        const pessoa = pedido.data.pessoa ?? quem.id;
         if (!pessoa) return erro("requisicao_invalida");
-        if (!enviar) return json(await abrirConversa(env, pessoa, admin));
-        if (admin) {
-          // Só para contas comuns: administrador não tem conversa própria e não veria a mensagem.
-          const alvo = await buscarUsuaria(env, pessoa);
-          if (!alvo || alvo.admin || ehPrincipal(env, alvo.email)) return erro("requisicao_invalida");
+        // Na própria conversa ("Avisar um problema"), administrador escreve como qualquer pessoa.
+        const respondendo = pessoa !== quem.id;
+        if (!enviar) {
+          await receberDoTelegram(env, pessoa).catch(() => undefined);
+          return json(await abrirConversa(env, pessoa, respondendo));
         }
-        await enviarMensagem(env, { pessoa, autor: usuario, de_admin: admin, texto: (pedido.data as { texto: string }).texto });
+        const { texto, copia } = pedido.data as { texto: string; copia?: CopiaContrato };
+        if (respondendo && (copia || !(await buscarUsuaria(env, pessoa)))) return erro("requisicao_invalida");
+        await enviarMensagem(env, { pessoa, autor: usuario, de_admin: respondendo, texto }, copia);
         return json({ ok: true });
       }
 
@@ -380,9 +386,13 @@ export default {
   },
 
   async scheduled(controle: ScheduledController, env: Ambiente): Promise<void> {
-    // A cada 30 minutos: "/apagar" respondido no Telegram em cima de um pedido de apagar represados.
-    if (controle.cron !== "0 3 * * *")
-      return apagarPedidosRespondidos(env).catch(() => console.error(JSON.stringify({ evento: "erro_cron", codigo: "falha_apagar_telegram" })));
+    // A cada 30 minutos: "/apagar" respondido no Telegram em cima de um pedido de apagar represados, e as respostas do
+    // chat (o Telegram só as guarda por 24 h, e a pessoa pode não abrir o app nesse tempo).
+    if (controle.cron !== "0 3 * * *") {
+      await apagarPedidosRespondidos(env).catch(() => console.error(JSON.stringify({ evento: "erro_cron", codigo: "falha_apagar_telegram" })));
+      await receberDoTelegram(env).catch(() => console.error(JSON.stringify({ evento: "erro_cron", codigo: "falha_chat_telegram" })));
+      return;
+    }
     // Meia-noite de Brasília: a conferência do dia não passa para o dia seguinte (os represados ficam).
     // Também conta como atividade e impede o Supabase grátis de pausar.
     const falhou = () => console.error(JSON.stringify({ evento: "erro_cron", codigo: "falha_banco" }));

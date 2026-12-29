@@ -228,9 +228,10 @@ export const Conta = ContaNova.extend({
 export type Conta = z.infer<typeof Conta>;
 export const PedidoContas = z.strictObject({ contas: z.array(ContaNova).min(1).max(500) });
 
-// Chat de cada pessoa com a administração (worker/chat.ts). `pessoa` (dona da conversa) só vem de administradores.
+// Chat de cada pessoa com a administração (worker/chat.ts). `pessoa` (dona da conversa) só vem de administradores;
+// sem ela, é a própria. `copia` ("Avisar um problema") só vai ao Telegram, não é guardada.
 export const PedidoConversa = z.strictObject({ pessoa: z.uuid().optional() });
-export const PedidoMensagem = PedidoConversa.extend({ texto: z.string().trim().min(1).max(1000) });
+export const PedidoMensagem = PedidoConversa.extend({ texto: z.string().trim().min(1).max(1200), copia: CopiaContrato.optional() });
 export type MensagemChat = { id: number; autor: string; de_admin: boolean; texto: string; criada_em: string };
 export type ConversaChat = { pessoa: string; novas: number };
 

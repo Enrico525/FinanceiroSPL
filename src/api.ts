@@ -1,4 +1,4 @@
-import type { ConversaChat, MensagemChat, Conta, ContaNova, Pagina, CodigoErro, Conferencia, ConferenciaConcluida, PedidoAlerta, RespostaChat, Selado, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
+import type { CopiaContrato, ConversaChat, MensagemChat, Conta, ContaNova, Pagina, CodigoErro, Conferencia, ConferenciaConcluida, PedidoAlerta, RespostaChat, Selado, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
 
 const MENSAGENS: Record<CodigoErro, string> = {
   nao_autenticado: "Sua sessão terminou. Recarregue a página para entrar novamente.",
@@ -142,11 +142,11 @@ export const definirMaster = (id: string, master: boolean) =>
   chamar<{ ok: true }>("/api/admin/usuarias/master", { method: "POST", headers: DO_APP, body: JSON.stringify({ id, admin: master }) });
 export const lerLogs = () => chamar<{ conferencia: LinhaLog[]; represados: LinhaLog[] }>("/api/admin/logs");
 
-// Chat com a administração. `pessoa` só vai quando é um administrador falando com uma conta comum.
+// Chat com a administração. `pessoa` só vai quando é um administrador respondendo; sem ela, é a própria conversa.
 export const listarConversas = () => chamar<ConversaChat[]>("/api/chat");
 export const abrirConversa = (pessoa?: string) => chamar<MensagemChat[]>("/api/chat/abrir", { method: "POST", headers: DO_APP, body: JSON.stringify({ pessoa }) });
-export const enviarMensagem = (texto: string, pessoa?: string) =>
-  chamar<{ ok: true }>("/api/chat", { method: "POST", headers: DO_APP, body: JSON.stringify({ texto, pessoa }) });
+export const enviarMensagem = (texto: string, pessoa?: string, copia?: CopiaContrato | null) =>
+  chamar<{ ok: true }>("/api/chat", { method: "POST", headers: DO_APP, body: JSON.stringify({ texto, pessoa, ...(copia && { copia }) }) });
 
 // Calendário de contas (só com a página liberada).
 export const listarContas = () => chamar<Conta[]>("/api/contas");

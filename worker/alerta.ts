@@ -85,11 +85,10 @@ export async function enviarAlerta(env: Ambiente, pedido: PedidoAlerta, usuario:
     const form = new FormData();
     form.append("chat_id", env.TELEGRAM_CHAT_ID);
     form.append("document", new Blob([JSON.stringify(pedido.copia, null, 2)], { type: "application/json" }), `contrato-${pedido.copia.contrato.replace(/[^0-9A-Za-z]/g, "")}.json`);
-    const d = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendDocument`, { method: "POST", body: form }).catch(() => {
-      throw new ErroAlerta();
-    });
-    if (!d.ok) throw new ErroAlerta();
-    const doc = await idDa(d);
+    // A mensagem já foi: arquivo que falha não pode perder o id dela (é ele que liga a resposta ao chat).
+    const d = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendDocument`, { method: "POST", body: form }).catch(() => null);
+    if (!d?.ok) console.error(JSON.stringify({ evento: "erro_telegram", codigo: "falha_copia" }));
+    const doc = d?.ok ? await idDa(d) : null;
     if (doc) ids.push(doc);
   }
   return { mensagem: id, selado: ids.length ? await selar(env, ids, usuario) : null };
@@ -98,22 +97,30 @@ export async function enviarAlerta(env: Ambiente, pedido: PedidoAlerta, usuario:
 /** "/fechar" (ou "fechar") respondido em cima de uma mensagem do chamado encerra a conversa. */
 const ehFechar = (texto: string) => /^\/?fechar(@\w+)?$/i.test(texto.trim());
 
+type MensagemTelegram = { message_id?: unknown; date?: unknown; text?: unknown; chat?: { id?: unknown }; reply_to_message?: { message_id?: unknown; text?: unknown } };
+
+/** Mensagens de texto pendentes no bot, só do chat do responsável (getUpdates sem confirmar: outros leitores também as veem). */
+export async function mensagensPendentes(env: Ambiente): Promise<(MensagemTelegram & { message_id: number; text: string })[]> {
+  if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) throw new ErroAlerta();
+  // Com prazo: o /api/eu passa por aqui, e Telegram travado não pode segurar a entrada no app.
+  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getUpdates?allowed_updates=%5B%22message%22%5D`, { signal: AbortSignal.timeout(4000) }).catch(() => {
+    throw new ErroAlerta();
+  });
+  if (!r.ok) throw new ErroAlerta();
+  const { result } = (await r.json()) as { result?: { message?: MensagemTelegram }[] };
+  return (result ?? []).flatMap(({ message: m }) =>
+    m && String(m.chat?.id) === env.TELEGRAM_CHAT_ID && typeof m.text === "string" && typeof m.message_id === "number" ? [{ ...m, message_id: m.message_id, text: m.text }] : [],
+  );
+}
+
 /**
  * Respostas do responsável às mensagens `ids` desta pessoa, e se ele fechou o chamado. Nada fica guardado no app: lê
  * as mensagens pendentes do bot no próprio Telegram (getUpdates sem confirmar, então outras abas também as veem).
  * shortcut: o Telegram guarda as pendentes por 24 h e devolve até 100; com mais volume, trocar por webhook + Durable Object.
  */
 export async function buscarRespostas(env: Ambiente, ids: number[], usuario: string): Promise<{ respostas: RespostaChat[]; fechado: Selado | null }> {
-  if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) throw new ErroAlerta();
-  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getUpdates?allowed_updates=%5B%22message%22%5D`).catch(() => {
-    throw new ErroAlerta();
-  });
-  if (!r.ok) throw new ErroAlerta();
-  type Msg = { message_id?: unknown; date?: unknown; text?: unknown; chat?: { id?: unknown }; reply_to_message?: { message_id?: unknown; text?: unknown } };
-  const { result } = (await r.json()) as { result?: { message?: Msg }[] };
-  // Só do chat do responsável, respondendo a uma mensagem desta aba que é mesmo desta pessoa.
-  const daConversa = (result ?? []).flatMap(({ message: m }) =>
-    m && String(m.chat?.id) === env.TELEGRAM_CHAT_ID && typeof m.text === "string" && typeof m.message_id === "number" &&
+  // Respondendo a uma mensagem desta aba que é mesmo desta pessoa.
+  const daConversa = (await mensagensPendentes(env)).flatMap((m) =>
     ids.includes(m.reply_to_message?.message_id as number) && ehDe(m.reply_to_message?.text, usuario)
       ? [{ id: m.message_id, texto: m.text.slice(0, 4000), quando: Number(m.date) * 1000 }]
       : [],

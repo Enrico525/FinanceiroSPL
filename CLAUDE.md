@@ -426,11 +426,19 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 - Chat com a administração (29/12/2026, pedido do usuário, que escolheu **só com o admin**, sem conversa entre colegas):
   botão "Chat" no topo, em qualquer página e para qualquer conta, sem depender de grupo (`src/components/Chat.tsx`,
   `worker/chat.ts`, `supabase/chat.sql`). Cada conta comum tem **uma conversa**, que todos os administradores leem e
-  respondem; administrador escolhe a pessoa numa lista e não tem conversa própria (não há conversa entre
-  administradores). O Worker tira a pessoa e o autor da sessão: conta comum nunca alcança a conversa de outra. Só texto, até
-  1000 caracteres; apagadas pelo cron da meia-noite depois de 7 dias, ou junto com a conta. Um administrador abriu =
+  respondem; administrador escolhe a pessoa numa lista. Administrador só tem conversa própria pelo "Avisar um problema". O Worker tira a pessoa e o autor da sessão: conta comum nunca alcança a conversa de outra. Só texto, até
+  1000 caracteres; apagadas do app pelo cron da meia-noite depois de 7 dias, ou junto com a conta. Um administrador abriu =
   lida para todos eles. Janela aberta busca a cada 10 s; o número de não lidas vem no `/api/eu` (30 s; falha vira 0).
-  O "Avisar um problema" (Telegram) continua à parte.
+  Telegram (29/12/2026, pedido do usuário): a mensagem da pessoa vai também ao Telegram do responsável (a do
+  administrador respondendo no app, não); ele responde com "Responder" em cima dela e a resposta entra na conversa, com o
+  e-mail do `ADMIN_EMAIL`. O id da mensagem no Telegram fica em `chat.telegram_id` (é ele, nunca o texto, que diz de quem
+  é a conversa, e impede gravar duas vezes). As respostas são lidas com `getUpdates` sem confirmar ao abrir o chat (10 s),
+  no `/api/eu` (30 s, só de quem tem mensagem que foi ao Telegram) e no cron de 30 minutos. Só texto; o que começa com "/"
+  é ignorado. As mensagens no Telegram não são apagadas pelo app.
+  "Avisar um problema" (29/12/2026, pedido do usuário) abre a própria conversa com a mensagem começada (página e o que o
+  app detectou), o contrato opcional e a cópia sem dados pessoais (só vai ao Telegram, não é guardada). Substituiu a janela
+  de chamado descrita em "Alertas no Telegram" (2). O código antigo (`AvisarProblema.tsx`, `/api/alerta/respostas`,
+  `/api/alerta/encerrar`, tipos "manual" e "chat" do `/api/alerta`) sai quando o usuário confirmar que testou o chat.
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
 - Só o tipo certo em cada anexo (10/12/2026, pedido do usuário, por segurança): campos de PDF só aceitam `.pdf`

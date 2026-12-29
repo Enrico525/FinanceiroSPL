@@ -405,7 +405,7 @@ describe("chat com a administração (Supabase)", () => {
     expect((await pedir("/api/chat", { pessoa: OUTRA, texto: "oi" })).status).toBe(400);
     expect((await pedir("/api/chat", { texto: "oi", de_admin: true })).status).toBe(400);
     expect((await pedir("/api/chat", { texto: "  " })).status).toBe(400);
-    expect((await pedir("/api/chat", { texto: "x".repeat(1001) })).status).toBe(400);
+    expect((await pedir("/api/chat", { texto: "x".repeat(1201) })).status).toBe(400);
     expect(doBanco()).toHaveLength(0);
 
     expect((await pedir("/api/chat", { texto: " oi " })).status).toBe(200);
@@ -425,14 +425,14 @@ describe("chat com a administração (Supabase)", () => {
     expect(doBanco()).toHaveLength(1);
   });
 
-  it("administrador responde a contas comuns, não a administradores nem a conta que não existe", async () => {
+  it("administrador responde a quem existe; sem pessoa (ou na dele), escreve na própria conversa", async () => {
     outras[OUTRA] = { id: OUTRA, email: "ana@exemplo.com", app_metadata: {} };
     expect((await pedir("/api/chat", { pessoa: OUTRA, texto: "oi" }, ADMIN)).status).toBe(200);
     expect(JSON.parse(doBanco()[0].init.body as string)).toMatchObject({ pessoa: OUTRA, autor: EMAIL, de_admin: true });
-    expect((await pedir("/api/chat", { texto: "oi" }, ADMIN)).status).toBe(400);
-    expect((await pedir("/api/chat", { pessoa: ID, texto: "oi" }, ADMIN)).status).toBe(400);
-    outras[OUTRA].app_metadata = { admin: true };
-    expect((await pedir("/api/chat", { pessoa: OUTRA, texto: "oi" }, ADMIN)).status).toBe(400);
+    for (const corpo of [{ texto: "oi" }, { pessoa: ID, texto: "oi" }]) {
+      expect((await pedir("/api/chat", corpo, ADMIN)).status).toBe(200);
+      expect(JSON.parse(doBanco()[0].init.body as string)).toMatchObject({ pessoa: ID, de_admin: false });
+    }
     delete outras[OUTRA];
     expect((await pedir("/api/chat", { pessoa: OUTRA, texto: "oi" }, ADMIN)).status).toBe(400);
     expect(doBanco()).toHaveLength(0);
@@ -444,7 +444,7 @@ describe("chat com a administração (Supabase)", () => {
       { pessoa: ID, de_admin: true, lida: false },
       { pessoa: OUTRA, de_admin: false, lida: true },
     ]);
-    expect(await (await pedir("/api/chat", undefined, ADMIN)).json()).toEqual([{ pessoa: OUTRA, novas: 1 }, { pessoa: ID, novas: 0 }]);
+    expect(await (await pedir("/api/chat", undefined, ADMIN)).json()).toEqual([{ pessoa: OUTRA, novas: 1 }, { pessoa: ID, novas: 1 }]); // na própria, contam as respostas
   });
 
   it("/api/eu traz as não lidas, e continua respondendo se o chat falhar", async () => {
@@ -455,6 +455,56 @@ describe("chat com a administração (Supabase)", () => {
     const r = await pedir("/api/eu");
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ chatNovas: 0 });
+  });
+
+  it("Telegram: a mensagem vai com o id guardado; a resposta entra uma vez na conversa certa", async () => {
+    const TG = { TELEGRAM_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42", ADMIN_EMAIL: "chefe@exemplo.com" };
+    const antes = globalThis.fetch;
+    let pendentes: unknown[] = [];
+    let linhas = [{ id: 5, pessoa: OUTRA, telegram_id: 70 }];
+    let telegramNoAr = true;
+    globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+      if (url.includes("api.telegram.org")) {
+        chamadas.push({ url, init });
+        if (!telegramNoAr) throw new Error("fora do ar");
+        return url.includes("/getUpdates") ? Response.json({ result: pendentes }) : Response.json({ result: { message_id: 70 } });
+      }
+      if (url.includes("chat?select=id,pessoa,telegram_id")) return Response.json(linhas);
+      return antes(url, init);
+    }) as typeof fetch;
+    try {
+      rest.corpo = '[{"id":5}]';
+      expect((await pedir("/api/chat", { texto: "oi" }, TG)).status).toBe(200);
+      const enviada = JSON.parse(chamadas.find((c) => c.url.endsWith("/sendMessage"))!.init.body as string);
+      expect(enviada.text).toContain(EMAIL);
+      expect(doBanco().at(-1)).toMatchObject({ url: expect.stringContaining("chat?id=eq.5"), init: { method: "PATCH", body: '{"telegram_id":70}' } });
+      // Telegram fora do ar: a mensagem fica no app do mesmo jeito.
+      telegramNoAr = false;
+      expect((await pedir("/api/chat", { texto: "oi" }, TG)).status).toBe(200);
+      expect((await pedir("/api/eu", undefined, TG)).status).toBe(200);
+      telegramNoAr = true;
+
+      const msg = (id: number, responde: number, texto = "resposta", chat = 42) => ({ message: { message_id: id, date: 1, chat: { id: chat }, text: texto, reply_to_message: { message_id: responde } } });
+      pendentes = [msg(71, 70), msg(72, 999), msg(73, 70, "de outro chat", 99), msg(74, 70, "/apagar")];
+      const cron = async () => {
+        chamadas.length = 0;
+        await worker.scheduled({ cron: "*/30 * * * *" } as ScheduledController, await ambiente(TG));
+        return doBanco().map((c) => [c.init.method, c.url.split("/rest/v1/")[1], JSON.parse(c.init.body as string)]);
+      };
+      expect(await cron()).toEqual([
+        ["POST", "chat?on_conflict=telegram_id", { pessoa: OUTRA, autor: "chefe@exemplo.com", de_admin: true, texto: "resposta", criada_em: "1970-01-01T00:00:01.000Z", telegram_id: 71 }],
+        ["PATCH", `chat?pessoa=eq.${OUTRA}&de_admin=is.false&lida=is.false&id=lte.5`, { lida: true }],
+      ]);
+      // A mesma resposta continua pendente no Telegram: não entra de novo.
+      linhas = [...linhas, { id: 6, pessoa: OUTRA, telegram_id: 71 }];
+      expect(await cron()).toEqual([]);
+      // Ninguém conversou: nem consulta o Telegram.
+      linhas = [];
+      await pedir("/api/chat/abrir", {}, TG);
+      expect(chamadas.some((c) => c.url.includes("getUpdates"))).toBe(false);
+    } finally {
+      globalThis.fetch = antes;
+    }
   });
 
   it("cron da meia-noite apaga só as mensagens com mais de 7 dias", async () => {
@@ -1021,7 +1071,7 @@ describe("área do administrador", () => {
         chamadas.length = 0;
         rest = { status: 200, corpo: linhas };
         await cron();
-        expect(doBanco().map((c) => [c.init.method ?? "GET", c.url.split("/rest/v1/")[1]])).toEqual(apagou);
+        expect(doBanco().slice(0, 3).map((c) => [c.init.method ?? "GET", c.url.split("/rest/v1/")[1]])).toEqual(apagou);
         expect(new Headers(doBanco()[2].init.headers).get("X-Usuario")).toBe("Telegram (responsável)");
         expect(JSON.parse(chamadas.find((c) => c.url.includes("sendMessage"))!.init.body as string).text).toContain("Apagados 2");
         // Já apagado: a mesma resposta (ainda pendente) não avisa de novo.
@@ -1029,12 +1079,12 @@ describe("área do administrador", () => {
         rest = { status: 200, corpo: "[]" };
         await cron();
         expect(chamadas.some((c) => c.url.includes("sendMessage"))).toBe(false);
-        expect(doBanco().map((c) => c.init.method ?? "GET")).toEqual(["GET"]); // sem cópia repetida
+        expect(doBanco().filter((c) => !c.url.includes("/chat?")).map((c) => c.init.method ?? "GET")).toEqual(["GET"]); // sem cópia repetida
         // Outro chat, outro texto ou link alterado: nada vai ao banco.
         for (pendentes of [atualizacoes("/apagar", "99"), atualizacoes("ok"), atualizacoes("/apagar", "42", link + "x")]) {
           chamadas.length = 0;
           await cron();
-          expect(doBanco()).toEqual([]);
+          expect(doBanco().filter((c) => !c.url.includes("/chat?"))).toEqual([]);
         }
       } finally {
         globalThis.fetch = fetchAntes;
