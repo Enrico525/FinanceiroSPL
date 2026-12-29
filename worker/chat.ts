@@ -1,6 +1,6 @@
 // Chat de cada pessoa com a administração, dentro do app e no Telegram do responsável. Guardado no Supabase (tabela em supabase/chat.sql), via REST (PostgREST).
 import type { ConversaChat, CopiaContrato, MensagemChat } from "../shared/contrato";
-import { enviarAlerta, mensagensPendentes } from "./alerta";
+import { arquivoDa, baixarArquivo, enviarAlerta, mandarArquivo, mensagensPendentes, tipoDoArquivo } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { supabase as banco } from "./represados";
 
@@ -28,7 +28,7 @@ export async function listarConversas(env: AmbienteChat, id: string): Promise<Co
 
 /** As últimas mensagens da conversa, em ordem; marca como lidas as do outro lado que foram devolvidas. */
 export async function abrirConversa(env: AmbienteChat, pessoa: string, admin: boolean): Promise<MensagemChat[]> {
-  const linhas = (await (await banco(env, `chat?select=id,autor,de_admin,texto,lida,criada_em&pessoa=eq.${pessoa}&order=id.desc&limit=300`)).json()) as (MensagemChat & { lida: boolean })[];
+  const linhas = (await (await banco(env, `chat?select=id,autor,de_admin,texto,lida,criada_em,arquivo:arquivo_tipo&pessoa=eq.${pessoa}&order=id.desc&limit=300`)).json()) as (MensagemChat & { lida: boolean })[];
   // Até o último id devolvido: mensagem que chegou depois da leitura continua contando como nova.
   if (linhas.some((m) => m.de_admin !== admin && !m.lida))
     await banco(env, `chat?pessoa=eq.${pessoa}&de_admin=is.${!admin}&lida=is.false&id=lte.${linhas[0].id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ lida: true }) });
@@ -51,6 +51,20 @@ export async function enviarMensagem(env: Ambiente, linha: { pessoa: string; aut
   }
 }
 
+/** Imagem ou áudio: o arquivo fica só no Telegram (também o de administrador respondendo) e a conversa guarda a referência. */
+export async function enviarArquivo(env: Ambiente, linha: { pessoa: string; autor: string; de_admin: boolean }, bytes: Uint8Array<ArrayBuffer>, a: NonNullable<ReturnType<typeof tipoDoArquivo>>, para?: string): Promise<void> {
+  const { mensagem, arquivo } = await mandarArquivo(env, bytes, a, linha.autor, para);
+  await banco(env, "chat", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ...linha, texto: "", telegram_id: mensagem, arquivo_id: arquivo, arquivo_tipo: a.tipo }) });
+}
+
+/** O arquivo da mensagem `id`; null se ela não existe, não é de `pessoa` (null = administrador, qualquer uma) ou saiu do Telegram. */
+export async function lerArquivo(env: Ambiente, id: number, pessoa: string | null) {
+  const [linha] = (await (await banco(env, `chat?select=arquivo_id&id=eq.${id}&arquivo_id=not.is.null${pessoa === null ? "" : `&pessoa=eq.${pessoa}`}`)).json()) as { arquivo_id: string }[];
+  const bytes = linha && (await baixarArquivo(env, linha.arquivo_id));
+  const a = bytes && tipoDoArquivo(bytes);
+  return bytes && a ? { bytes, mime: a.mime } : null;
+}
+
 /**
  * Traz para o chat as respostas do responsável no Telegram ("Responder" em cima da mensagem). A conversa sai do
  * `telegram_id` guardado, nunca do texto. Sem `pessoa`, de todas (cron). Só consulta o Telegram se há mensagem que foi para lá.
@@ -63,12 +77,14 @@ export async function receberDoTelegram(env: Ambiente, pessoa?: string): Promise
   const porTelegram = new Map(linhas.map((l) => [l.telegram_id, l]));
   for (const m of await mensagensPendentes(env)) {
     const original = porTelegram.get(m.reply_to_message?.message_id as number);
-    // Já gravada, resposta a outra coisa, ou comando do bot ("/apagar").
-    if (!original || porTelegram.has(m.message_id) || !m.text.trim() || m.text.startsWith("/")) continue;
+    const arquivo = arquivoDa(m);
+    const texto = [m.text, m.caption].find((t): t is string => typeof t === "string") ?? "";
+    // Já gravada, resposta a outra coisa, sem texto nem arquivo que o chat mostre, ou comando do bot ("/apagar").
+    if (!original || porTelegram.has(m.message_id) || (!texto.trim() && !arquivo) || texto.startsWith("/")) continue;
     await banco(env, "chat?on_conflict=telegram_id", {
       method: "POST",
       headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, // duas telas buscando ao mesmo tempo
-      body: JSON.stringify({ pessoa: original.pessoa, autor: env.ADMIN_EMAIL?.trim() || "Telegram (responsável)", de_admin: true, texto: m.text, criada_em: new Date(Number(m.date) * 1000).toISOString(), telegram_id: m.message_id }),
+      body: JSON.stringify({ pessoa: original.pessoa, autor: env.ADMIN_EMAIL?.trim() || "Telegram (responsável)", de_admin: true, texto, arquivo_id: arquivo?.id ?? null, arquivo_tipo: arquivo?.tipo ?? null, criada_em: new Date(Number(m.date) * 1000).toISOString(), telegram_id: m.message_id }),
     });
     // Quem respondeu leu: a mensagem da pessoa deixa de contar como nova para os administradores.
     await banco(env, `chat?pessoa=eq.${original.pessoa}&de_admin=is.false&lida=is.false&id=lte.${original.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ lida: true }) });

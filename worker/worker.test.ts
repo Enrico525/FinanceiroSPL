@@ -3,8 +3,9 @@ import { normalizarNome } from "../shared/credenciais";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
 import worker from "./index";
+import { respostaArquivo } from "./resposta";
 import { COOKIE_SESSAO, criarConfiavel, criarSessao } from "./sessao";
-import { montarMensagem } from "./alerta";
+import { arquivoDa, montarMensagem, tipoDoArquivo } from "./alerta";
 
 const autenticar = async (r: Request, env: Parameters<typeof autenticarComPapel>[1]) => (await autenticarComPapel(r, env))?.email ?? null;
 
@@ -492,7 +493,7 @@ describe("chat com a administração (Supabase)", () => {
         return doBanco().map((c) => [c.init.method, c.url.split("/rest/v1/")[1], JSON.parse(c.init.body as string)]);
       };
       expect(await cron()).toEqual([
-        ["POST", "chat?on_conflict=telegram_id", { pessoa: OUTRA, autor: "chefe@exemplo.com", de_admin: true, texto: "resposta", criada_em: "1970-01-01T00:00:01.000Z", telegram_id: 71 }],
+        ["POST", "chat?on_conflict=telegram_id", { pessoa: OUTRA, autor: "chefe@exemplo.com", de_admin: true, texto: "resposta", arquivo_id: null, arquivo_tipo: null, criada_em: "1970-01-01T00:00:01.000Z", telegram_id: 71 }],
         ["PATCH", `chat?pessoa=eq.${OUTRA}&de_admin=is.false&lida=is.false&id=lte.5`, { lida: true }],
       ]);
       // A mesma resposta continua pendente no Telegram: não entra de novo.
@@ -505,6 +506,74 @@ describe("chat com a administração (Supabase)", () => {
     } finally {
       globalThis.fetch = antes;
     }
+  });
+
+  it("arquivos: tipo pelo conteúdo, enviado ao Telegram, e só quem é da conversa abre", async () => {
+    const TG = { TELEGRAM_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" };
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const antes = globalThis.fetch;
+    let foto = true;
+    globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+      if (!url.includes("api.telegram.org")) return antes(url, init);
+      chamadas.push({ url, init });
+      if (url.includes("/getFile")) return Response.json({ result: { file_path: "photos/1.png" } });
+      if (url.includes("/file/bot")) return new Response(png);
+      if (url.endsWith("/sendPhoto")) return foto ? Response.json({ result: { message_id: 80, photo: [{ file_id: "p" }, { file_id: "g" }] } }) : new Response("{}", { status: 400 });
+      return Response.json({ result: { message_id: 81, document: { file_id: "d" } } });
+    }) as typeof fetch;
+    const enviar = async (corpo: Uint8Array<ArrayBuffer>, busca = "", extra: Partial<Ambiente> = TG, headers: Record<string, string> = {}) => {
+      const env = await ambiente(extra);
+      const h = { Cookie: `${COOKIE_SESSAO}=${await criarSessao(ID, env)}`, Origin: URL_APP, "X-Requested-With": "plataforma-financeira", "Content-Type": "application/octet-stream", ...headers };
+      chamadas.length = 0;
+      return worker.fetch(new Request(`${URL_APP}/api/chat/arquivo${busca}`, { method: "POST", headers: h, body: corpo }), env);
+    };
+    try {
+      expect((await enviar(png)).status).toBe(200);
+      expect(JSON.parse(doBanco()[0].init.body as string)).toEqual({ pessoa: ID, autor: EMAIL, de_admin: false, texto: "", telegram_id: 80, arquivo_id: "g", arquivo_tipo: "imagem" });
+      // Foto que o Telegram recusa (proporção) vai como documento.
+      foto = false;
+      expect((await enviar(png)).status).toBe(200);
+      expect(JSON.parse(doBanco()[0].init.body as string)).toMatchObject({ telegram_id: 81, arquivo_id: "d" });
+
+      // Recusados sem sair do Worker: outro tipo, grande demais, conversa de outra pessoa, fora do app.
+      const texto = new TextEncoder().encode("<svg onload=alert(1)>");
+      const grande = new Uint8Array(10 * 1024 * 1024 + 1);
+      grande.set(png);
+      expect((await enviar(new Uint8Array(texto))).status).toBe(415);
+      expect((await enviar(grande)).status).toBe(415);
+      expect((await enviar(png, `?pessoa=${OUTRA}`)).status).toBe(400);
+      expect((await enviar(png, "", TG, { Origin: "https://outro.com" })).status).toBe(400);
+      expect(chamadas.some((c) => c.url.includes("telegram"))).toBe(false);
+
+      rest.corpo = '[{"arquivo_id":"g"}]';
+      const r = await pedir("/api/chat/arquivo?id=5", undefined, TG);
+      expect([r.status, r.headers.get("Content-Type"), r.headers.get("Cache-Control")]).toEqual([200, "image/png", "no-store"]);
+      expect(new Uint8Array(await r.arrayBuffer())).toEqual(png);
+      expect(doBanco()[0].url).toContain(`id=eq.5&arquivo_id=not.is.null&pessoa=eq.${ID}`); // conta comum: só a própria conversa
+      await pedir("/api/chat/arquivo?id=5", undefined, { ...TG, ...ADMIN });
+      expect(doBanco()[0].url).not.toContain("pessoa=");
+      rest.corpo = "[]";
+      expect((await pedir("/api/chat/arquivo?id=5", undefined, TG)).status).toBe(404);
+      expect((await pedir("/api/chat/arquivo?id=5;x", undefined, TG)).status).toBe(404);
+    } finally {
+      globalThis.fetch = antes;
+    }
+  });
+
+  it("reconhece foto e áudio do Telegram e o tipo pelo começo do arquivo", () => {
+    expect(arquivoDa({ message_id: 1, photo: [{ file_id: "p" }, { file_id: "g" }] })).toEqual({ id: "g", tipo: "imagem" });
+    expect(arquivoDa({ message_id: 1, voice: { file_id: "v" } })).toEqual({ id: "v", tipo: "audio" });
+    expect(arquivoDa({ message_id: 1, document: { file_id: "d", mime_type: "application/pdf" } })).toBeNull();
+    const tipo = (s: string) => tipoDoArquivo(new Uint8Array([...s].map((c) => c.charCodeAt(0))))?.mime;
+    expect(["OggS....", "\x1aE\xdf\xa3", "\0\0\0\x20ftypM4A ", "\0\0\0\x20ftypheic", "ID3", "\xff\xfb", "\xff\xd8\xff", "%PDF-", ""].map(tipo)).toEqual(["audio/ogg", "audio/webm", "audio/mp4", undefined, "audio/mpeg", "audio/mpeg", "image/jpeg", undefined, undefined]);
+  });
+
+  it("áudio em partes (Range)", async () => {
+    const pedido = (faixa?: string) => respostaArquivo(new Request(URL_APP, faixa ? { headers: { Range: faixa } } : {}), new Uint8Array([1, 2, 3, 4]), "audio/ogg");
+    expect(pedido().status).toBe(200);
+    const r = pedido("bytes=1-2");
+    expect([r.status, r.headers.get("Content-Range"), [...new Uint8Array(await r.arrayBuffer())]]).toEqual([206, "bytes 1-2/4", [2, 3]]);
+    expect(pedido("bytes=0-").headers.get("Content-Range")).toBe("bytes 0-3/4");
   });
 
   it("cron da meia-noite apaga só as mensagens com mais de 7 dias", async () => {

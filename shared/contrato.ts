@@ -232,7 +232,10 @@ export const PedidoContas = z.strictObject({ contas: z.array(ContaNova).min(1).m
 // sem ela, é a própria. `copia` ("Avisar um problema") só vai ao Telegram, não é guardada.
 export const PedidoConversa = z.strictObject({ pessoa: z.uuid().optional() });
 export const PedidoMensagem = PedidoConversa.extend({ texto: z.string().trim().min(1).max(1200), copia: CopiaContrato.optional() });
-export type MensagemChat = { id: number; autor: string; de_admin: boolean; texto: string; criada_em: string };
+/** `arquivo`: o que veio com a mensagem; o conteúdo sai de `/api/chat/arquivo?id=`. */
+export type MensagemChat = { id: number; autor: string; de_admin: boolean; texto: string; criada_em: string; arquivo: "imagem" | "audio" | null };
+/** Limite de foto do Telegram. */
+export const MAX_BYTES_ARQUIVO_CHAT = 10 * 1024 * 1024;
 export type ConversaChat = { pessoa: string; novas: number };
 
 export type CodigoErro =
@@ -245,6 +248,7 @@ export type CodigoErro =
   | "falha_email"
   | "conferencia_mudou"
   | "falha_alerta"
+  | "arquivo_recusado"
   | "nao_autenticado"
   | "credenciais_invalidas"
   | "requisicao_invalida"
