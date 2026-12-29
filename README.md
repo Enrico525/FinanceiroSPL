@@ -73,7 +73,9 @@ dados lidos da conferência do dia (e dos represados) ficam guardados no Supabas
 
 - **Possível erro no app:** quando o app acha sinal de bug (extrato que sumiu ou foi contado duas vezes, PDF
   recusado, erro na tela), o responsável recebe um alerta no Telegram, sem nome, CPF, conta nem valor.
-- **Avisar um problema** (topo da tela): a pessoa descreve o que viu e o contrato. Se o contrato está na
+- **Chat** (topo da tela): cada pessoa conversa com a administração, com texto, imagem e áudio. As mensagens vão também ao
+  Telegram do responsável, que pode responder por lá; no app, ficam 7 dias.
+- **Avisar um problema** (topo da tela): abre o chat com a mensagem começada. Se o contrato está na
   conferência aberta, vai junto um arquivo com a cópia dos recibos e extratos lidos dele, **sem nome, CPF/CNPJ,
   conta nem endereço** (proprietários como "Proprietário A/B"), com os lançamentos e valores, para reproduzir o erro.
 

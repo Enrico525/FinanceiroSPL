@@ -1,7 +1,7 @@
-import { Conta, MAX_BYTES_ARQUIVO_CHAT, type CopiaContrato, PedidoConversa, PedidoMensagem, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoConcluir, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoEncerrar, PedidoRespostas, PedidoMinhaSenha, PedidoApagar, PedidoDevolver, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
+import { Conta, MAX_BYTES_ARQUIVO_CHAT, type CopiaContrato, PedidoConversa, PedidoMensagem, PedidoContas, PAGINAS, type Pagina, PedidoGrupo, PedidoGruposDaUsuaria, PedidoMudarGrupo, PedidoAdmin, PedidoConcluir, PedidoLimpar, PedidoPedirApagar, PedidoApagarPeloLink, PedidoAlerta, PedidoMinhaSenha, PedidoApagar, PedidoDevolver, PedidoConferencia, PedidoGuardar, PedidoNovaUsuaria, PedidoSenha, PedidoUsuaria, type CodigoErro } from "../shared/contrato";
 import { apagarGrupo, criarGrupo, ErroNomeRepetido, listarGrupos, mudarGrupo, paginasDosGrupos } from "./grupos";
 import { apagarUsuaria, buscarUsuaria, criarUsuaria, definirAdmin, definirGrupos, definirMaster, deslogar, ehPrincipal, ErroUsuaria, lerLogs, listarUsuarias, mandarBoasVindas, trocarSenha } from "./admin";
-import { tipoDoArquivo, buscarRespostas, encerrarChamado, enviarAlerta, ErroAlerta, ErroSelo } from "./alerta";
+import { enviarAlerta, ErroAlerta, tipoDoArquivo } from "./alerta";
 import type { Ambiente } from "./ambiente";
 import { autenticarComPapel } from "./auth";
 import { apagarConferencia, concluirConferencia, DIAS_CONCLUIDAS, ErroConflito, lerConferencia, listarConcluidas, registrarConflito, salvarConferencia } from "./conferencia";
@@ -370,32 +370,7 @@ export default {
         if ("codigo" in lido) return erro(lido.codigo);
         const pedido = PedidoAlerta.safeParse(lido.corpo);
         if (!pedido.success) return erro("requisicao_invalida");
-        return json({ ok: true, ...(await enviarAlerta(env, pedido.data, usuario)) });
-      }
-
-      if (url.pathname === "/api/alerta/respostas" && request.method === "POST") {
-        if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
-        if (!(await env.LIMITADOR_CONFERENCIA.limit({ key: `respostas:${usuario}` })).success) return erro("limite_requisicoes");
-        const lido = await lerCorpo(request);
-        if ("codigo" in lido) return erro(lido.codigo);
-        const pedido = PedidoRespostas.safeParse(lido.corpo);
-        if (!pedido.success) return erro("requisicao_invalida");
-        return json(await buscarRespostas(env, pedido.data.ids, usuario));
-      }
-
-      if (url.pathname === "/api/alerta/encerrar" && request.method === "POST") {
-        if (!requisicaoDoApp(request, url)) return erro("requisicao_invalida");
-        if (!(await env.LIMITADOR.limit({ key: `encerrar:${usuario}` })).success) return erro("limite_requisicoes");
-        const lido = await lerCorpo(request);
-        if ("codigo" in lido) return erro(lido.codigo);
-        const pedido = PedidoEncerrar.safeParse(lido.corpo);
-        if (!pedido.success) return erro("requisicao_invalida");
-        try {
-          await encerrarChamado(env, pedido.data, usuario);
-        } catch (e) {
-          if (e instanceof ErroSelo) return erro("requisicao_invalida");
-          throw e;
-        }
+        await enviarAlerta(env, pedido.data, usuario);
         return json({ ok: true });
       }
 

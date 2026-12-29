@@ -29,7 +29,7 @@ banco, agência e conta). E-mail da usuária para login (conta no Supabase Auth)
 | Navegador (memória da aba) | **Conferência de áreas**: o documento ou a lista de endereços (e nomes, se houver) e o resultado. Nada vai ao Worker nem ao Supabase; a base de terrenos vem do app e não tem nome de dono. | Até fechar ou recarregar a aba |
 | Supabase (tabela `conferencia_log`) | Log da conferência do dia: quando, quem, ação (conferiu, excluiu, trocou conta, limpeza automática…) e nºs de contrato e extrato. Sem nome, CPF, conta ou valor. | 30 dias (cada gravação apaga o que for mais antigo); não é apagado pela limpeza da meia-noite |
 
-| Telegram (chat do responsável) | **Alertas**: (1) automático quando o app acha sinal de bug (extrato perdido ou contado duas vezes, soma do NIDO sem explicação, PDF recusado, erro na tela): categoria, nº do contrato e do extrato e um detalhe curto (ex.: tipo do erro), sem nome, CPF, conta nem valor; (2) "Avisar um problema": nº do contrato e o texto que a pessoa escreveu, mais (se o contrato está na conferência em tela) um arquivo com a cópia dos recibos e extratos lidos dele: lançamentos e valores, sem nome, CPF/CNPJ, conta, endereço nem nome de arquivo (proprietários como "Proprietário A/B"). Os dois levam o e-mail de quem conferiu ou enviou. O app não guarda. | No Telegram, até o responsável apagar ⚖️ |
+| Telegram (chat do responsável) | **Alertas**: (1) automático quando o app acha sinal de bug (extrato perdido ou contado duas vezes, soma do NIDO sem explicação, PDF recusado, erro na tela): categoria, nº do contrato e do extrato e um detalhe curto (ex.: tipo do erro), sem nome, CPF, conta nem valor; (2) chat e "Avisar um problema": o texto, as imagens e os áudios da pessoa, mais (no "Avisar um problema", se o contrato está na conferência em tela) um arquivo com a cópia dos recibos e extratos lidos dele: lançamentos e valores, sem nome, CPF/CNPJ, conta, endereço nem nome de arquivo (proprietários como "Proprietário A/B"). Os dois levam o e-mail de quem conferiu ou enviou. O app não guarda os alertas nem a cópia; o texto do chat, sim (tabela `chat`). | No Telegram, até o responsável apagar ⚖️ |
 
 Logs técnicos contêm apenas categoria de erro e rota, sem conteúdo.
 
@@ -38,7 +38,7 @@ Logs técnicos contêm apenas categoria de erro e rota, sem conteúdo.
 - **Supabase**: guarda os represados, a conferência do dia e as contas de login (projeto Supabase separado). Acesso só pelo Worker, com chave secreta; RLS ligado sem políticas. ⚖️ contrato/DPA com o Supabase.
 - **Cloudflare Turnstile** (captcha do login): a página de login carrega o script da Cloudflare, que avalia o navegador (sem cookies de rastreamento, segundo a Cloudflare). Não recebe e-mail nem senha.
 
-- **Telegram**: recebe os alertas (bot do responsável). Conversa com bot não tem criptografia de ponta a ponta: o Telegram consegue ler. O texto livre do "Avisar um problema" pede para não escrever nome, CPF, conta nem valor, mas quem decide é a pessoa. ⚖️
+- **Telegram**: recebe os alertas (bot do responsável). Conversa com bot não tem criptografia de ponta a ponta: o Telegram consegue ler. O chat pede para não escrever nem mostrar nome de cliente, CPF nem dados de conta, mas quem decide é a pessoa. ⚖️
 
 - **Cloudflare** — hospedagem. Processamento fora do Brasil. ⚖️
 

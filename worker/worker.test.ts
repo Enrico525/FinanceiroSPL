@@ -730,11 +730,11 @@ describe("conferência compartilhada (Supabase)", () => {
 });
 
 describe("alertas no Telegram", () => {
-  const pedir = async (corpo: unknown, extra: Partial<Ambiente> = { TELEGRAM_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" }) => {
+  const pedir = async (corpo: unknown, extra: Partial<Ambiente> = { TELEGRAM_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" }, caminho = "/api/alerta") => {
     const env = await ambiente(extra);
     const token = await criarSessao(ID, env);
     const headers = { Cookie: `${COOKIE_SESSAO}=${token}`, Origin: URL_APP, "X-Requested-With": "plataforma-financeira", "Content-Type": "application/json" };
-    return worker.fetch(new Request(`${URL_APP}/api/alerta`, { method: "POST", headers, body: JSON.stringify(corpo) }), env);
+    return worker.fetch(new Request(`${URL_APP}${caminho}`, { method: "POST", headers, body: JSON.stringify(corpo) }), env);
   };
   const doTelegram = () => chamadas.filter((c) => c.url.startsWith("https://api.telegram.org/"));
   const item = { categoria: "extrato_perdido" as const, contrato: "6469", extrato: "15233", detalhe: "" };
@@ -751,16 +751,18 @@ describe("alertas no Telegram", () => {
     expect(corpo.text).toContain("Provável motivo:");
   });
 
-  it("recusa texto escondido nos números, campo a mais e chamado vazio", async () => {
+  it("recusa texto escondido nos números, campo a mais e os tipos da janela antiga", async () => {
     expect((await pedir({ tipo: "automatico", itens: [{ ...item, contrato: "Maria da Silva" }] })).status).toBe(400);
     expect((await pedir({ tipo: "automatico", itens: [{ ...item, valor: 100 }] })).status).toBe(400);
-    expect((await pedir({ tipo: "manual", contrato: "", texto: "   " })).status).toBe(400);
+    expect((await pedir({ tipo: "manual", contrato: "", texto: "oi" })).status).toBe(400);
     expect(doTelegram()).toHaveLength(0);
   });
 
-  it("chamado manual com cópia: mensagem e depois o arquivo JSON; cópia com nome de verdade é recusada", async () => {
+  it("\"Avisar um problema\" com cópia: mensagem e depois o arquivo JSON; cópia com nome de verdade é recusada", async () => {
     const copia = { contrato: "12655", recibos: [], extratos: [{ proprietario: "Proprietário A", naTela: "na conferência", pagina: 1, numero: "1", competencia: "11/2026", vencimento: "01/12/2026", situacao: "Normal", taxaAdm: null, pago: 100, linhas: [] }] };
-    expect((await pedir({ tipo: "manual", contrato: "12655", texto: "sem taxa", copia })).status).toBe(200);
+    const avisar = (corpo: unknown) => pedir(corpo, undefined, "/api/chat");
+    rest.corpo = '[{"id":1}]';
+    expect((await avisar({ texto: "sem taxa", copia })).status).toBe(200);
     const [msg, doc] = doTelegram();
     expect(JSON.parse(msg.init.body as string).text).toContain("Cópia dos dados lidos");
     expect(doc.url).toBe("https://api.telegram.org/bot123:abc/sendDocument");
@@ -771,53 +773,13 @@ describe("alertas no Telegram", () => {
     expect(JSON.parse(await arquivo.text())).toEqual(copia);
     chamadas.length = 0;
     const comNome = { ...copia, extratos: [{ ...copia.extratos[0], proprietario: "MARIA DA SILVA" }] };
-    expect((await pedir({ tipo: "manual", contrato: "12655", texto: "x", copia: comNome })).status).toBe(400);
-    expect((await pedir({ tipo: "manual", contrato: "12655", texto: "x", copia: { ...copia, extratos: [{ ...copia.extratos[0], pagamento: {} }] } })).status).toBe(400);
+    expect((await avisar({ texto: "x", copia: comNome })).status).toBe(400);
+    expect((await avisar({ texto: "x", copia: { ...copia, extratos: [{ ...copia.extratos[0], pagamento: {} }] } })).status).toBe(400);
     expect(doTelegram()).toHaveLength(0);
   });
 
   it("sem o bot configurado ou com o Telegram fora do ar, responde falha_alerta", async () => {
-    expect(await (await pedir({ tipo: "manual", contrato: "", texto: "oi" }, {})).json()).toEqual({ erro: "falha_alerta" });
-  });
-
-  it("chat: devolve o id da mensagem e só as respostas do responsável às mensagens desta pessoa", async () => {
-    const msg = (id: number, chat: number, texto: string, responde: number, original: string) => ({
-      message: { message_id: id, date: 1, chat: { id: chat }, text: texto, reply_to_message: { message_id: responde, text: original } },
-    });
-    const meu = `💬 ${EMAIL} · 04/12/2026 10:00`;
-    globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
-      chamadas.push({ url, init });
-      if (url.includes("/auth/v1/admin/users/")) return Response.json(usuaria);
-      if (url.endsWith("/sendMessage")) return Response.json({ ok: true, result: { message_id: 7 } });
-      if (url.includes("/getUpdates"))
-        return Response.json({ ok: true, result: [
-          msg(100, 42, "Já vejo", 7, meu),
-          msg(101, 99, "de outro chat", 7, meu),
-          msg(102, 42, "outra mensagem", 8, meu),
-          msg(103, 42, "chamado de outra pessoa", 7, "💬 outra@exemplo.com · 04/12/2026 10:00"),
-          msg(104, 42, "/fechar", 7, meu),
-        ] });
-      return new Response("{}");
-    }) as typeof fetch;
-    const enviado = (await (await pedir({ tipo: "chat", texto: "oi" })).json()) as { mensagem: number; selado: { ids: number[]; selo: string } };
-    expect(enviado).toMatchObject({ ok: true, mensagem: 7, selado: { ids: [7] } });
-    const env = await ambiente({ TELEGRAM_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "42" });
-    const headers = { Cookie: `${COOKIE_SESSAO}=${await criarSessao(ID, env)}`, Origin: URL_APP, "X-Requested-With": "plataforma-financeira", "Content-Type": "application/json" };
-    const post = (caminho: string, corpo: unknown) => worker.fetch(new Request(`${URL_APP}${caminho}`, { method: "POST", headers, body: JSON.stringify(corpo) }), env);
-    const lidas = (await (await post("/api/alerta/respostas", { ids: [7] })).json()) as { respostas: { selado: unknown }[]; fechado: { ids: number[] } };
-    // "/fechar" não aparece como resposta: vira o pedido de encerrar.
-    expect(lidas.respostas).toMatchObject([{ id: 100, texto: "Já vejo", quando: 1000, selado: { ids: [100] } }]);
-    expect(lidas.fechado).toMatchObject({ ids: [104] });
-    // Encerrar apaga no Telegram só as mensagens seladas desta pessoa.
-    chamadas.length = 0;
-    expect((await post("/api/alerta/encerrar", { grupos: [enviado.selado, lidas.respostas[0].selado, lidas.fechado], avisar: true })).status).toBe(200);
-    const apagar = chamadas.find((c) => c.url.endsWith("/deleteMessages"))!;
-    expect(JSON.parse(apagar.init.body as string)).toEqual({ chat_id: "42", message_ids: [7, 100, 104] });
-    expect(chamadas.some((c) => c.url.endsWith("/sendMessage") && (c.init.body as string).includes("encerrou o chamado"))).toBe(true);
-    // Selo adulterado (outro id) é recusado e nada é apagado.
-    chamadas.length = 0;
-    expect((await post("/api/alerta/encerrar", { grupos: [{ ...enviado.selado, ids: [8] }], avisar: false })).status).toBe(400);
-    expect(chamadas.some((c) => c.url.endsWith("/deleteMessages"))).toBe(false);
+    expect(await (await pedir({ tipo: "automatico", itens: [item] }, {})).json()).toEqual({ erro: "falha_alerta" });
   });
 
   it("exige login", async () => {
@@ -825,11 +787,11 @@ describe("alertas no Telegram", () => {
     expect(r.status).toBe(401);
   });
 
-  it("agrupa por categoria, com o motivo uma vez, e monta o chamado manual", () => {
+  it("agrupa por categoria, com o motivo uma vez, e monta a mensagem do chat", () => {
     const auto = montarMensagem({ tipo: "automatico", itens: [item, { ...item, extrato: "2" }] }, "a@b", "02/12/2026 14:32");
     expect(auto.match(/Provável motivo/g)).toHaveLength(1);
-    expect(montarMensagem({ tipo: "manual", contrato: "14481", texto: "deveria ser Itaú" }, "a@b", "02/12/2026 14:32")).toBe(
-      "📝 Problema avisado por a@b · 02/12/2026 14:32\nContrato: 14481\n\ndeveria ser Itaú\n\n↩️ Responda a esta mensagem para a pessoa ver no app.",
+    expect(montarMensagem({ tipo: "chat", texto: "deveria ser Itaú" }, "a@b", "02/12/2026 14:32")).toBe(
+      "💬 a@b · 02/12/2026 14:32\n\ndeveria ser Itaú\n\n↩️ Responda a esta mensagem para a pessoa ver no app.",
     );
   });
 });

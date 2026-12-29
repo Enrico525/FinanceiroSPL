@@ -1,4 +1,4 @@
-import type { CopiaContrato, ConversaChat, MensagemChat, Conta, ContaNova, Pagina, CodigoErro, Conferencia, ConferenciaConcluida, PedidoAlerta, RespostaChat, Selado, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
+import type { CopiaContrato, ConversaChat, MensagemChat, Conta, ContaNova, Pagina, CodigoErro, Conferencia, ConferenciaConcluida, PedidoAlerta, PedidoConferencia, PedidoGuardar, Represado } from "../shared/contrato";
 
 const MENSAGENS: Record<CodigoErro, string> = {
   nao_autenticado: "Sua sessão terminou. Recarregue a página para entrar novamente.",
@@ -78,15 +78,9 @@ export const pedirApagarRepresados = (ids: number[]) =>
 export const apagarPeloLink = (token: string) =>
   chamar<{ ok: true }>("/api/admin/apagar-pedido", { method: "POST", headers: DO_APP, body: JSON.stringify({ token }) });
 
-/** Alerta no Telegram do responsável (automático, de regra, ou "Avisar um problema"). */
+/** Alerta automático no Telegram do responsável. */
 export const enviarAlerta = (pedido: PedidoAlerta) =>
-  chamar<{ ok: true; mensagem: number | null; selado: Selado | null }>("/api/alerta", { method: "POST", headers: DO_APP, body: JSON.stringify(pedido) });
-/** Respostas do responsável (Telegram) às mensagens desta aba no chat do "Avisar um problema". */
-export const buscarRespostas = (ids: number[]) =>
-  chamar<{ respostas: RespostaChat[]; fechado: Selado | null }>("/api/alerta/respostas", { method: "POST", headers: DO_APP, body: JSON.stringify({ ids }) });
-/** Encerra o chamado: apaga as mensagens dele no Telegram (`avisar`: foi a pessoa que encerrou). */
-export const encerrarChamado = (grupos: Selado[], avisar: boolean) =>
-  chamar<{ ok: true }>("/api/alerta/encerrar", { method: "POST", headers: DO_APP, body: JSON.stringify({ grupos, avisar }) });
+  chamar<{ ok: true }>("/api/alerta", { method: "POST", headers: DO_APP, body: JSON.stringify(pedido) });
 
 /** Conferência do dia compartilhada. Com `versao`, o Worker responde `{ mesma: true }` se nada mudou. */
 export const lerConferencia = (versao: number | null) =>

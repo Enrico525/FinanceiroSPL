@@ -160,29 +160,15 @@ export const O_QUE: Record<CategoriaAlerta, string> = {
 };
 // Só números/códigos: o campo não serve para passar texto.
 const Numero = z.string().regex(/^[0-9A-Za-z./-]{0,20}$/);
-export const PedidoAlerta = z.discriminatedUnion("tipo", [
-  z.strictObject({
-    tipo: z.literal("automatico"),
-    itens: z
-      .array(z.strictObject({ categoria: CategoriaAlerta, contrato: Numero, extrato: Numero, detalhe: z.string().max(300) }))
-      .min(1)
-      .max(30),
-  }),
-  z.strictObject({ tipo: z.literal("manual"), contrato: Numero, texto: z.string().trim().min(1).max(1000), copia: CopiaContrato.optional() }),
-  // Mensagem seguinte no chat do "Avisar um problema".
-  z.strictObject({ tipo: z.literal("chat"), texto: z.string().trim().min(1).max(1000) }),
-]);
-/** Respostas do responsável no Telegram às mensagens desta aba (ids das mensagens enviadas pelo bot). */
-export const PedidoRespostas = z.strictObject({ ids: z.array(z.number().int().positive()).min(1).max(100) });
-/** Mensagens de uma conversa no Telegram com a assinatura do Worker (só assim podem ser apagadas). */
-export const Selado = z.strictObject({ ids: z.array(z.number().int().positive()).min(1).max(100), selo: z.string().max(100) });
-export type Selado = z.infer<typeof Selado>;
-export type RespostaChat = { id: number; texto: string; quando: number; selado: Selado };
-/** Encerrar o chamado: apaga as mensagens no Telegram; `avisar` quando foi a pessoa que encerrou. */
-export const PedidoEncerrar = z.strictObject({ grupos: z.array(Selado).min(1).max(200), avisar: z.boolean() });
-export type PedidoEncerrar = z.infer<typeof PedidoEncerrar>;
+export const PedidoAlerta = z.strictObject({
+  tipo: z.literal("automatico"),
+  itens: z
+    .array(z.strictObject({ categoria: CategoriaAlerta, contrato: Numero, extrato: Numero, detalhe: z.string().max(300) }))
+    .min(1)
+    .max(30),
+});
 export type PedidoAlerta = z.infer<typeof PedidoAlerta>;
-export type ItemAlerta = Extract<PedidoAlerta, { tipo: "automatico" }>["itens"][number];
+export type ItemAlerta = PedidoAlerta["itens"][number];
 
 // Área do administrador (worker/admin.ts). Senha: mínimo 8 caracteres (o Supabase pode exigir mais).
 const IdUsuaria = z.uuid();
