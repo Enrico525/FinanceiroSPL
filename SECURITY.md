@@ -35,7 +35,7 @@
 
 - [ ] Represados e conferência do dia: rodar `supabase/represados.sql`, `supabase/conferencia.sql`, `supabase/grupos.sql`, `supabase/contas.sql` e `supabase/chat.sql` no projeto Supabase e gravar `SUPABASE_URL` e `SUPABASE_KEY` com `npx wrangler secret put`.
 
-- [ ] Alertas: criar o bot no @BotFather e gravar `TELEGRAM_TOKEN` e `TELEGRAM_CHAT_ID` com `npx wrangler secret put` (sem eles, os alertas falham em silêncio e o "Avisar um problema" mostra erro).
+- [ ] Alertas: criar o bot no @BotFather e gravar `TELEGRAM_TOKEN` e `TELEGRAM_CHAT_ID` com `npx wrangler secret put` (sem eles, os alertas falham em silêncio e o chat funciona só dentro do app, sem imagens nem áudio).
 
 - [ ] `TURNSTILE_SECRET` gravado com `npx wrangler secret put` (widget em Cloudflare → Turnstile, com o domínio do app).
 - [ ] `ADMIN_EMAIL` gravado com `npx wrangler secret put` (só esse e-mail vê a área do administrador e gerencia acessos).

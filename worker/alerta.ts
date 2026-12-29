@@ -1,6 +1,6 @@
-// Alertas no Telegram: possível bug no app (automático) e "Avisar um problema" (manual).
+// Telegram do responsável: alerta automático de possível bug no app e o chat com a administração (worker/chat.ts).
 // Texto puro (sem parse_mode): o conteúdo vem do PDF ou da usuária e não é confiável.
-import { O_QUE, type CategoriaAlerta, type PedidoAlerta, type PedidoEncerrar, type RespostaChat, type Selado } from "../shared/contrato";
+import { O_QUE, type CategoriaAlerta, type CopiaContrato, type PedidoAlerta } from "../shared/contrato";
 import type { Ambiente } from "./ambiente";
 
 export class ErroAlerta extends Error {}
@@ -16,20 +16,17 @@ const MOTIVO: Record<CategoriaAlerta, string> = {
 };
 
 const CHAT = "💬";
-const AVISO = "📝 Problema avisado por";
 const RESPONDA = "↩️ Responda a esta mensagem para a pessoa ver no app.";
-
-/** A mensagem do bot é um chamado ou chat desta pessoa (o cabeçalho traz o e-mail dela). */
-const ehDe = (texto: unknown, usuario: string) =>
-  typeof texto === "string" && (texto.startsWith(`${AVISO} ${usuario} · `) || texto.startsWith(`${CHAT} ${usuario} · `));
 
 const quando = () => new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
+/** Mensagem do chat; `copia` só no "Avisar um problema". */
+type MensagemDoChat = { tipo: "chat"; texto: string; copia?: CopiaContrato };
+
 /** Uma mensagem por pedido: no automático, os itens agrupados por categoria, com o provável motivo uma vez. */
-export function montarMensagem(pedido: PedidoAlerta, usuario: string, agora = quando()): string {
-  if (pedido.tipo === "chat") return [`${CHAT} ${usuario} · ${agora}`, "", pedido.texto, "", RESPONDA].join("\n");
-  if (pedido.tipo === "manual")
-    return [`${AVISO} ${usuario} · ${agora}`, ...(pedido.contrato ? [`Contrato: ${pedido.contrato}`] : []), "", pedido.texto,
+export function montarMensagem(pedido: PedidoAlerta | MensagemDoChat, usuario: string, agora = quando()): string {
+  if (pedido.tipo === "chat")
+    return [`${CHAT} ${usuario} · ${agora}`, "", pedido.texto,
       ...(pedido.copia ? ["", "📎 Cópia dos dados lidos do contrato no arquivo a seguir (sem nome, CPF nem conta; com valores)."] : []), "", RESPONDA].join("\n");
   const partes = [`⚠️ Possível erro no app · ${usuario} · ${agora}`];
   for (const categoria of [...new Set(pedido.itens.map((i) => i.categoria))]) {
@@ -44,31 +41,11 @@ export function montarMensagem(pedido: PedidoAlerta, usuario: string, agora = qu
   return partes.join("\n").slice(0, 4000);
 }
 
-/**
- * Assinatura das mensagens de uma conversa (HMAC com o SESSION_SECRET, ligada ao e-mail): só quem recebeu o selo
- * consegue pedir para apagá-las no Telegram, e nunca as de outra pessoa.
- */
-const chave = (env: Ambiente) =>
-  crypto.subtle.importKey("raw", new TextEncoder().encode(env.SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
-const daAssinatura = (ids: number[], usuario: string) => new TextEncoder().encode(`chat:${usuario}:${ids.join(",")}`);
-export async function selar(env: Ambiente, ids: number[], usuario: string): Promise<Selado> {
-  const assinatura = new Uint8Array(await crypto.subtle.sign("HMAC", await chave(env), daAssinatura(ids, usuario)));
-  return { ids, selo: btoa(String.fromCharCode(...assinatura)) };
-}
-async function seloValido(env: Ambiente, { ids, selo }: Selado, usuario: string): Promise<boolean> {
-  try {
-    const bytes = Uint8Array.from(atob(selo), (c) => c.charCodeAt(0));
-    return await crypto.subtle.verify("HMAC", await chave(env), bytes, daAssinatura(ids, usuario));
-  } catch {
-    return false;
-  }
-}
-
 const idDa = (r: Response) =>
   (r.json() as Promise<{ result?: { message_id?: unknown } }>).then((j) => (typeof j.result?.message_id === "number" ? j.result.message_id : null), () => null);
 
-/** Manda ao Telegram; devolve o id da mensagem (liga as respostas ao chat) e o selo das mensagens enviadas. */
-export async function enviarAlerta(env: Ambiente, pedido: PedidoAlerta, usuario: string): Promise<{ mensagem: number | null; selado: Selado | null }> {
+/** Manda ao Telegram; devolve o id da mensagem (liga as respostas ao chat). */
+export async function enviarAlerta(env: Ambiente, pedido: PedidoAlerta | MensagemDoChat, usuario: string): Promise<number | null> {
   if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) throw new ErroAlerta();
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
     method: "POST",
@@ -79,8 +56,7 @@ export async function enviarAlerta(env: Ambiente, pedido: PedidoAlerta, usuario:
   });
   if (!r.ok) throw new ErroAlerta();
   const id = await idDa(r);
-  const ids = id ? [id] : [];
-  if (pedido.tipo === "manual" && pedido.copia) {
+  if (pedido.tipo === "chat" && pedido.copia) {
     // Cópia sem dados pessoais (src/copia.ts) como arquivo JSON, para o responsável reproduzir o erro.
     const form = new FormData();
     form.append("chat_id", env.TELEGRAM_CHAT_ID);
@@ -88,19 +64,16 @@ export async function enviarAlerta(env: Ambiente, pedido: PedidoAlerta, usuario:
     // A mensagem já foi: arquivo que falha não pode perder o id dela (é ele que liga a resposta ao chat).
     const d = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendDocument`, { method: "POST", body: form }).catch(() => null);
     if (!d?.ok) console.error(JSON.stringify({ evento: "erro_telegram", codigo: "falha_copia" }));
-    const doc = d?.ok ? await idDa(d) : null;
-    if (doc) ids.push(doc);
   }
-  return { mensagem: id, selado: ids.length ? await selar(env, ids, usuario) : null };
+  return id;
 }
 
-/** "/fechar" (ou "fechar") respondido em cima de uma mensagem do chamado encerra a conversa. */
-const ehFechar = (texto: string) => /^\/?fechar(@\w+)?$/i.test(texto.trim());
-
 type ArquivoTelegram = { file_id: string; mime_type?: string };
-export type MensagemTelegram = { message_id: number; date?: unknown; text?: unknown; caption?: unknown; photo?: ArquivoTelegram[]; voice?: ArquivoTelegram; audio?: ArquivoTelegram; document?: ArquivoTelegram; chat?: { id?: unknown }; reply_to_message?: { message_id?: unknown; text?: unknown } };
+export type MensagemTelegram = { message_id: number; date?: unknown; text?: unknown; caption?: unknown; photo?: ArquivoTelegram[]; voice?: ArquivoTelegram; audio?: ArquivoTelegram; document?: ArquivoTelegram; chat?: { id?: unknown }; reply_to_message?: { message_id?: unknown } };
 
-/** Mensagens pendentes no bot, só do chat do responsável (getUpdates sem confirmar: outros leitores também as veem). */
+/** Mensagens pendentes no bot, só do chat do responsável (getUpdates sem confirmar: outros leitores também as
+ * veem).
+ * shortcut: o Telegram guarda as pendentes por 24 h e devolve até 100; com mais volume, trocar por webhook. */
 export async function mensagensPendentes(env: Ambiente): Promise<MensagemTelegram[]> {
   if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) throw new ErroAlerta();
   // Com prazo: o /api/eu passa por aqui, e Telegram travado não pode segurar a entrada no app.
@@ -170,47 +143,3 @@ export async function baixarArquivo(env: Ambiente, id: string): Promise<Uint8Arr
   return arquivo.ok ? new Uint8Array(await arquivo.arrayBuffer()) : null;
 }
 
-/**
- * Respostas do responsável às mensagens `ids` desta pessoa, e se ele fechou o chamado. Nada fica guardado no app: lê
- * as mensagens pendentes do bot no próprio Telegram (getUpdates sem confirmar, então outras abas também as veem).
- * shortcut: o Telegram guarda as pendentes por 24 h e devolve até 100; com mais volume, trocar por webhook + Durable Object.
- */
-export async function buscarRespostas(env: Ambiente, ids: number[], usuario: string): Promise<{ respostas: RespostaChat[]; fechado: Selado | null }> {
-  // Respondendo a uma mensagem desta aba que é mesmo desta pessoa.
-  const daConversa = (await mensagensPendentes(env)).flatMap((m) =>
-    typeof m.text === "string" && ids.includes(m.reply_to_message?.message_id as number) && ehDe(m.reply_to_message?.text, usuario)
-      ? [{ id: m.message_id, texto: m.text.slice(0, 4000), quando: Number(m.date) * 1000 }]
-      : [],
-  );
-  const fechar = daConversa.filter((m) => ehFechar(m.texto)).map((m) => m.id);
-  return {
-    respostas: await Promise.all(daConversa.filter((m) => !ehFechar(m.texto)).map(async (m) => ({ ...m, selado: await selar(env, [m.id], usuario) }))),
-    fechado: fechar.length ? await selar(env, fechar, usuario) : null,
-  };
-}
-
-/** Encerra o chamado: apaga no Telegram as mensagens seladas desta pessoa e, se foi ela, avisa o responsável. */
-export async function encerrarChamado(env: Ambiente, { grupos, avisar }: PedidoEncerrar, usuario: string): Promise<void> {
-  if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT_ID) throw new ErroAlerta();
-  const validos = await Promise.all(grupos.map((g) => seloValido(env, g, usuario)));
-  if (validos.includes(false)) throw new ErroSelo();
-  const ids = [...new Set(grupos.flatMap((g) => g.ids))];
-  for (let i = 0; i < ids.length; i += 100) {
-    // Mensagem com mais de 48 h o Telegram não apaga; o resto sai mesmo assim.
-    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/deleteMessages`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, message_ids: ids.slice(i, i + 100) }),
-    }).catch(() => {
-      throw new ErroAlerta();
-    });
-  }
-  if (avisar)
-    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: `✅ ${usuario} encerrou o chamado. A conversa foi apagada.` }),
-    }).catch(() => undefined);
-}
-
-export class ErroSelo extends Error {}

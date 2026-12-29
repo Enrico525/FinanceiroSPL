@@ -44,7 +44,7 @@ export async function enviarMensagem(env: Ambiente, linha: { pessoa: string; aut
   if (linha.de_admin) return;
   try {
     const [{ id }] = (await r.json()) as { id: number }[];
-    const { mensagem } = await enviarAlerta(env, copia ? { tipo: "manual", contrato: "", texto: linha.texto, copia } : { tipo: "chat", texto: linha.texto }, linha.autor);
+    const mensagem = await enviarAlerta(env, { tipo: "chat", texto: linha.texto, copia }, linha.autor);
     if (mensagem) await banco(env, `chat?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ telegram_id: mensagem }) });
   } catch {
     console.error(JSON.stringify({ evento: "erro_telegram", codigo: "falha_chat" }));

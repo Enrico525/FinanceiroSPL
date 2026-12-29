@@ -325,20 +325,10 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   categoria tem um "provável motivo" fixo no Worker, sem IA. Falha no envio não atrapalha a conferência. Na tela, o mesmo alerta aparece no quadro vermelho "Possível erro no app"
   no topo (`AvisosDeErro`, só na tela), com "Responsável avisado" ou "Não deu para avisar"; some ao começar outra
   conferência. (2) **"Avisar
-  um problema"** no topo: a pessoa escreve o que viu (até 1000 caracteres, com aviso para não pôr dados pessoais) e o
-  contrato. Não é sistema de chamados: nada fica guardado no app. Com o contrato na conferência em tela, vai junto
+  um problema"** no topo: desde 29/12/2026 abre o chat com a administração (ver "Chat com a administração"). Com o contrato na conferência em tela, vai junto
   (02/12/2026) um arquivo JSON no Telegram com a cópia dos recibos e extratos lidos dele (`src/copia.ts`): lançamentos
   e **valores** (liberados pelo usuário só nessa cópia), sem nome, CPF/CNPJ, conta, endereço nem nome de arquivo;
   proprietários viram "Proprietário A/B" (mesmo apelido = mesma pessoa). O Worker recusa cópia com nome ou campo a mais. Texto puro no Telegram (sem `parse_mode`).
-  Chat (04/12/2026, pedido do usuário): depois de enviar, a janela vira conversa; a pessoa manda mais mensagens e o
-  responsável responde no Telegram com "Responder" em cima da mensagem dela. O Worker lê as pendentes do bot
-  (`getUpdates` sem confirmar, `/api/alerta/respostas`) e devolve só respostas do chat do responsável a mensagens daquela
-  aba cujo cabeçalho traz o e-mail da pessoa. **Nada fica guardado no app**: a conversa vive na memória da aba (fechar
-  apaga); o Telegram segura as pendentes por 24 h (até 100). Busca a cada 5 s só com a janela aberta e a aba à vista.
-  Encerrar (04/12/2026, pedido do usuário): "Encerrar chamado" no app, ou `/fechar` respondido em cima de uma mensagem
-  do chamado no Telegram, apaga as mensagens da conversa no Telegram (`deleteMessages`; mais de 48 h o Telegram não
-  apaga) e limpa a aba. Cada mensagem vai com um selo HMAC (`SESSION_SECRET` + e-mail): o Worker só apaga as da própria
-  pessoa. Encerrado pela pessoa, o bot avisa "encerrou o chamado". O `/fechar` só age com a aba dela aberta.
 - Total do NIDO × soma do app (02/12/2026): no relatório (só em "Todos", só na tela), a pessoa digita o total do lote
   no NIDO e o app compara com o "Total do dia" (repasses + represados da leva + toda a caução; era o "Total a
   repassar" até 18/12/2026, pedido do usuário) (`compararComNido`). Bate: ✓. Não bate: mostra a diferença e o que
@@ -443,8 +433,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   vídeo e outros documentos, não. A tela pede para conferir antes de enviar: o app não sabe o que há numa imagem.
   "Avisar um problema" (29/12/2026, pedido do usuário) abre a própria conversa com a mensagem começada (página e o que o
   app detectou), o contrato opcional e a cópia sem dados pessoais (só vai ao Telegram, não é guardada). Substituiu a janela
-  de chamado descrita em "Alertas no Telegram" (2). O código antigo (`AvisarProblema.tsx`, `/api/alerta/respostas`,
-  `/api/alerta/encerrar`, tipos "manual" e "chat" do `/api/alerta`) sai quando o usuário confirmar que testou o chat.
+  de chamado, que só vivia na memória da aba, e o "/fechar" do Telegram; o código dela saiu depois que o usuário testou o chat.
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
 - Só o tipo certo em cada anexo (10/12/2026, pedido do usuário, por segurança): campos de PDF só aceitam `.pdf`
