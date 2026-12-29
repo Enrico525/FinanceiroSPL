@@ -14,6 +14,7 @@ import { SeletorPdf, type ArquivoLido } from "./components/SeletorPdf";
 import { Resultado } from "./components/Resultado";
 import { Login } from "./components/Login";
 import { AvisarProblema } from "./components/AvisarProblema";
+import { Chat } from "./components/Chat";
 import { copiaDoContrato } from "./copia";
 import { AvisosDeErro } from "./components/AvisosDeErro";
 import { Administrador } from "./components/Administrador";
@@ -50,6 +51,7 @@ export function App() {
   const [trocarSenha, setTrocarSenha] = useState(false);
   // Páginas que os grupos de acesso liberam (o Worker confere de novo em cada chamada).
   const [liberadas, setLiberadas] = useState<PaginaLiberavel[] | null>(null);
+  const [chatNovas, setChatNovas] = useState(0);
   const [avisoSair, setAvisoSair] = useState(false);
   // Calendário de contas: carregado para quem tem a página, para o aviso de vencidas aparecer em qualquer página.
   const [contas, setContas] = useState<ContaAPagar[] | null>(null);
@@ -148,6 +150,7 @@ export function App() {
         setMaster(!!u.master);
         setTrocarSenha(!!u.trocarSenha);
         setLiberadas(u.paginas);
+        setChatNovas(u.chatNovas);
       })
       .catch((e: Error) => {
         if (e instanceof ErroApi && e.codigo === "nao_autenticado") setNaoLogado(true);
@@ -559,7 +562,10 @@ export function App() {
   useEffect(() => {
     if (!usuario) return;
     const aoCair = () => voltarAoLoginRef.current();
-    const conferir = () => document.visibilityState === "visible" && buscarUsuario().then((u) => setLiberadas(u.paginas), () => undefined);
+    const conferir = () => document.visibilityState === "visible" && buscarUsuario().then((u) => {
+      setLiberadas(u.paginas);
+      setChatNovas(u.chatNovas);
+    }, () => undefined);
     const aoVoltar = () => conferir();
     // shortcut: consulta a cada 30 s em vez de aviso instantâneo (WebSocket); trocar se o volume de acessos crescer.
     const timer = window.setInterval(conferir, 30_000);
@@ -607,6 +613,7 @@ export function App() {
             setMaster(!!d.master);
             setTrocarSenha(!!d.trocarSenha);
             setLiberadas(d.paginas);
+            setChatNovas(d.chatNovas);
           }, () => undefined);
         }}
       />
@@ -623,6 +630,7 @@ export function App() {
           {desenvolvimento && <span className="selo">Desenvolvimento</span>}
           {usuario && <span>{usuario}</span>}
           <Configuracoes aoAbrirAdmin={admin ? () => trocarPagina("admin") : undefined} />
+          {usuario && <Chat eu={usuario} admin={admin} novas={chatNovas} aoLer={() => buscarUsuario().then((u) => setChatNovas(u.chatNovas), () => undefined)} />}
           {usuario && <AvisarProblema copiar={(c) => (base ? copiaDoContrato(c, base, separados, removidos) : null)} />}
           <button type="button" className="botao botao--texto" onClick={encerrar}>
             Sair

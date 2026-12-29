@@ -13,7 +13,8 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   e a conferência do dia de "Repasses juntados" (`conferencia`, só dados lidos e decisões, até concluir ou a
   meia-noite; as concluídas ficam em `conferencias_concluidas` por 7 dias, só para o administrador; eram até a meia-noite, aumentado a pedido do usuário em 14/12/2026) com o log dela (`conferencia_log`, só números, 30 dias); e os grupos de acesso (`grupos_acesso`: só nome
   do grupo e páginas); e as contas do calendário (`contas`: nome, descrição, cor, valor, vencimento, mensal, parcelas e, por mês, valor, dia e paga;
-  até alguém apagar; pedido do usuário em 07/12/2026).
+  até alguém apagar; pedido do usuário em 07/12/2026); e o chat com a administração (`chat`: mensagens e quem escreveu,
+  7 dias; pedido do usuário em 29/12/2026).
 - **O PDF original nunca sai do navegador.** Só o texto extraído (por página) vai ao Worker.
 - **Logs só com categorias de erro.** Nunca corpo da requisição, texto ou mensagens de exceção.
 - Conteúdo de PDF é **não confiável**: renderizar só como texto (sem `dangerouslySetInnerHTML`, sem markdown).
@@ -422,6 +423,14 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
   escolha do app: parcela costuma ser igual), e mostra "(2/10)" na grade e "Parcela 2 de 10" no pop-up e relatório.
   Na planilha (07/12/2026): coluna "Parcelas" opcional com "10", "10x" ou "3/10" (parcela 3 de 10: entram as 8 que
   faltam, a partir da data da linha; `lerParcelas`); "Valor da parcela" continua sendo o valor. Duas pessoas mudando a mesma conta ao mesmo tempo: vale a última (sem versão; uma conta só usa).
+- Chat com a administração (29/12/2026, pedido do usuário, que escolheu **só com o admin**, sem conversa entre colegas):
+  botão "Chat" no topo, em qualquer página e para qualquer conta, sem depender de grupo (`src/components/Chat.tsx`,
+  `worker/chat.ts`, `supabase/chat.sql`). Cada conta comum tem **uma conversa**, que todos os administradores leem e
+  respondem; administrador escolhe a pessoa numa lista e não tem conversa própria (não há conversa entre
+  administradores). O Worker tira a pessoa e o autor da sessão: conta comum nunca alcança a conversa de outra. Só texto, até
+  1000 caracteres; apagadas pelo cron da meia-noite depois de 7 dias, ou junto com a conta. Um administrador abriu =
+  lida para todos eles. Janela aberta busca a cada 10 s; o número de não lidas vem no `/api/eu` (30 s; falha vira 0).
+  O "Avisar um problema" (Telegram) continua à parte.
 - Secrets por linha de comando (11/2026): gravar com `printf '%s' valor | npx wrangler secret put NOME` ou digitando no
   prompt; `"valor" | ...` no PowerShell acrescenta quebra de linha e quebrou a `SUPABASE_URL` (login e represados com erro 500).
 - Só o tipo certo em cada anexo (10/12/2026, pedido do usuário, por segurança): campos de PDF só aceitam `.pdf`
@@ -444,7 +453,7 @@ sistema NIDO. A conferência roda **no navegador, com regras fixas e sem IA** (`
 ## Estrutura
 
 - `src/` frontend (`represados.ts` caixas dos represados, `pdf/extrair.ts` leitura local, `pdf/juntar.ts` Juntar PDF, `nido/ler.ts` + `nido/conferir.ts` conferência e totais, `api.ts`, `copia.ts` cópia sem dados pessoais do chamado, `components/` com resultado e relatório em `Resultado.tsx`; `App.tsx` sincroniza a conferência do dia)
-- `worker/` API (`auth.ts` sessão + usuária ativa no Supabase Auth, `admin.ts` área do administrador, `login.ts` e-mail/senha no Supabase Auth, `represados.ts`, `conferencia.ts` conferência do dia + log, `alerta.ts` Telegram, `sessao.ts` cookies assinados, `index.ts` rotas/validação/rate limit)
+- `worker/` API (`auth.ts` sessão + usuária ativa no Supabase Auth, `admin.ts` área do administrador, `login.ts` e-mail/senha no Supabase Auth, `represados.ts`, `conferencia.ts` conferência do dia + log, `chat.ts` chat com a administração, `alerta.ts` Telegram, `sessao.ts` cookies assinados, `index.ts` rotas/validação/rate limit)
 - `shared/` contrato, limites e `normalizarNome`
 - `supabase/represados.sql` e `supabase/conferencia.sql` tabelas e permissões do Supabase (rodar no SQL Editor; o MCP recusa trocar gatilhos)
 

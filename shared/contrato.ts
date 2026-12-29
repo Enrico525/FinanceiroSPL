@@ -228,6 +228,12 @@ export const Conta = ContaNova.extend({
 export type Conta = z.infer<typeof Conta>;
 export const PedidoContas = z.strictObject({ contas: z.array(ContaNova).min(1).max(500) });
 
+// Chat de cada pessoa com a administração (worker/chat.ts). `pessoa` (dona da conversa) só vem de administradores.
+export const PedidoConversa = z.strictObject({ pessoa: z.uuid().optional() });
+export const PedidoMensagem = PedidoConversa.extend({ texto: z.string().trim().min(1).max(1000) });
+export type MensagemChat = { id: number; autor: string; de_admin: boolean; texto: string; criada_em: string };
+export type ConversaChat = { pessoa: string; novas: number };
+
 export type CodigoErro =
   | "falha_banco"
   | "usuaria_recusada"
